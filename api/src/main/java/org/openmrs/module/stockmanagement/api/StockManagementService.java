@@ -15,7 +15,6 @@ import org.openmrs.Location;
 import org.openmrs.User;
 import org.openmrs.annotation.Authorized;
 import org.openmrs.api.OpenmrsService;
-import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
 import org.openmrs.module.stockmanagement.api.dto.ImportResult;
@@ -509,15 +508,15 @@ public interface StockManagementService extends OpenmrsService {
 	
 	@Transactional
 	@Authorized(value = Privileges.TASK_STOCKMANAGEMENT_REPORTS_MUTATE, requireAll = false)
-	BatchJobDTO saveBatchJob(BatchJobDTO batchJobDTO);
+	BatchJob submitBatchJob(BatchJob batchJob);
 	
 	@Transactional(readOnly = true)
 	@Authorized(value = Privileges.APP_STOCKMANAGEMENT_REPORTS)
-	Result<BatchJobDTO> findBatchJobs(BatchJobSearchFilter batchJobSearchFilter);
+	Result<BatchJob> findBatchJobs(BatchJobSearchFilter batchJobSearchFilter);
 	
 	@Transactional(readOnly = true)
 	@Authorized(value = Privileges.APP_STOCKMANAGEMENT_REPORTS)
-	Result<BatchJobDTO> findBatchJobs(BatchJobSearchFilter batchJobSearchFilter,
+	Result<BatchJob> findBatchJobs(BatchJobSearchFilter batchJobSearchFilter,
 	        HashSet<RecordPrivilegeFilter> recordPrivilegeFilters);
 	
 	@Transactional

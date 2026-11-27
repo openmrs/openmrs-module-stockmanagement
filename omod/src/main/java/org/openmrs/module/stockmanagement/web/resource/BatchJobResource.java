@@ -9,20 +9,10 @@
  */
 package org.openmrs.module.stockmanagement.web.resource;
 
-import io.swagger.models.Model;
-import io.swagger.models.ModelImpl;
-import io.swagger.models.properties.ArrayProperty;
-import io.swagger.models.properties.BooleanProperty;
-import io.swagger.models.properties.DateTimeProperty;
-import io.swagger.models.properties.IntegerProperty;
-import io.swagger.models.properties.LongProperty;
-import io.swagger.models.properties.StringProperty;
 import org.apache.commons.lang.StringUtils;
 import org.openmrs.Location;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
-import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
@@ -42,6 +32,10 @@ import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceD
 import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
+import org.openmrs.module.webservices.rest.web.annotation.PropertyGetter;
+import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,23 +43,23 @@ import java.util.Date;
 import java.util.List;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
-        + "/batchjob", supportedClass = BatchJobDTO.class, supportedOpenmrsVersions = { "1.9.*", "1.10.*", "1.11.*",
-                "1.12.*", "2.*" })
-public class BatchJobResource extends ResourceBase<BatchJobDTO> {
+        + "/batchjob", supportedClass = BatchJob.class, supportedOpenmrsVersions = { "1.9.*", "1.10.*", "1.11.*", "1.12.*",
+                "2.*" })
+public class BatchJobResource extends ResourceBase<BatchJob> {
 	
 	@Override
-	public BatchJobDTO getByUniqueId(String uniqueId) {
+	public BatchJob getByUniqueId(String uniqueId) {
 		if (StringUtils.isBlank(uniqueId))
 			return null;
 		
 		BatchJobSearchFilter batchJobSearchFilter = new BatchJobSearchFilter();
 		batchJobSearchFilter.setBatchJobUuids(Arrays.asList(uniqueId));
-		Result<BatchJobDTO> jobs = getStockManagementService().findBatchJobs(batchJobSearchFilter);
+		Result<BatchJob> jobs = getStockManagementService().findBatchJobs(batchJobSearchFilter);
 		return jobs.getData().isEmpty() ? null : jobs.getData().get(0);
 	}
 	
 	@Override
-	protected void delete(BatchJobDTO delegate, String reason, RequestContext context) throws ResponseException {
+	protected void delete(BatchJob delegate, String reason, RequestContext context) throws ResponseException {
 		if (reason != null && reason.length() > 250) {
 			throw new IllegalRequestException("Parameter reason can not exceed 250 characters");
 		}
@@ -92,23 +86,25 @@ public class BatchJobResource extends ResourceBase<BatchJobDTO> {
 	
 	@Override
 	protected PageableResult doSearch(RequestContext context) {
+		if (context.getStartIndex() != null && context.getStartIndex() < 0) {
+			throw new IllegalRequestException("startIndex must not be negative");
+		}
 		BatchJobSearchFilter filter = new BatchJobSearchFilter();
 		filter.setIncludeVoided(context.getIncludeAll());
 		filter.setStartIndex(context.getStartIndex());
 		filter.setLimit(context.getLimit());
 		filter.setBatchJobType(BatchJobType.Report);
 		
-		StockManagementService stockManagementService = getStockManagementService();
 		String param = context.getParameter("status");
 		if (StringUtils.isNotBlank(param)) {
-			String[] params = param.split(",", 10);
 			List<BatchJobStatus> statusIds = new ArrayList<>();
-			for (String status : params) {
-				BatchJobStatus opStatus = (BatchJobStatus) Enum.valueOf(BatchJobStatus.class, status);
-				statusIds.add(opStatus);
-			}
-			if (statusIds.isEmpty()) {
-				return emptyResult(context);
+			for (String status : param.split(",", 10)) {
+				try {
+					statusIds.add(BatchJobStatus.valueOf(status.trim()));
+				}
+				catch (IllegalArgumentException e) {
+					throw new IllegalRequestException("Unknown status: " + status);
+				}
 			}
 			filter.setBatchJobStatus(statusIds);
 		}
@@ -158,8 +154,11 @@ public class BatchJobResource extends ResourceBase<BatchJobDTO> {
 			filter.setCompletedDateMax(date);
 		}
 		
-		Result<BatchJobDTO> result = getStockManagementService().findBatchJobs(filter);
-		return toAlreadyPaged(result, context);
+		Result<BatchJob> result = getStockManagementService().findBatchJobs(filter);
+		int start = context.getStartIndex() == null ? 0 : context.getStartIndex();
+		Long total = result.getTotalRecordCount();
+		boolean hasMore = total != null && start + result.getData().size() < total;
+		return new AlreadyPaged<BatchJob>(context, result.getData(), hasMore, total);
 	}
 	
 	@Override
@@ -168,28 +167,34 @@ public class BatchJobResource extends ResourceBase<BatchJobDTO> {
 	}
 	
 	@Override
-	public BatchJobDTO newDelegate() {
-		return new BatchJobDTO();
+	public BatchJob newDelegate() {
+		return new BatchJob();
 	}
 	
 	@Override
-	public BatchJobDTO save(BatchJobDTO delegate) {
+	public BatchJob save(BatchJob delegate) {
 		// webservices.rest 3.2+ no longer runs the @Handler validator on REST saves
-		validateDelegate(new BatchJobValidator(), delegate, "batchJobDTO");
-		return getStockManagementService().saveBatchJob(delegate);
+		validateDelegate(new BatchJobValidator(), delegate, "batchJob");
+		return getStockManagementService().submitBatchJob(delegate);
 	}
 	
 	@PropertySetter("batchJobType")
-	public void setBatchJobType(BatchJobDTO instance, String value) {
-		if (value == null) {
-			instance.setBatchJobType(null);
-		} else {
-			instance.setBatchJobType(BatchJobType.valueOf(value));
-		}
+	public void setBatchJobType(BatchJob instance, String value) {
+		instance.setBatchJobType(value == null ? null : BatchJobType.valueOf(value));
+	}
+	
+	@PropertyGetter("display")
+	public String getDisplayString(BatchJob job) {
+		return job.getDescription() != null ? job.getDescription() : job.getUuid();
+	}
+	
+	@PropertyGetter("owners")
+	public List<BatchJobOwner> getOwners(BatchJob job) {
+		return job.getBatchJobOwners() == null ? new ArrayList<>() : new ArrayList<>(job.getBatchJobOwners());
 	}
 	
 	@Override
-	public void purge(BatchJobDTO delegate, RequestContext context) throws ResponseException {
+	public void purge(BatchJob delegate, RequestContext context) throws ResponseException {
 		delete(delegate, null, context);
 	}
 	
@@ -209,82 +214,43 @@ public class BatchJobResource extends ResourceBase<BatchJobDTO> {
 	
 	@Override
 	public DelegatingResourceDescription getRepresentationDescription(Representation rep) {
-		DelegatingResourceDescription description = new DelegatingResourceDescription();
-		if (rep instanceof DefaultRepresentation || rep instanceof FullRepresentation) {
-			description.addProperty("batchJobType");
-			description.addProperty("status");
-			description.addProperty("description");
-			description.addProperty("startTime");
-			description.addProperty("endTime");
-			description.addProperty("expiration");
-			description.addProperty("parameters");
-			description.addProperty("privilegeScope");
-			description.addProperty("locationScope");
-			description.addProperty("locationScopeUuid");
-			description.addProperty("executionState");
-			description.addProperty("cancelReason");
-			description.addProperty("cancelledByUuid");
-			description.addProperty("cancelledByGivenName");
-			description.addProperty("cancelledByFamilyName");
-			description.addProperty("cancelledDate");
-			description.addProperty("exitMessage");
-			description.addProperty("completedDate");
-			description.addProperty("dateCreated");
-			description.addProperty("creatorUuid");
-			description.addProperty("creatorGivenName");
-			description.addProperty("creatorFamilyName");
-			description.addProperty("outputArtifactSize");
-			description.addProperty("outputArtifactFileExt");
-			description.addProperty("outputArtifactViewable");
-			description.addProperty("uuid");
-			description.addProperty("owners");
-		}
-		
-		if (rep instanceof DefaultRepresentation) {
-			
-			description.addLink("full", ".?v=" + RestConstants.REPRESENTATION_FULL);
-		}
-		
-		if (rep instanceof FullRepresentation) {
-			
-			description.addSelfLink();
-		}
-		
+		DelegatingResourceDescription d = new DelegatingResourceDescription();
 		if (rep instanceof RefRepresentation) {
-			description.addProperty("uuid");
-			description.addProperty("description");
+			d.addProperty("uuid");
+			d.addProperty("display");
+			d.addSelfLink();
+			return d;
 		}
-		
-		return description;
-	}
-	
-	@Override
-	public Model getGETModel(Representation rep) {
-		ModelImpl modelImpl = (ModelImpl) super.getGETModel(rep);
-		if (rep instanceof DefaultRepresentation || rep instanceof FullRepresentation) {
-			modelImpl.property("batchJobType", new StringProperty()).property("status", new StringProperty())
-			        .property("description", new StringProperty()).property("startTime", new DateTimeProperty())
-			        .property("endTime", new DateTimeProperty()).property("expiration", new DateTimeProperty())
-			        .property("parameters", new StringProperty()).property("privilegeScope", new StringProperty())
-			        .property("locationScope", new StringProperty()).property("locationScopeUuid", new IntegerProperty())
-			        .property("executionState", new StringProperty()).property("cancelReason", new StringProperty())
-			        .property("cancelledByUuid", new StringProperty()).property("cancelledByGivenName", new StringProperty())
-			        .property("cancelledByFamilyName", new StringProperty())
-			        .property("cancelledDate", new DateTimeProperty()).property("exitMessage", new StringProperty())
-			        .property("completedDate", new DateTimeProperty()).property("dateCreated", new DateTimeProperty())
-			        .property("creatorUuid", new StringProperty()).property("creatorGivenName", new StringProperty())
-			        .property("creatorFamilyName", new StringProperty()).property("uuid", new StringProperty())
-			        .property("owners", new ArrayProperty()).property("outputArtifactSize", new LongProperty())
-			        .property("outputArtifactFileExt", new StringProperty())
-			        .property("outputArtifactViewable", new BooleanProperty());
+		d.addProperty("uuid");
+		d.addProperty("display");
+		d.addProperty("batchJobType");
+		d.addProperty("status");
+		d.addProperty("description");
+		d.addProperty("startTime");
+		d.addProperty("endTime");
+		d.addProperty("completedDate");
+		d.addProperty("dateCreated");
+		d.addProperty("creator", Representation.REF);
+		d.addProperty("locationScope", Representation.REF);
+		d.addProperty("cancelledBy", Representation.REF);
+		d.addProperty("outputArtifactSize");
+		d.addProperty("outputArtifactFileExt");
+		d.addProperty("outputArtifactViewable");
+		d.addProperty("owners", Representation.REF);
+		if (rep instanceof DefaultRepresentation) {
+			d.addSelfLink();
+			d.addLink("full", ".?v=" + RestConstants.REPRESENTATION_FULL);
+		} else if (rep instanceof FullRepresentation) {
+			d.addProperty("parameters");
+			d.addProperty("privilegeScope");
+			d.addProperty("executionState");
+			d.addProperty("exitMessage");
+			d.addProperty("cancelReason");
+			d.addProperty("cancelledDate");
+			d.addProperty("expiration");
+			d.addProperty("voided");
+			d.addSelfLink();
 		}
-		if (rep instanceof DefaultRepresentation) {}
-		
-		if (rep instanceof FullRepresentation) {}
-		
-		if (rep instanceof RefRepresentation) {}
-		
-		return modelImpl;
+		return d;
 	}
-	
 }
