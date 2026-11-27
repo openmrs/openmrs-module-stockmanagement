@@ -37,7 +37,6 @@ import org.openmrs.module.stockmanagement.api.StockOperationTypeProcessor;
 import org.openmrs.module.stockmanagement.api.StockOperationPrivelegeTarget;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.api.context.Context;
-import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
 import org.openmrs.module.stockmanagement.api.dto.DispenseRequestProcessingInfo;
@@ -3085,28 +3084,21 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		}
 	}
 	
-	public BatchJobDTO saveBatchJob(BatchJobDTO batchJobDTO) {
-		Location locationScope = null;
-		if (!StringUtils.isBlank(batchJobDTO.getLocationScopeUuid())) {
-			locationScope = Context.getLocationService().getLocationByUuid(batchJobDTO.getLocationScopeUuid());
-			if (locationScope == null) {
-				invalidRequest(Context.getMessageSourceService().getMessage("stockmanagement.batchjob.fieldvaluenotexist"),
-				    "report");
-			}
-		}
+	public BatchJob submitBatchJob(BatchJob input) {
+		Location locationScope = input.getLocationScope();
 		
 		BatchJobSearchFilter batchJobSearchFilter = new BatchJobSearchFilter();
-		batchJobSearchFilter.setBatchJobType(batchJobDTO.getBatchJobType());
-		batchJobSearchFilter.setParameters(batchJobDTO.getParameters());
-		batchJobSearchFilter.setPrivilegeScope(batchJobDTO.getPrivilegeScope());
+		batchJobSearchFilter.setBatchJobType(input.getBatchJobType());
+		batchJobSearchFilter.setParameters(input.getParameters());
+		batchJobSearchFilter.setPrivilegeScope(input.getPrivilegeScope());
 		if (locationScope != null) {
 			batchJobSearchFilter.setLocationScopeIds(Arrays.asList(locationScope.getId()));
 		}
 		batchJobSearchFilter.setBatchJobStatus(Arrays.asList(BatchJobStatus.Pending, BatchJobStatus.Running));
-		Result<BatchJobDTO> pendingSimilarJobs = findBatchJobs(batchJobSearchFilter, null);
+		Result<BatchJob> pendingSimilarJobs = findBatchJobs(batchJobSearchFilter, null);
 		BatchJob batchJob = null;
 		if (!pendingSimilarJobs.getData().isEmpty()) {
-			batchJob = dao.getBatchJobById(pendingSimilarJobs.getData().get(0).getId());
+			batchJob = pendingSimilarJobs.getData().get(0);
 			if (batchJob.getBatchJobOwners() == null) {
 				batchJob.setBatchJobOwners(new HashSet<>());
 			}
@@ -3121,14 +3113,15 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			batchJob = new BatchJob();
 			batchJob.setCreator(Context.getAuthenticatedUser());
 			batchJob.setDateCreated(new Date());
-			batchJob.setBatchJobType(batchJobDTO.getBatchJobType());
+			batchJob.setBatchJobType(input.getBatchJobType());
 			batchJob.setStatus(BatchJobStatus.Pending);
-			batchJob.setDescription(batchJobDTO.getDescription());
+
 			batchJob.setExpiration(DateUtils.addMinutes(new Date(), Math.max(1440, Context.getAdministrationService()
 			        .getGlobalPropertyValue(ModuleConstants.BATCH_JOB_EXPIRY_IN_MINUTES, 1440))));
-			batchJob.setParameters(batchJobDTO.getParameters());
-			batchJob.setPrivilegeScope(batchJobDTO.getPrivilegeScope());
-			
+			batchJob.setDescription(input.getDescription());
+			batchJob.setParameters(input.getParameters());
+			batchJob.setPrivilegeScope(input.getPrivilegeScope());
+
 			if (locationScope != null) {
 				batchJob.setLocationScope(locationScope);
 			}
@@ -3140,14 +3133,10 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		
 		dao.saveBatchJob(batchJob);
 		AsyncTasksBatchJob.queueBatchJob(batchJob);
-		
-		batchJobSearchFilter = new BatchJobSearchFilter();
-		batchJobSearchFilter.setBatchJobUuids(Arrays.asList(batchJob.getUuid()));
-		Result<BatchJobDTO> jobs = findBatchJobs(batchJobSearchFilter, null);
-		return jobs.getData().isEmpty() ? null : jobs.getData().get(0);
+		return batchJob;
 	}
 	
-	public Result<BatchJobDTO> findBatchJobs(BatchJobSearchFilter filter) {
+	public Result<BatchJob> findBatchJobs(BatchJobSearchFilter filter) {
 		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getRecordPrivilegeFilters(Context.getAuthenticatedUser(),
 		    null, null, Privileges.APP_STOCKMANAGEMENT_REPORTS);
 		if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
@@ -3155,7 +3144,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		return findBatchJobs(filter, recordPrivilegeFilters);
 	}
 	
-	public Result<BatchJobDTO> findBatchJobs(BatchJobSearchFilter batchJobSearchFilter,
+	public Result<BatchJob> findBatchJobs(BatchJobSearchFilter batchJobSearchFilter,
 	        HashSet<RecordPrivilegeFilter> recordPrivilegeFilters) {
 		return dao.findBatchJobs(batchJobSearchFilter, recordPrivilegeFilters);
 	}

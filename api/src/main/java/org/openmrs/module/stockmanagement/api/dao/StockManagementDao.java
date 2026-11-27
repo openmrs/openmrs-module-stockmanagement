@@ -34,8 +34,6 @@ import org.openmrs.api.APIException;
 import org.openmrs.api.ConceptNameType;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSession;
-import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
-import org.openmrs.module.stockmanagement.api.dto.BatchJobOwnerDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.ConceptNameDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
@@ -4197,22 +4195,11 @@ public class StockManagementDao extends DaoBase {
 		return result.getData().isEmpty() ? null : result.getData().get(0);
 	}
 	
-	public Result<BatchJobDTO> findBatchJobs(BatchJobSearchFilter filter,
+	public Result<BatchJob> findBatchJobs(BatchJobSearchFilter filter,
 	        HashSet<RecordPrivilegeFilter> recordPrivilegeFilters) {
 		HashMap<String, Object> parameterList = new HashMap<>();
 		HashMap<String, Collection> parameterWithList = new HashMap<>();
-		StringBuilder hqlQuery = new StringBuilder("select bj.uuid as uuid, bj.id as id, bj.batchJobType as batchJobType,\n"
-		        + "bj.status as status," + "bj.description as description,\n" + "bj.startTime as startTime,\n"
-		        + "bj.endTime  as endTime,\n" + "bj.expiration as expiration,\n" + "bj.parameters as parameters,\n"
-		        + "bj.privilegeScope as privilegeScope,\n" + "bj.locationScope.locationId as locationScopeId,\n"
-		        + "ls.uuid as locationScopeUuid,\n" + "ls.name as locationScope,\n"
-		        + "bj.executionState as executionState,\n" + "bj.cancelReason as cancelReason,\n"
-		        + "bj.cancelledDate as cancelledDate,\n" + "bj.exitMessage as exitMessage,\n"
-		        + "bj.completedDate as completedDate,\n" + "bj.dateCreated as dateCreated,\n"
-		        + "bj.creator.userId as creator,\n" + "bj.voided as voided,\n"
-		        + "bj.outputArtifactSize as outputArtifactSize,\n" + "bj.outputArtifactFileExt as outputArtifactFileExt,\n"
-		        + "bj.outputArtifactViewable as outputArtifactViewable,\n" + "bj.cancelledBy.userId as cancelledBy\n"
-		        + " from stockmanagement.BatchJob bj left join bj.locationScope ls\n");
+		StringBuilder hqlQuery = new StringBuilder("select bj from stockmanagement.BatchJob bj");
 		
 		StringBuilder hqlFilter = new StringBuilder();
 		
@@ -4258,7 +4245,7 @@ public class StockManagementDao extends DaoBase {
 		
 		List<Integer> locationIdsToFilter = null;
 		if (filter.getLocationScopeIds() != null && !filter.getLocationScopeIds().isEmpty()) {
-			locationIdsToFilter = filter.getLocationScopeIds();
+			locationIdsToFilter = new ArrayList<>(filter.getLocationScopeIds());
 		}
 		
 		if (recordPrivilegeFilters != null) {
@@ -4299,114 +4286,9 @@ public class StockManagementDao extends DaoBase {
 			hqlQuery.append(hqlFilter);
 		}
 		
-		Result<BatchJobDTO> result = new Result<>();
-		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
-			result.setPageSize(filter.getLimit());
-		}
-		
-		result.setData(
-		    executeQuery(BatchJobDTO.class, hqlQuery, result, " order by bj.id desc", parameterList, parameterWithList));
-		
-		if (!result.getData().isEmpty()) {
-			Result<BatchJobOwnerDTO> batchJobOwners = findBatchJobOwnersInternal(
-			    result.getData().stream().map(p -> p.getId()).collect(Collectors.toList()), false);
-			List<Integer> userIds = result.getData().stream().map(p -> p.getCreator()).filter(p -> p != null).distinct()
-			        .collect(Collectors.toList());
-			userIds.addAll(result.getData().stream().map(p -> p.getCancelledBy()).filter(p -> p != null).distinct()
-			        .collect(Collectors.toList()));
-			userIds.addAll(batchJobOwners.getData().stream().map(p -> p.getOwnerUserId()).filter(p -> p != null).distinct()
-			        .collect(Collectors.toList()));
-			List<UserPersonNameDTO> personNames = getPersonNameByUserIds(
-			    userIds.stream().distinct().collect(Collectors.toList()));
-			for (BatchJobOwnerDTO batchJobOwnerDTO : batchJobOwners.getData()) {
-				if (batchJobOwnerDTO.getOwnerUserId() != null) {
-					Optional<UserPersonNameDTO> userPersonNameDTO = personNames.stream()
-					        .filter(p -> p.getUserId().equals(batchJobOwnerDTO.getOwnerUserId())).findFirst();
-					if (userPersonNameDTO.isPresent()) {
-						batchJobOwnerDTO.setOwnerFamilyName(userPersonNameDTO.get().getFamilyName());
-						batchJobOwnerDTO.setOwnerGivenName(userPersonNameDTO.get().getGivenName());
-						batchJobOwnerDTO.setOwnerUserUuid(userPersonNameDTO.get().getUuid());
-					}
-				}
-			}
-			for (BatchJobDTO batchJobDTO : result.getData()) {
-				if (batchJobDTO.getCreator() != null) {
-					Optional<UserPersonNameDTO> userPersonNameDTO = personNames.stream()
-					        .filter(p -> p.getUserId().equals(batchJobDTO.getCreator())).findFirst();
-					if (userPersonNameDTO.isPresent()) {
-						batchJobDTO.setCreatorFamilyName(userPersonNameDTO.get().getFamilyName());
-						batchJobDTO.setCreatorGivenName(userPersonNameDTO.get().getGivenName());
-						batchJobDTO.setCreatorUuid(userPersonNameDTO.get().getUuid());
-					}
-				}
-				
-				if (batchJobDTO.getCancelledBy() != null) {
-					Optional<UserPersonNameDTO> userPersonNameDTO = personNames.stream()
-					        .filter(p -> p.getUserId().equals(batchJobDTO.getCancelledBy())).findFirst();
-					if (userPersonNameDTO.isPresent()) {
-						batchJobDTO.setCancelledByFamilyName(userPersonNameDTO.get().getFamilyName());
-						batchJobDTO.setCancelledByGivenName(userPersonNameDTO.get().getGivenName());
-						batchJobDTO.setCancelledByUuid(userPersonNameDTO.get().getUuid());
-					}
-				}
-				
-				batchJobDTO.setOwners(batchJobOwners.getData().stream()
-				        .filter(p -> p.getBatchJobId().equals(batchJobDTO.getId())).collect(Collectors.toList()));
-				for (BatchJobOwnerDTO batchJobOwnerDTO : batchJobDTO.getOwners()) {
-					batchJobOwnerDTO.setBatchJobUuid(batchJobDTO.getUuid());
-				}
-			}
-		}
-		
-		return result;
-	}
-	
-	public Result<BatchJobOwnerDTO> findBatchJobOwners(List<Integer> batchJobIds) {
-		return findBatchJobOwnersInternal(batchJobIds, true);
-	}
-	
-	private Result<BatchJobOwnerDTO> findBatchJobOwnersInternal(List<Integer> batchJobIds, boolean setNames) {
-		if (batchJobIds == null || batchJobIds.isEmpty()) {
-			return new Result<>(new ArrayList<>(), 0);
-		}
-		HashMap<String, Object> parameterList = new HashMap<>();
-		HashMap<String, Collection> parameterWithList = new HashMap<>();
-		StringBuilder hqlQuery = new StringBuilder("select bjo.uuid as uuid, bjo.id as id, bjo.batchJob.id as batchJobId,\n"
-		        + "bjo.owner.userId as ownerUserId,\n" + "bjo.dateCreated as dateCreated\n"
-		        + "from stockmanagement.BatchJobOwner bjo\n");
-		
-		StringBuilder hqlFilter = new StringBuilder();
-		appendFilter(hqlFilter, "bjo.batchJob.id in (:batchJobId)");
-		parameterWithList.put("batchJobId", batchJobIds);
-		
-		if (hqlFilter.length() > 0) {
-			hqlQuery.append(" where ");
-			hqlQuery.append(hqlFilter);
-		}
-		
-		Result<BatchJobOwnerDTO> result = new Result<>();
-		result.setData(executeQuery(BatchJobOwnerDTO.class, hqlQuery, result, " order by bjo.id asc", parameterList,
-		    parameterWithList));
-		
-		if (setNames) {
-			List<Integer> userIds = result.getData().stream().map(p -> p.getOwnerUserId()).filter(p -> p != null).distinct()
-			        .collect(Collectors.toList());
-			List<UserPersonNameDTO> personNames = getPersonNameByUserIds(
-			    userIds.stream().distinct().collect(Collectors.toList()));
-			for (BatchJobOwnerDTO batchJobOwnerDTO : result.getData()) {
-				if (batchJobOwnerDTO.getOwnerUserId() != null) {
-					Optional<UserPersonNameDTO> userPersonNameDTO = personNames.stream()
-					        .filter(p -> p.getUserId().equals(batchJobOwnerDTO.getOwnerUserId())).findFirst();
-					if (userPersonNameDTO.isPresent()) {
-						batchJobOwnerDTO.setOwnerFamilyName(userPersonNameDTO.get().getFamilyName());
-						batchJobOwnerDTO.setOwnerGivenName(userPersonNameDTO.get().getGivenName());
-						batchJobOwnerDTO.setOwnerUserUuid(userPersonNameDTO.get().getUuid());
-					}
-				}
-			}
-		}
-		
+		Result<BatchJob> result = new Result<>();
+		result.setData(executeOffsetQuery(hqlQuery, " order by bj.id desc", filter.getStartIndex(), filter.getLimit(),
+		    result, parameterList, parameterWithList));
 		return result;
 	}
 	

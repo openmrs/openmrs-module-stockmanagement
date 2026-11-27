@@ -33,7 +33,6 @@ import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
-import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
 import org.openmrs.module.stockmanagement.api.dto.ImportResult;
@@ -70,24 +69,7 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineIt
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.impl.StockManagementServiceImpl;
 import org.openmrs.module.stockmanagement.api.jobs.StockItemImportJob;
-import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
-import org.openmrs.module.stockmanagement.api.model.BatchJobType;
-import org.openmrs.module.stockmanagement.api.model.OrderItem;
-import org.openmrs.module.stockmanagement.api.model.Party;
-import org.openmrs.module.stockmanagement.api.model.StockBatch;
-import org.openmrs.module.stockmanagement.api.model.StockItem;
-import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
-import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
-import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
-import org.openmrs.module.stockmanagement.api.model.StockOperation;
-import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
-import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
-import org.openmrs.module.stockmanagement.api.model.StockOperationType;
-import org.openmrs.module.stockmanagement.api.model.StockRule;
-import org.openmrs.module.stockmanagement.api.model.StockSource;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
+import org.openmrs.module.stockmanagement.api.model.*;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -1627,7 +1609,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	@Test
 	public void findBatchJobs() {
 		stockManagementService.setDao(dao());
-		BatchJobDTO batchJobDTO = new BatchJobDTO();
+		BatchJob batchJobDTO = new BatchJob();
 		batchJobDTO.setBatchJobType(BatchJobType.Report);
 		batchJobDTO.setDescription("Stock Receipt Report");
 		StringBuilder parameters = new StringBuilder();
@@ -1670,16 +1652,16 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		parameters.append("param.ChildLocations.value: true");
 		parameters.append(newLine);
 		batchJobDTO.setParameters(parameters.toString());
-		batchJobDTO.setLocationScopeUuid("8d6c993e-c2cc-11de-8d13-0010c6dffd0f");
+		batchJobDTO.setLocationScope(Context.getLocationService().getLocationByUuid("8d6c993e-c2cc-11de-8d13-0010c6dffd0f"));
 		batchJobDTO.setPrivilegeScope(Privileges.APP_STOCKMANAGEMENT_REPORTS);
-		BatchJobDTO batchJob = stockManagementService.saveBatchJob(batchJobDTO);
+		BatchJob batchJob = stockManagementService.submitBatchJob(batchJobDTO);
 		
 		Location location = Context.getLocationService().getLocationByUuid("8d6c993e-c2cc-11de-8d13-0010c6dffd0f");
 		
 		BatchJobSearchFilter filter = new BatchJobSearchFilter();
 		filter.setLimit(10);
 		filter.setStartIndex(0);
-		Result<BatchJobDTO> result = stockManagementService.findBatchJobs(filter, null);
+		Result<BatchJob> result = stockManagementService.findBatchJobs(filter, null);
 		assertThat(result.getData().size(), greaterThanOrEqualTo(1));
 		assertEquals(result.getData().get(0).getUuid(), batchJob.getUuid());
 		
@@ -1781,6 +1763,28 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		filter.setBatchJobIds(Arrays.asList(Integer.MAX_VALUE));
 		result = stockManagementService.findBatchJobs(filter, null);
 		assertTrue(result.getData().isEmpty());
+	}
+	
+	@Test
+	public void findBatchJobs_shouldTreatStartIndexAsRowOffset() {
+		stockManagementService.setDao(dao());
+		for (int i = 0; i < 4; i++) {
+			BatchJob job = new BatchJob();
+			job.setCreator(Context.getAuthenticatedUser());
+			job.setDateCreated(new Date());
+			job.setBatchJobType(BatchJobType.Report);
+			job.setStatus(BatchJobStatus.Pending);
+			job.setDescription("job " + i);
+			stockManagementService.saveBatchJob(job);
+		}
+		BatchJobSearchFilter filter = new BatchJobSearchFilter();
+		filter.setStartIndex(1);
+		filter.setLimit(2);
+		Result<BatchJob> result = stockManagementService.findBatchJobs(filter, null);
+		assertEquals(2, result.getData().size());
+		assertEquals("job 2", result.getData().get(0).getDescription());
+		assertEquals("job 1", result.getData().get(1).getDescription());
+		assertEquals(Long.valueOf(4), result.getTotalRecordCount());
 	}
 	
 	private StockSource createNonVoidedStockSource() {

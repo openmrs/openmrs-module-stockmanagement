@@ -19,7 +19,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
-import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
 import org.openmrs.module.stockmanagement.api.dto.reporting.Fullfillment;
@@ -43,12 +43,12 @@ import java.util.Optional;
 import java.util.Properties;
 import org.apache.commons.lang3.time.DateUtils;
 
-@Handler(supports = { BatchJobDTO.class }, order = 50)
+@Handler(supports = { BatchJob.class }, order = 50)
 public class BatchJobValidator implements Validator {
 	
 	@Override
 	public boolean supports(Class<?> aClass) {
-		return BatchJobDTO.class.isAssignableFrom(aClass);
+		return BatchJob.class.isAssignableFrom(aClass);
 	}
 	
 	@Override
@@ -59,7 +59,7 @@ public class BatchJobValidator implements Validator {
 			return;
 		}
 		
-		BatchJobDTO object = (BatchJobDTO) target;
+		BatchJob object = (BatchJob) target;
 		
 		if (object.getBatchJobType() == null) {
 			errors.rejectValue("batchJobType",
@@ -201,7 +201,7 @@ public class BatchJobValidator implements Validator {
 		object.setPrivilegeScope(Privileges.APP_STOCKMANAGEMENT_REPORTS);
 	}
 	
-	private boolean isValidReportParameter(ReportParameter reportParameter, String value, BatchJobDTO batchJobDTO,
+	private boolean isValidReportParameter(ReportParameter reportParameter, String value, BatchJob batchJob,
 	        StockManagementService stockManagementService) {
 		if (reportParameter.isDate()) {
 			try {
@@ -215,7 +215,7 @@ public class BatchJobValidator implements Validator {
 			if (location == null) {
 				return false;
 			}
-			batchJobDTO.setLocationScopeUuid(location.getUuid());
+			batchJob.setLocationScope(location);
 		} else if (reportParameter.isStockItemCategory()) {
 			if (!StringUtils.isBlank(value)) {
 				Concept concept = Context.getConceptService().getConceptByUuid(value);
