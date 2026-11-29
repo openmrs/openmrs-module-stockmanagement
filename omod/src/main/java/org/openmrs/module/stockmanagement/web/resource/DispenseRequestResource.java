@@ -65,8 +65,8 @@ public class DispenseRequestResource extends ResourceBase<DispenseRequest> {
 		SimpleObject dispenseRequestObject = new SimpleObject();
 		String DISPENSE_CUSTOM_REP = "(dispenseLocation,patient,order,encounter,stockItem,quantity,stockItemPackagingUOM)";
 		
-		if (propertiesToCreate.containsKey("dispenseItems") && !propertiesToCreate.get("dispenseItems").equals(null)
-		        && !propertiesToCreate.get("dispenseItems").equals("")) {
+		if (propertiesToCreate.containsKey("dispenseItems") && propertiesToCreate.get("dispenseItems") != null
+		        && !"".equals(propertiesToCreate.get("dispenseItems"))) {
 			List<SimpleObject> dispenseItems = propertiesToCreate.get("dispenseItems");
 			for (int i = 0; i < dispenseItems.size(); i++) {
 				dispenseRequests.add(covertToDispenseRequest(dispenseItems.get(i)));
@@ -83,7 +83,7 @@ public class DispenseRequestResource extends ResourceBase<DispenseRequest> {
 	
 	public DispenseRequest covertToDispenseRequest(Map dispenseItem) {
 		Integer dispenseItemQuantity;
-		if (!dispenseItem.get("quantity").equals("") && !dispenseItem.get("quantity").equals(null)) {
+		if (dispenseItem.get("quantity") != null && !"".equals(dispenseItem.get("quantity"))) {
 			dispenseItemQuantity = Integer.parseInt(dispenseItem.get("quantity").toString());
 		} else {
 			throw new IllegalArgumentException("quantity can not be null");
