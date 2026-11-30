@@ -1168,14 +1168,15 @@ public class StockManagementDao extends DaoBase {
 			return new ArrayList<>();
 		}
 		
+		List<Integer> locationAncestorIds = location == null ? null : LocationHierarchyUtil.getSelfAndAncestorIds(location);
 		Map<Location, List<Integer>> coveredLocationIds = new HashMap<>();
 		for (Object[] row : scopeRows) {
 			coveredLocationIds.computeIfAbsent((Location) row[1], scopeLocation -> {
-				List<Integer> ids = LocationHierarchyUtil.getSelfAndDescendantIds(scopeLocation);
 				if (location == null || scopeLocation.equals(location)) {
-					return ids;
+					return LocationHierarchyUtil.getSelfAndDescendantIds(scopeLocation);
 				}
-				return ids.contains(location.getLocationId()) ? Collections.singletonList(location.getLocationId())
+				return locationAncestorIds.contains(scopeLocation.getLocationId())
+				        ? Collections.singletonList(location.getLocationId())
 				        : Collections.emptyList();
 			});
 		}
