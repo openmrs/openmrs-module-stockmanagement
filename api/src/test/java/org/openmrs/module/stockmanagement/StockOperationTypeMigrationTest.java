@@ -199,7 +199,12 @@ public class StockOperationTypeMigrationTest {
 		            + ", 'Voided Tag', true, false, true)",
 		    // a property the site already set must not be overwritten
 		    "INSERT INTO global_property VALUES ('stockmanagement.receipt.destinationLocationTags', 'Site Rule', NULL,"
-		            + " 'existing-property')");
+		            + " 'existing-property')",
+		    // a module start that skips Liquibase saves the properties from config.xml with no value
+		    "INSERT INTO global_property VALUES ('stockmanagement.stockissue.sourceLocationTags', NULL, NULL,"
+		            + " 'null-property')",
+		    "INSERT INTO global_property VALUES ('stockmanagement.stockissue.destinationLocationTags', '', NULL,"
+		            + " 'empty-property')");
 	}
 	
 	private void runChangeSets(Connection connection) throws Exception {
@@ -218,7 +223,7 @@ public class StockOperationTypeMigrationTest {
 			}
 			start = changeLog.indexOf("<changeSet ", end);
 		}
-		assertEquals(9, changeSets.size());
+		assertEquals(11, changeSets.size());
 		Files.write(changeLogDirectory.resolve("changelog.xml"),
 		    (root + String.join("\n", changeSets) + "</databaseChangeLog>").getBytes(StandardCharsets.UTF_8));
 		
