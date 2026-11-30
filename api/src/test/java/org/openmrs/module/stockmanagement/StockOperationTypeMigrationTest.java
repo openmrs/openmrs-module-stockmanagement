@@ -151,6 +151,7 @@ public class StockOperationTypeMigrationTest {
 				assertEquals("Dispensary,Main Pharmacy", locationTags(connection, "stockissue.destinationLocationTags"));
 				assertEquals("Site Rule", locationTags(connection, "receipt.destinationLocationTags"));
 				assertEquals("Main Store", locationTags(connection, "return.destinationLocationTags"));
+				assertEquals("Dispensary", locationTags(connection, "return.sourceLocationTags"));
 				assertNull(locationTags(connection, "adjustment.sourceLocationTags"));
 			}
 		}
@@ -202,6 +203,10 @@ public class StockOperationTypeMigrationTest {
 		            + ", 'Voided Tag', true, false, true)",
 		    "INSERT INTO stockmgmt_operation_type_location_scope VALUES (6, " + RETURN_ID
 		            + ", 'Main Store', false, true, false)",
+		    "INSERT INTO stockmgmt_operation_type_location_scope VALUES (7, " + RETURN_ID
+		            + ", 'Dispensary', true, false, false)",
+		    "INSERT INTO stockmgmt_operation_type_location_scope VALUES (8, " + STOCK_ISSUE_ID
+		            + ", 'Voided Tag', true, false, true)",
 		    // a property the site already set must not be overwritten
 		    "INSERT INTO global_property VALUES ('stockmanagement.receipt.destinationLocationTags', 'Site Rule', NULL,"
 		            + " 'existing-property')",
