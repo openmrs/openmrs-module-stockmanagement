@@ -703,13 +703,17 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 	
 	@Test
 	public void getConceptNames_shouldReturnTheNameInTheLocaleOfTheUser() {
-		Concept concept = saveConcept(name("Comprimido", new Locale("es"), false), name("Tablet", Locale.ENGLISH, false));
+		Concept concept = saveConcept(name("Comprimido", new Locale("es"), false));
+		concept.addName(name("Comprimé", Locale.FRENCH, false));
+		concept.addName(name("Tablet", Locale.ENGLISH, false));
+		Context.getConceptService().saveConcept(concept);
+		Context.flushSession();
 		
 		Locale locale = Context.getLocale();
 		try {
-			Context.setLocale(Locale.ENGLISH);
+			Context.setLocale(Locale.FRENCH);
 			Map<Integer, String> names = dao().getConceptNames(Collections.singletonList(concept.getConceptId()));
-			assertThat(names, is(Collections.singletonMap(concept.getConceptId(), "Tablet")));
+			assertThat(names, is(Collections.singletonMap(concept.getConceptId(), "Comprimé")));
 		}
 		finally {
 			Context.setLocale(locale);
