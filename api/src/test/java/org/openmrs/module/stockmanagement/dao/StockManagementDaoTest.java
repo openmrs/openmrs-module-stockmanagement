@@ -77,26 +77,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void saveLocationTree_shouldSaveAllProperties() {
-		//Given
-		LocationTree locationTree = eu().newLocationTree(dao());
-		
-		//When
-		dao().saveLocationTree(locationTree);
-		
-		//Let's clean up the cache to be sure getLocationTreeByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		LocationTree savedLocationTree = dao().getLocationTreeByUuid(locationTree.getUuid());
-		assertThat(savedLocationTree, hasProperty("uuid", is(locationTree.getUuid())));
-		assertThat(savedLocationTree, hasProperty("parentLocationId", is(locationTree.getParentLocationId())));
-		assertThat(savedLocationTree, hasProperty("childLocationId", is(locationTree.getChildLocationId())));
-		assertThat(savedLocationTree, hasProperty("depth", is(locationTree.getDepth())));
-	}
-	
-	@Test
 	public void saveStockItemTransaction_shouldSaveAllProperties() {
 		//Given
 		StockItemTransaction stockItemTransaction = eu().newStockItemTransaction(dao());

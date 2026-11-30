@@ -81,33 +81,10 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		this.dao = dao;
 	}
 	
-	@Override
-	public List<LocationTree> getCompleteLocationTree() {
-		return dao.getCompleteLocationTree();
-	}
-	
-	@Override
-	public void deleteLocationTreeNodes(List<LocationTree> nodes) {
-		dao.deleteLocationTreeNodes(nodes);
-	}
-	
-	@Override
-	public void saveLocationTreeNodes(List<LocationTree> nodes) {
-		dao.saveLocationTreeNodes(nodes);
-	}
-	
-	public List<LocationTree> getCompleteLocationTree(Integer atLocationId) {
-		return dao.getCompleteLocationTree(atLocationId);
-	}
-	
 	public List<PartyDTO> getCompletePartyList(Integer atLocationId) {
-		List<LocationTree> locations = getCompleteLocationTree(atLocationId);
-		if (locations == null || locations.isEmpty())
-			return new ArrayList<>();
-		
 		PartySearchFilter partySearchFilter = new PartySearchFilter();
 		partySearchFilter.setIncludeVoided(false);
-		partySearchFilter.setLocationIds(locations.stream().map(p -> p.getChildLocationId()).collect(Collectors.toList()));
+		partySearchFilter.setLocationIds(LocationHierarchyUtil.getSelfAndDescendantIds(atLocationId));
 		return dao.findParty(partySearchFilter).getData();
 	}
 	
@@ -141,9 +118,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public List<PartyDTO> getCompleteStockDispensingLocationPartyList(Integer atLocationId) {
-		List<LocationTree> locations = getCompleteLocationTree(atLocationId);
-		if (locations == null || locations.isEmpty())
-			return new ArrayList<>();
+		List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(atLocationId);
 		LocationService locationService = Context.getLocationService();
 		List<LocationTag> locationTags = new ArrayList<>();
 		LocationTag locationTag = locationService.getLocationTagByName(StockLocationTags.MAIN_PHARMACY_LOCATION_TAG);
@@ -154,13 +129,13 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			locationTags.add(locationTag);
 		
 		final List<Location> stockLocations = locationService.getLocationsHavingAnyTag(locationTags);
-		locations.removeIf(p -> !stockLocations.stream().anyMatch(x -> x.getId().equals(p.getChildLocationId())));
-		if (locations == null || locations.isEmpty())
+		locationIds.removeIf(id -> stockLocations.stream().noneMatch(x -> x.getId().equals(id)));
+		if (locationIds.isEmpty())
 			return new ArrayList<>();
 		
 		PartySearchFilter partySearchFilter = new PartySearchFilter();
 		partySearchFilter.setIncludeVoided(false);
-		partySearchFilter.setLocationIds(locations.stream().map(p -> p.getChildLocationId()).collect(Collectors.toList()));
+		partySearchFilter.setLocationIds(locationIds);
 		return dao.findParty(partySearchFilter).getData();
 	}
 	
@@ -2801,9 +2776,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		if (party != null) {
 			dao.deleteParty(party);
 		}
-		
-		// remove the location tree notes related to this location
-		dao.deleteLocationTreeNodes(location.getId());
 		
 		if (locationTags != null) {
 			locationTags.stream().collect(Collectors.toList()).forEach(p -> location.removeTag(p));

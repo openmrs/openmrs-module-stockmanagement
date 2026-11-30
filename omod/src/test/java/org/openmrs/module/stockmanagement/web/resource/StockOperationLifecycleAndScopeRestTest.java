@@ -44,7 +44,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperation;
 import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
-import org.openmrs.module.stockmanagement.tasks.LocationTreeSynchronize;
 import org.openmrs.module.stockmanagement.tasks.PartySynchronize;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -148,7 +147,6 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 		grandchildLocation = locationService.saveLocation(grandchildLocation);
 		
 		new PartySynchronize().execute();
-		new LocationTreeSynchronize().execute();
 		
 		parentParty = stockManagementService.getPartyByLocation(parentLocation);
 		childParty = stockManagementService.getPartyByLocation(childLocation);

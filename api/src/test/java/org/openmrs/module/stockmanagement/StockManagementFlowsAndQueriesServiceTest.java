@@ -55,7 +55,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.stockmanagement.api.utils.DateUtil;
-import org.openmrs.module.stockmanagement.tasks.LocationTreeSynchronize;
 import org.openmrs.module.stockmanagement.tasks.PartySynchronize;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
@@ -149,9 +148,8 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		grandchildLocation.setParentLocation(childLocation);
 		grandchildLocation = locationService.saveLocation(grandchildLocation);
 		
-		// Synchronize parties and location tree hierarchy into stockmanagement tables
+		// Create parties for the new locations
 		new PartySynchronize().execute();
-		new LocationTreeSynchronize().execute();
 		
 		parentParty = stockManagementService.getPartyByLocation(parentLocation);
 		childParty = stockManagementService.getPartyByLocation(childLocation);

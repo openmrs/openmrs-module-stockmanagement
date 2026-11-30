@@ -181,14 +181,6 @@ public class EntityUtil {
 		return concept;
 	}
 	
-	public LocationTree newLocationTree(StockManagementDao dao) {
-		LocationTree locationTree = new LocationTree();
-		locationTree.setParentLocationId(1);
-		locationTree.setChildLocationId(1);
-		locationTree.setDepth(getRandomInt());
-		return locationTree;
-	}
-	
 	public StockItemTransaction newStockItemTransaction(StockManagementDao dao) {
 		StockItem stockItem = newStockItem(dao, false);
 		dao.saveStockItem(stockItem);

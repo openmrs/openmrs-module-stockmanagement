@@ -33,18 +33,6 @@ import java.util.function.Function;
 public interface StockManagementService extends OpenmrsService {
 	
 	@Transactional(readOnly = true)
-	List<LocationTree> getCompleteLocationTree();
-	
-	@Transactional
-	void deleteLocationTreeNodes(List<LocationTree> nodes);
-	
-	@Transactional
-	void saveLocationTreeNodes(List<LocationTree> nodes);
-	
-	@Transactional(readOnly = true)
-	List<LocationTree> getCompleteLocationTree(Integer atLocationId);
-	
-	@Transactional(readOnly = true)
 	List<PartyDTO> getCompletePartyList(Integer atLocationId);
 	
 	@Transactional(readOnly = true)
