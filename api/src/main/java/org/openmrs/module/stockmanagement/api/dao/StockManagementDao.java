@@ -1001,7 +1001,7 @@ public class StockManagementDao extends DaoBase {
 		if (location == null) {
 			return null;
 		}
-
+		
 		Criteria criteria = getSession().createCriteria(Party.class);
 		criteria.add(Restrictions.eq("location", location));
 		return (Party) criteria.uniqueResult();
@@ -1011,7 +1011,7 @@ public class StockManagementDao extends DaoBase {
 		if (locations == null || locations.isEmpty()) {
 			return new ArrayList<>();
 		}
-
+		
 		Criteria criteria = getSession().createCriteria(Party.class);
 		criteria.add(Restrictions.in("location", locations));
 		return criteria.list();
