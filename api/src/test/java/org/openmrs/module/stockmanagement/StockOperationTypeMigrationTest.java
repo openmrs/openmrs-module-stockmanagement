@@ -58,6 +58,8 @@ public class StockOperationTypeMigrationTest {
 	
 	private static final int ADJUSTMENT_ID = StockOperationType.ADJUSTMENT.ordinal() + 1;
 	
+	private static final int RETURN_ID = StockOperationType.RETURN.ordinal() + 1;
+	
 	static {
 		// The Testcontainers version that comes with openmrs-api defaults to a Docker API version that
 		// Docker 29 and later reject, which would silently skip these tests
@@ -148,6 +150,7 @@ public class StockOperationTypeMigrationTest {
 				assertEquals("Main Store", locationTags(connection, "stockissue.sourceLocationTags"));
 				assertEquals("Dispensary,Main Pharmacy", locationTags(connection, "stockissue.destinationLocationTags"));
 				assertEquals("Site Rule", locationTags(connection, "receipt.destinationLocationTags"));
+				assertEquals("Main Store", locationTags(connection, "return.destinationLocationTags"));
 				assertNull(locationTags(connection, "adjustment.sourceLocationTags"));
 			}
 		}
@@ -197,6 +200,8 @@ public class StockOperationTypeMigrationTest {
 		            + ", 'Main Store', false, true, false)",
 		    "INSERT INTO stockmgmt_operation_type_location_scope VALUES (5, " + ADJUSTMENT_ID
 		            + ", 'Voided Tag', true, false, true)",
+		    "INSERT INTO stockmgmt_operation_type_location_scope VALUES (6, " + RETURN_ID
+		            + ", 'Main Store', false, true, false)",
 		    // a property the site already set must not be overwritten
 		    "INSERT INTO global_property VALUES ('stockmanagement.receipt.destinationLocationTags', 'Site Rule', NULL,"
 		            + " 'existing-property')",
