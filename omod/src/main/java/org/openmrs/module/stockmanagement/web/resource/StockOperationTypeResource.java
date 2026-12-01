@@ -11,10 +11,13 @@ package org.openmrs.module.stockmanagement.web.resource;
 
 import io.swagger.models.Model;
 import io.swagger.models.ModelImpl;
-import io.swagger.models.properties.*;
+import io.swagger.models.properties.ArrayProperty;
+import io.swagger.models.properties.BooleanProperty;
+import io.swagger.models.properties.ObjectProperty;
 import io.swagger.models.properties.StringProperty;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.model.*;
+import org.openmrs.module.stockmanagement.api.model.LocationType;
+import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.RestConstants;
