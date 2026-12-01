@@ -28,12 +28,15 @@ import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
-import java.io.*;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.IOException;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -46,6 +49,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.openmrs.util.OpenmrsUtil;
 
 public class StockExpiryForecastReport extends ReportGenerator {
 	
@@ -111,7 +115,7 @@ public class StockExpiryForecastReport extends ReportGenerator {
 			log.error(e);
 			return;
 		}
-		todaysDate = DateUtil.today();
+		todaysDate = OpenmrsUtil.firstSecondOfDay(new Date());
 		daysInMonth = GlobalProperties.GetReportingCalculationsNoDaysInMonth();
 		startDate = getStartDate(parameters);
 		endDate = getEndDate(parameters);
@@ -131,7 +135,9 @@ public class StockExpiryForecastReport extends ReportGenerator {
 			StockItemInventorySearchFilter inventorySearchFilter = new StockItemInventorySearchFilter();
 			inventorySearchFilter.setRequireNonExpiredStockBatches(false);
 			inventorySearchFilter.setStartDate(startDate);
-			inventorySearchFilter.setEndDate(DateUtil.endOfDay(endDate));
+			if (endDate != null) {
+				inventorySearchFilter.setEndDate(OpenmrsUtil.getLastMomentOfDay(endDate));
+			}
 			inventorySearchFilter.setRequireItemGroupFilters(false);
 			List<Integer> partyIds = null;
 			if (!StringUtils.isBlank(locationUuid)) {
@@ -328,7 +334,7 @@ public class StockExpiryForecastReport extends ReportGenerator {
 			consumptionRate = consumptionRate.add(forecast.getConsumptionRate());
 		}
 		
-		LocalDate today = DateUtil.today().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+		LocalDate today = OpenmrsUtil.firstSecondOfDay(new Date()).toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
 		daysToEndOfMonth = today.lengthOfMonth() - today.getDayOfMonth();
 		List<LocalDate> dates = new ArrayList<>();
 		if (daysToEndOfMonth > 0) {
@@ -541,7 +547,7 @@ public class StockExpiryForecastReport extends ReportGenerator {
 	}
 	
 	protected void writeHeaders(CSVWriter csvWriter, boolean includeBatchInfo, boolean includeLocationInfo) {
-		Date today = DateUtil.today();
+		Date today = OpenmrsUtil.firstSecondOfDay(new Date());
 		LocalDate today1 = today.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
 		daysToEndOfMonth = today1.lengthOfMonth() - today1.getDayOfMonth();
 		LocalDate startDateLocal = startDate.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();

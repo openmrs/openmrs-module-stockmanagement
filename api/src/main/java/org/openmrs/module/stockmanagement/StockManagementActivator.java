@@ -12,7 +12,8 @@ package org.openmrs.module.stockmanagement;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.module.BaseModuleActivator;
-import org.openmrs.module.stockmanagement.tasks.*;
+import org.openmrs.module.stockmanagement.tasks.PartySynchronize;
+import org.openmrs.module.stockmanagement.tasks.StartupTask;
 
 import java.util.ArrayList;
 import java.util.Comparator;

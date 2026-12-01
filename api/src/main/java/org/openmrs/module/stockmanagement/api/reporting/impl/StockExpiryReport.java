@@ -25,7 +25,6 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.StockExpiryFilter;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
@@ -35,9 +34,14 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.openmrs.util.OpenmrsUtil;
 
 public class StockExpiryReport extends ReportGenerator {
 	
@@ -87,7 +91,7 @@ public class StockExpiryReport extends ReportGenerator {
 			StockExpiryFilter filter = new StockExpiryFilter();
 			filter.setStartDate(startDate);
 			if (endDate != null) {
-				filter.setEndDate(DateUtil.endOfDay(endDate));
+				filter.setEndDate(OpenmrsUtil.getLastMomentOfDay(endDate));
 			}
 			List<Integer> partyIds = null;
 			if (!StringUtils.isBlank(locationUuid)) {

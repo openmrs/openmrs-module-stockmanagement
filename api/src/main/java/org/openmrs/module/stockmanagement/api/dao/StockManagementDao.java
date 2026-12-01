@@ -11,30 +11,117 @@ package org.openmrs.module.stockmanagement.api.dao;
 
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.time.DateUtils;
-import org.hibernate.*;
-import org.hibernate.criterion.*;
+import org.hibernate.Criteria;
+import org.hibernate.FlushMode;
+import org.hibernate.Query;
+import org.hibernate.ScrollMode;
+import org.hibernate.ScrollableResults;
+import org.hibernate.criterion.LogicalExpression;
+import org.hibernate.criterion.Projection;
+import org.hibernate.criterion.ProjectionList;
+import org.hibernate.criterion.Projections;
+import org.hibernate.criterion.Restrictions;
 import org.hibernate.criterion.Order;
 import org.hibernate.transform.AliasToBeanResultTransformer;
 import org.hibernate.type.IntegerType;
-import org.openmrs.*;
+import org.openmrs.Concept;
+import org.openmrs.Drug;
+import org.openmrs.DrugOrder;
+import org.openmrs.Location;
+import org.openmrs.Role;
+import org.openmrs.User;
 import org.openmrs.api.APIException;
 import org.openmrs.api.ConceptNameType;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSession;
-import org.openmrs.module.stockmanagement.api.dto.*;
-import org.openmrs.module.stockmanagement.api.dto.reporting.*;
-import org.openmrs.module.stockmanagement.api.model.*;
+import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
+import org.openmrs.module.stockmanagement.api.dto.BatchJobOwnerDTO;
+import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.ConceptNameDTO;
+import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
+import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
+import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
+import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
+import org.openmrs.module.stockmanagement.api.dto.Result;
+import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
+import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
+import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationItemDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationLinkDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockRuleCurrentQuantity;
+import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockRuleNotificationUser;
+import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockSourceSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.UserPersonNameDTO;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineFilter;
+import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineItem;
+import org.openmrs.module.stockmanagement.api.dto.reporting.Fullfillment;
+import org.openmrs.module.stockmanagement.api.dto.reporting.PrescriptionLineFilter;
+import org.openmrs.module.stockmanagement.api.dto.reporting.PrescriptionLineItem;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockBatchLineItem;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockExpiryFilter;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
+import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
+import org.openmrs.module.stockmanagement.api.model.OrderItem;
+import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.StockBatch;
+import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
+import org.openmrs.module.stockmanagement.api.model.StockItemReference;
+import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockOperation;
+import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
+import org.openmrs.module.stockmanagement.api.model.StockOperationLink;
+import org.openmrs.module.stockmanagement.api.model.StockOperationType;
+import org.openmrs.module.stockmanagement.api.model.StockRule;
+import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.module.stockmanagement.api.utils.ConceptNameLocaleUtil;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.LocationHierarchyUtil;
 import org.openmrs.util.LocaleUtility;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.openmrs.util.OpenmrsUtil;
 
 @SuppressWarnings({ "unchecked" })
 public class StockManagementDao extends DaoBase {
@@ -1064,8 +1151,8 @@ public class StockManagementDao extends DaoBase {
 		query.setParameter("locid", locationId);
 		query.setParameterList("ancestorIds", LocationHierarchyUtil.getSelfAndAncestorIds(location));
 		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
 		
 		List<Integer> result = new ArrayList<>();
 		List partialResult = query.list();
@@ -1085,8 +1172,8 @@ public class StockManagementDao extends DaoBase {
 		query = getSession().createQuery(hqlQuery.toString());
 		query.setParameter("locid", locationId);
 		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
 		partialResult = query.list();
 		for (Iterator it = partialResult.iterator(); it.hasNext();) {
 			Object row = it.next();
@@ -1126,8 +1213,8 @@ public class StockManagementDao extends DaoBase {
 		Query query = getSession().createQuery(hqlQuery.toString());
 		query.setParameter("user", user);
 		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
 		for (Map.Entry<String, Object> entry : parameterList.entrySet())
 			query.setParameter(entry.getKey(), entry.getValue());
 		
@@ -1158,8 +1245,8 @@ public class StockManagementDao extends DaoBase {
 		Query query = getSession().createQuery(hqlQuery.toString());
 		query.setParameter("user", user);
 		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
 		if (stockOperationType != null) {
 			query.setParameter("stockOperationType", stockOperationType);
 		}
@@ -1527,7 +1614,7 @@ public class StockManagementDao extends DaoBase {
 		int startIndex = 0;
 		int batchSize = 100;
 		boolean hasMoreUpdatesToDo = true;
-		Date today = DateUtil.today();
+		Date today = OpenmrsUtil.firstSecondOfDay(new Date());
 		do {
 			StringBuilder hqlQuery = new StringBuilder("SELECT sb.id as id,\n" + "sb.uuid as uuid,\n"
 			        + "si.uuid as stockItemUuid,\n" + "sb.batchNo as batchNo,\n" + "sb.expiration as expiration,\n"
@@ -1554,7 +1641,7 @@ public class StockManagementDao extends DaoBase {
 			appendFilter(hqlFilter, itemGroupClause.toString());
 			appendFilter(hqlFilter, "sb.expiryNotificationDate is null and sb.voided = :vdd and si.voided  = :vdd");
 			parameterList.put("vdd", false);
-			parameterList.put("today", DateUtil.today());
+			parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 			if (hqlFilter.length() > 0) {
 				hqlQuery.append(" where ");
 				hqlQuery.append(hqlFilter);
@@ -1700,8 +1787,9 @@ public class StockManagementDao extends DaoBase {
 		
 		DbSession session = getSession();
 		Query query = session.createQuery(hqlQuery.toString());
-		query.setParameter("today", DateUtil.today());
-		query.setParameter("dfexp", DateUtils.addDays(DateUtil.today(), defaultExpiryNotificationNoticePeriod));
+		query.setParameter("today", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("dfexp",
+		    DateUtils.addDays(OpenmrsUtil.firstSecondOfDay(new Date()), defaultExpiryNotificationNoticePeriod));
 		query.setParameter("vdd", false);
 		query = query.setResultTransformer(new AliasToBeanResultTransformer(StockBatchDTO.class));
 		List<StockBatchDTO> result = query.list();
@@ -1740,7 +1828,7 @@ public class StockManagementDao extends DaoBase {
 		
 		if (filter.getExcludeExpired() != null && filter.getExcludeExpired()) {
 			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", DateUtil.today());
+			parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		}
 		
 		if (!filter.getIncludeVoided()) {
@@ -1906,7 +1994,7 @@ public class StockManagementDao extends DaoBase {
 			                + "group by p.location.locationId, sit.stockItem.id");
 			query.setParameterList("locationIds", locationIds);
 			query.setParameterList("stockItemIds", stockItemIds);
-			query.setParameter("today", DateUtil.today());
+			query.setParameter("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 			
 			Map<Integer, Map<Integer, BigDecimal>> quantityByLocationAndItem = new HashMap<>();
 			for (Object[] row : (List<Object[]>) query.list()) {
@@ -1973,7 +2061,7 @@ public class StockManagementDao extends DaoBase {
 			
 			appendFilter(hqlFilter, itemGroupClause.toString());
 			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", DateUtil.today());
+			parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 			
 			hqlFilter.append(" group by sit.party.id as partyId, sit.stockItem.id");
 			hqlQuery.append(hqlFilter);
@@ -2232,7 +2320,7 @@ public class StockManagementDao extends DaoBase {
 		
 		parameterList.put("startdate", filter.getStartDate());
 		parameterList.put("enddate", filter.getEndDate());
-		parameterList.put("today", DateUtil.today());
+		parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		
 		if (hqlFilter.length() > 0) {
 			hqlQuery.append(" where ");
@@ -2455,7 +2543,7 @@ public class StockManagementDao extends DaoBase {
 		
 		parameterList.put("startdate", filter.getStartDate());
 		parameterList.put("enddate", filter.getEndDate());
-		parameterList.put("today", DateUtil.today());
+		parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		
 		if (hqlFilter.length() > 0) {
 			hqlQuery.append(" where ");
@@ -2915,7 +3003,8 @@ public class StockManagementDao extends DaoBase {
 		
 		if (filter.getRequireNonExpiredStockBatches() != null && filter.getRequireNonExpiredStockBatches()) {
 			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", filter.getDate() != null ? filter.getDate() : DateUtil.today());
+			parameterList.put("today",
+			    filter.getDate() != null ? filter.getDate() : OpenmrsUtil.firstSecondOfDay(new Date()));
 		}
 		
 		if (filter.getDate() != null && (filter.getInventoryMode() == null
@@ -2982,7 +3071,7 @@ public class StockManagementDao extends DaoBase {
 		DbSession dbSession = getSession();
 		Query query = dbSession.createQuery(hqlQuery.toString());
 		query.setParameterList("bids", stockBatchIds);
-		query.setParameter("today", DateUtil.today());
+		query.setParameter("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		query = query.setResultTransformer(new AliasToBeanResultTransformer(StockItemInventory.class));
 		return query.list();
 	}

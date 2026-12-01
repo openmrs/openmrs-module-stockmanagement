@@ -12,15 +12,18 @@ package org.openmrs.module.stockmanagement.api.reporting.impl;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.openmrs.*;
+import org.openmrs.Concept;
+import org.openmrs.Location;
+import org.openmrs.Patient;
 import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.Result;
-import org.openmrs.module.stockmanagement.api.dto.reporting.*;
-import org.openmrs.module.stockmanagement.api.model.*;
+import org.openmrs.module.stockmanagement.api.dto.reporting.PrescriptionLineFilter;
+import org.openmrs.module.stockmanagement.api.dto.reporting.PrescriptionLineItem;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
@@ -34,6 +37,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.Properties;
 import java.util.function.Function;
+import org.openmrs.util.OpenmrsUtil;
 
 public class PrescribedDrugsReport extends ReportGenerator {
 	
@@ -93,7 +97,7 @@ public class PrescribedDrugsReport extends ReportGenerator {
 			PrescriptionLineFilter filter = new PrescriptionLineFilter();
 			filter.setStartDate(startDate);
 			if (endDate != null) {
-				filter.setEndDate(DateUtil.endOfDay(endDate));
+				filter.setEndDate(OpenmrsUtil.getLastMomentOfDay(endDate));
 			}
 			if (!StringUtils.isBlank(locationUuid)) {
 				Location location = Context.getLocationService().getLocationByUuid(locationUuid);

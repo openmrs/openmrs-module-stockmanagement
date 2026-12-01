@@ -9,7 +9,7 @@
  */
 package org.openmrs.module.stockmanagement.api.reporting;
 
-import org.apache.commons.lang.*;
+import org.apache.commons.lang.NotImplementedException;
 import org.apache.commons.logging.Log;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
@@ -17,7 +17,8 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.Fullfillment;
 import org.openmrs.module.stockmanagement.api.dto.reporting.MostLeastMoving;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
-import org.openmrs.module.stockmanagement.api.utils.*;
+import org.openmrs.module.stockmanagement.api.utils.FileUtil;
+import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
 import java.io.File;
@@ -31,10 +32,19 @@ import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
+import org.apache.commons.lang3.time.DateUtils;
 
 public abstract class ReportGenerator {
 	
 	private static final String INTEGER_FORMAT = "#,###,###,##0";
+	
+	/**
+	 * The date formats report date parameters are read in, tried in order. The frontend sends
+	 * yyyy-MM-dd'T'HH:mm:ss.SSSXXX (for example 2026-12-01T10:07:26.123Z).
+	 */
+	public static final String[] PARAMETER_DATE_FORMATS = { "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+	        "yyyy-MM-dd'T'HH:mm:ss.SSS", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ssZ", "yyyy-MM-dd'T'HH:mm:ss",
+	        "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd" };
 	
 	private volatile boolean stopExecution = false;
 	
@@ -154,7 +164,7 @@ public abstract class ReportGenerator {
 		try {
 			String key = "param." + reportParameter.name() + ".value";
 			if (properties.containsKey(key)) {
-				return DateUtil.parseDate(properties.getProperty(key));
+				return DateUtils.parseDateStrictly(properties.getProperty(key), PARAMETER_DATE_FORMATS);
 			}
 		}
 		catch (Exception exception) {}
