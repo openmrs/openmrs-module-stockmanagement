@@ -44,6 +44,7 @@ import org.openmrs.module.stockmanagement.api.dto.StockRuleCurrentQuantity;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
@@ -676,8 +677,30 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		assertTrue(
 		    sessionInfo.getPrivileges().stream().anyMatch(s -> grandchildLocation.getUuid().equals(s.getLocationUuid())
 		            && Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE.equals(s.getPrivilege())));
+		assertTrue(
+		    sessionInfo.getPrivileges().stream().anyMatch(s -> grandchildLocation.getUuid().equals(s.getLocationUuid())
+		            && grandchildParty.getUuid().equals(s.getPartyUuid()) && s.getIsPermanent()));
 		assertFalse(
 		    sessionInfo.getPrivileges().stream().anyMatch(s -> StockOperationType.STOCK_ISSUE == s.getStockOperationType()));
+	}
+	
+	@Test
+	public void findStockOperationLineItems_shouldIncludeChildLocationsWhenAsked() {
+		Context.authenticate(clerkUser.getUsername(), "TestPassword123!");
+		createAndCompleteReceipt(childParty, sampleStockItem, samplePackagingUom, BigDecimal.TEN, null);
+		StockOperationLineItemFilter filter = new StockOperationLineItemFilter();
+		filter.setLimit(10);
+		filter.setAtLocationId(parentLocation.getId());
+		assertTrue(stockManagementService.findStockOperationLineItems(filter).getData().isEmpty());
+		filter.setChildLocations(true);
+		assertEquals(1, stockManagementService.findStockOperationLineItems(filter).getData().size());
+		
+		StockOperationLineItemFilter byDestination = new StockOperationLineItemFilter();
+		byDestination.setLimit(10);
+		byDestination.setDestinationPartyId(parentParty.getId());
+		assertTrue(stockManagementService.findStockOperationLineItems(byDestination).getData().isEmpty());
+		byDestination.setDestinationPartyChildLocations(true);
+		assertEquals(1, stockManagementService.findStockOperationLineItems(byDestination).getData().size());
 	}
 	
 	@Test

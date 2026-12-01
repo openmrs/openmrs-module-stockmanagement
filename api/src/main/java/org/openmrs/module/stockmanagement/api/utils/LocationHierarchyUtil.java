@@ -51,7 +51,7 @@ public final class LocationHierarchyUtil {
 	public static List<Integer> getSelfAndDescendantIds(Location location) {
 		List<Integer> ids = new ArrayList<>();
 		ids.add(location.getLocationId());
-		for (Location descendant : Context.getLocationService().getDescendantLocations(location, true)) {
+		for (Location descendant : location.getDescendantLocations(true)) {
 			ids.add(descendant.getLocationId());
 		}
 		return ids;

@@ -25,7 +25,7 @@ The versions below come from the root `pom.xml` of each maintained branch, which
 
 | Branch     | Version in `pom.xml`                  | OpenMRS Platform | REST Web Services | Java                                                 |
 | ---------- | ------------------------------------- | ---------------- | ----------------- | ---------------------------------------------------- |
-| `master`   | 4.0.0-SNAPSHOT                        | 2.8.7            | 3.0.0             | Compiled for Java 8. CI also builds on 11, 17 and 21 |
+| `master`   | 4.0.0-SNAPSHOT                        | 2.8.0            | 3.0.0             | Compiled for Java 8. CI also builds on 11, 17 and 21 |
 | `3.x`      | 3.1.0-SNAPSHOT (latest release 3.0.0) | 2.8.0            | 3.0.0             | Compiled for Java 8                                  |
 | `core-3.x` | 4.0.0-SNAPSHOT                        | 3.0.0-SNAPSHOT   | 5.0.0-SNAPSHOT    | 21. CI also builds on 25                             |
 
@@ -36,7 +36,7 @@ The versions below come from the root `pom.xml` of each maintained branch, which
 
 [`omod/src/main/resources/config.xml`](omod/src/main/resources/config.xml) sets what the module needs at runtime:
 
-- **OpenMRS version**: 2.8.7 on `master` and 2.8.0 on `3.x`, which is the Platform version they build against, and 3.0.0 on `core-3.x`.
+- **OpenMRS version**: 2.8.0 on `master` and `3.x`, which is the Platform version they build against, and 3.0.0 on `core-3.x`.
 - **Required modules**: [REST Web Services](https://github.com/openmrs/openmrs-module-webservices.rest), at the version the branch builds against or later.
 - **Aware of**: Legacy UI.
 

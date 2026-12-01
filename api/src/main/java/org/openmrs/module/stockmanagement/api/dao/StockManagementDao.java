@@ -1085,20 +1085,16 @@ public class StockManagementDao extends DaoBase {
 	}
 	
 	public Party getPartyByLocation(Location location) {
-		if (location == null) {
+		if (location == null)
 			return null;
-		}
-		
 		Criteria criteria = getSession().createCriteria(Party.class);
 		criteria.add(Restrictions.eq("location", location));
 		return (Party) criteria.uniqueResult();
 	}
 	
 	public List<Party> getPartyListByLocations(Collection<Location> locations) {
-		if (locations == null || locations.isEmpty()) {
+		if (locations == null || locations.isEmpty())
 			return new ArrayList<>();
-		}
-		
 		Criteria criteria = getSession().createCriteria(Party.class);
 		criteria.add(Restrictions.in("location", locations));
 		return criteria.list();
