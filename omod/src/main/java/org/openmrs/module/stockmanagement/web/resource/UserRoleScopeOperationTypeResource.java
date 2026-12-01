@@ -12,7 +12,8 @@ package org.openmrs.module.stockmanagement.web.resource;
 import io.swagger.models.Model;
 import io.swagger.models.ModelImpl;
 import io.swagger.models.properties.StringProperty;
-import org.openmrs.module.stockmanagement.api.dto.*;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.annotation.SubResource;
 import org.openmrs.module.webservices.rest.web.representation.Representation;
@@ -61,7 +62,7 @@ public class UserRoleScopeOperationTypeResource extends SubResourceBase<UserRole
 			description.addProperty("uuid");
 			description.addProperty("userRoleScopeId");
 			description.addProperty("operationTypeName");
-			description.addProperty("operationTypeUuid");
+			description.addProperty("operationType");
 		}
 		
 		if (rep instanceof DefaultRepresentation) {}
@@ -80,7 +81,7 @@ public class UserRoleScopeOperationTypeResource extends SubResourceBase<UserRole
 		ModelImpl modelImpl = (ModelImpl) super.getGETModel(rep);
 		if (rep instanceof DefaultRepresentation || rep instanceof FullRepresentation) {
 			modelImpl.property("uuid", new StringProperty()).property("userRoleScopeId", new StringProperty())
-			        .property("operationTypeName", new StringProperty()).property("operationTypeUuid", new StringProperty());
+			        .property("operationTypeName", new StringProperty()).property("operationType", new StringProperty());
 		}
 		if (rep instanceof DefaultRepresentation) {}
 		

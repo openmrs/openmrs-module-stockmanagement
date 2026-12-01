@@ -11,13 +11,19 @@ package org.openmrs.module.stockmanagement.web.resource;
 
 import io.swagger.models.Model;
 import io.swagger.models.ModelImpl;
-import io.swagger.models.properties.*;
+import io.swagger.models.properties.ArrayProperty;
+import io.swagger.models.properties.BooleanProperty;
+import io.swagger.models.properties.DateTimeProperty;
+import io.swagger.models.properties.StringProperty;
 import org.apache.commons.lang.StringUtils;
 import org.openmrs.Location;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.dto.*;
-import org.openmrs.module.stockmanagement.api.model.*;
+import org.openmrs.module.stockmanagement.api.dto.Result;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
+import org.openmrs.module.stockmanagement.api.model.StockOperationType;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.stockmanagement.api.validator.UserRoleScopeDTOValidator;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -34,7 +40,9 @@ import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.stream.Collectors;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
@@ -74,7 +82,7 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 	protected PageableResult doSearch(RequestContext context) {
 		String q = nullIfEmpty(context.getRequest().getParameter("q"));
 		String locationUuid = nullIfEmpty(context.getRequest().getParameter("locationUuid"));
-		String operationTypeUuid = nullIfEmpty(context.getRequest().getParameter("operationTypeUuid"));
+		String operationType = nullIfEmpty(context.getRequest().getParameter("operationType"));
 		
 		UserRoleScopeSearchFilter filter = new UserRoleScopeSearchFilter();
 		
@@ -85,9 +93,8 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 			filter.setLocation(location);
 		}
 		
-		if (operationTypeUuid != null) {
-			StockOperationType stockOperationType = getStockManagementService()
-			        .getStockOperationTypeByUuid(operationTypeUuid);
+		if (operationType != null) {
+			StockOperationType stockOperationType = StockOperationType.fromOperationType(operationType);
 			if (stockOperationType == null)
 				return emptyResult(context);
 			filter.setOperationType(stockOperationType);
@@ -206,8 +213,9 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 			return new ArrayList<SimpleObject>();
 		}
 		
-		return userRoleScope.getOperationTypes().stream().map(p -> new SimpleObject().add("uuid", p.getUuid())
-		        .add("operationTypeName", p.getOperationTypeName()).add("operationTypeUuid", p.getOperationTypeUuid()))
+		return userRoleScope
+		        .getOperationTypes().stream().map(p -> new SimpleObject().add("uuid", p.getUuid())
+		                .add("operationTypeName", p.getOperationTypeName()).add("operationType", p.getOperationType()))
 		        .collect(Collectors.toList());
 	}
 	

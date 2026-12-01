@@ -11,7 +11,14 @@ package org.openmrs.module.stockmanagement;
 
 import org.apache.commons.lang.RandomStringUtils;
 import org.apache.commons.lang.time.DateUtils;
-import org.openmrs.*;
+import org.openmrs.Concept;
+import org.openmrs.Drug;
+import org.openmrs.Encounter;
+import org.openmrs.Location;
+import org.openmrs.Order;
+import org.openmrs.Patient;
+import org.openmrs.Role;
+import org.openmrs.User;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
@@ -20,14 +27,35 @@ import java.util.Random;
 
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
-import org.openmrs.module.stockmanagement.api.model.*;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
+import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
+import org.openmrs.module.stockmanagement.api.model.BatchJobType;
+import org.openmrs.module.stockmanagement.api.model.LocationTree;
+import org.openmrs.module.stockmanagement.api.model.OrderItem;
+import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.StockBatch;
+import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
+import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockOperation;
+import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
+import org.openmrs.module.stockmanagement.api.model.StockOperationLink;
+import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
+import org.openmrs.module.stockmanagement.api.model.StockOperationType;
+import org.openmrs.module.stockmanagement.api.model.StockRule;
+import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 
 public class EntityUtil {
 	
 	public static final String BASE_DATASET_DIR = "org/openmrs/module/stockmanagement/api/";
 	
-	public static final String STOCK_OPERATION_TYPE_DATA_SET = BASE_DATASET_DIR + "StockOperationType.xml";
+	public static final String STOCK_MANAGEMENT_DATA_SET = BASE_DATASET_DIR + "StockManagementTestData.xml";
 	
 	public static final String STOCK_ITEMS_IMPORT_CSV = BASE_DATASET_DIR + "StockItemsImport2.csv";
 	
@@ -275,33 +303,8 @@ public class EntityUtil {
 		UserRoleScope userRoleScope = newUserRoleScope(dao);
 		dao.saveUserRoleScope(userRoleScope);
 		userRoleScopeOperationType.setUserRoleScope(userRoleScope);
-		StockOperationType stockOperationType = newStockOperationType(dao);
-		dao.saveStockOperationType(stockOperationType);
-		userRoleScopeOperationType.setStockOperationType(stockOperationType);
+		userRoleScopeOperationType.setStockOperationType(StockOperationType.ADJUSTMENT);
 		return userRoleScopeOperationType;
-	}
-	
-	public StockOperationType newStockOperationType(StockManagementDao dao) {/*
-	                                                                         StockOperationType stockOperationType = new StockOperationType();
-	                                                                         stockOperationType.setCreator(getUser());
-	                                                                         stockOperationType.setDateCreated(getRandomDate());
-	                                                                         stockOperationType.setChangedBy(getUser());
-	                                                                         stockOperationType.setDateChanged(getRandomDate());
-	                                                                         stockOperationType.setVoided(getRandomBool());
-	                                                                         stockOperationType.setDateVoided(getRandomDate());
-	                                                                         stockOperationType.setVoidedBy(getUser());
-	                                                                         stockOperationType.setVoidReason(getRandomString(255));
-	                                                                         stockOperationType.setId(1);
-	                                                                         stockOperationType.setName(getRandomString(255));
-	                                                                         stockOperationType.setDescription(getRandomString(1024));
-	                                                                         stockOperationType.setOperationType(getRandomString(255));
-	                                                                         stockOperationType.setHasSource(getRandomBool());
-	                                                                         stockOperationType.setSourceType((LocationType) getRandomEnum(LocationType.class));
-	                                                                         stockOperationType.setHasDestination(getRandomBool());
-	                                                                         stockOperationType.setDestinationType((LocationType) getRandomEnum(LocationType.class));
-	                                                                         stockOperationType.setAvailableWhenReserved(getRandomBool());
-	                                                                         return stockOperationType;*/
-		return dao.getAllStockOperationTypes().get(0);
 	}
 	
 	public StockItem newStockItem(StockManagementDao dao, boolean associateUoMs) {
@@ -487,9 +490,7 @@ public class EntityUtil {
 		setProperty(stockOperation, "status", getRandomEnum(StockOperationStatus.class));
 		stockOperation.setReturnReason(getRandomString(500));
 		stockOperation.setRejectionReason(getRandomString(500));
-		StockOperationType stockOperationType = newStockOperationType(dao);
-		dao.saveStockOperationType(stockOperationType);
-		stockOperation.setStockOperationType(stockOperationType);
+		stockOperation.setStockOperationType(StockOperationType.ADJUSTMENT);
 		stockOperation.setResponsiblePerson(getUser());
 		stockOperation.setResponsiblePersonOther(getRandomString(50));
 		stockOperation.setApprovalRequired(getRandomBool());
@@ -500,23 +501,6 @@ public class EntityUtil {
 		stockOperation.setRejectedBy(getUser());
 		stockOperation.setRejectedDate(getRandomDate());
 		return stockOperation;
-	}
-	
-	public StockOperationTypeLocationScope newStockOperationTypeLocationScope(StockManagementDao dao) {
-		StockOperationTypeLocationScope stockOperationTypeLocationScope = new StockOperationTypeLocationScope();
-		stockOperationTypeLocationScope.setCreator(getUser());
-		stockOperationTypeLocationScope.setDateCreated(getRandomDate());
-		stockOperationTypeLocationScope.setChangedBy(getUser());
-		stockOperationTypeLocationScope.setDateChanged(getRandomDate());
-		stockOperationTypeLocationScope.setVoided(getRandomBool());
-		stockOperationTypeLocationScope.setDateVoided(getRandomDate());
-		stockOperationTypeLocationScope.setVoidedBy(getUser());
-		stockOperationTypeLocationScope.setVoidReason(getRandomString(255));
-		StockOperationType stockOperationType = newStockOperationType(dao);
-		dao.saveStockOperationType(stockOperationType);
-		stockOperationTypeLocationScope.setStockOperationType(stockOperationType);
-		stockOperationTypeLocationScope.setLocationTag(getLocationTag());
-		return stockOperationTypeLocationScope;
 	}
 	
 	public StockSource newStockSource(StockManagementDao dao) {

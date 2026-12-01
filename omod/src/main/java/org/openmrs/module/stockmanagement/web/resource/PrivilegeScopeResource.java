@@ -11,10 +11,11 @@ package org.openmrs.module.stockmanagement.web.resource;
 
 import io.swagger.models.Model;
 import io.swagger.models.ModelImpl;
-import io.swagger.models.properties.*;
+import io.swagger.models.properties.BooleanProperty;
+import io.swagger.models.properties.DateProperty;
 import io.swagger.models.properties.StringProperty;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.dto.*;
+import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.annotation.Resource;
@@ -77,7 +78,7 @@ public class PrivilegeScopeResource extends ResourceBase<PrivilegeScope> {
 		DelegatingResourceDescription description = new DelegatingResourceDescription();
 		if (rep instanceof DefaultRepresentation || rep instanceof FullRepresentation) {
 			description.addProperty("privilege");
-			description.addProperty("operationTypeUuid");
+			description.addProperty("operationType");
 			description.addProperty("locationUuid");
 			description.addProperty("partyUuid");
 			description.addProperty("isPermanent");
@@ -98,7 +99,7 @@ public class PrivilegeScopeResource extends ResourceBase<PrivilegeScope> {
 	public Model getGETModel(Representation rep) {
 		ModelImpl modelImpl = (ModelImpl) super.getGETModel(rep);
 		if (rep instanceof DefaultRepresentation || rep instanceof FullRepresentation) {
-			modelImpl.property("privilege", new StringProperty()).property("operationTypeUuid", new StringProperty())
+			modelImpl.property("privilege", new StringProperty()).property("operationType", new StringProperty())
 			        .property("locationUuid", new StringProperty()).property("partyUuid", new StringProperty())
 			        .property("isPermanent", new BooleanProperty()).property("activeFrom", new DateProperty())
 			        .property("activeTo", new DateProperty());
