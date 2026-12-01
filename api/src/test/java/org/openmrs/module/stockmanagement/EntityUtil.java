@@ -49,7 +49,7 @@ import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
+import org.openmrs.util.OpenmrsUtil;
 
 public class EntityUtil {
 	
@@ -356,8 +356,8 @@ public class EntityUtil {
 		stockBatch.setVoidReason(getRandomString(255));
 		stockBatch.setBatchNo(getRandomString(50));
 		stockBatch.setExpiration(getRandomDate());
-		if (!stockBatch.getExpiration().after(DateUtil.today())) {
-			stockBatch.setExpiration(DateUtils.addDays(DateUtil.today(), Math.abs(getRandomInt())));
+		if (!stockBatch.getExpiration().after(OpenmrsUtil.firstSecondOfDay(new Date()))) {
+			stockBatch.setExpiration(DateUtils.addDays(OpenmrsUtil.firstSecondOfDay(new Date()), Math.abs(getRandomInt())));
 		}
 		stockBatch.setStockItem(stockItem);
 		return stockBatch;
