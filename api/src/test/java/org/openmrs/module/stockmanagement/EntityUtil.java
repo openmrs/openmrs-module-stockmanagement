@@ -31,7 +31,6 @@ import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
 import org.openmrs.module.stockmanagement.api.model.BatchJobType;
-import org.openmrs.module.stockmanagement.api.model.LocationTree;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
@@ -207,14 +206,6 @@ public class EntityUtil {
 	
 	public Concept getConcept() {
 		return concept;
-	}
-	
-	public LocationTree newLocationTree(StockManagementDao dao) {
-		LocationTree locationTree = new LocationTree();
-		locationTree.setParentLocationId(1);
-		locationTree.setChildLocationId(1);
-		locationTree.setDepth(getRandomInt());
-		return locationTree;
 	}
 	
 	public StockItemTransaction newStockItemTransaction(StockManagementDao dao) {
