@@ -54,7 +54,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.tasks.LocationTreeSynchronize;
 import org.openmrs.module.stockmanagement.tasks.PartySynchronize;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
@@ -63,6 +62,7 @@ import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import org.openmrs.util.OpenmrsUtil;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -344,7 +344,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		User user = createTestUser("perm_nullbound_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		UserRoleScope descScope = grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT);
 		UserRoleScope directScope = grantScope(user, managerRole, childLocation, false, StockOperationType.RECEIPT);
-		Date today = DateUtil.today();
+		Date today = OpenmrsUtil.firstSecondOfDay(new Date());
 		Date[][] invalidWindows = new Date[][] { { today, null }, { null, today },
 		        { DateUtils.addDays(today, 1), DateUtils.addDays(today, -1) } };
 		for (Date[] window : invalidWindows) {
@@ -475,7 +475,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		    StockOperationType.RECEIPT);
 		UserRoleScope directScope = grantScope(directUser, managerRole, childLocation, false, StockOperationType.RECEIPT);
 		List<String> roles = Collections.singletonList(managerRole.getRole());
-		Date today = DateUtil.today();
+		Date today = OpenmrsUtil.firstSecondOfDay(new Date());
 		Date[][] windows = new Date[][] { { today, today }, { today, DateUtils.addDays(today, 5) },
 		        { DateUtils.addDays(today, -5), today } };
 		for (Date[] window : windows) {
@@ -844,7 +844,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		StockOperationDTO expiringToday = createAndCompleteReceipt(grandchildParty, sampleStockItem, samplePackagingUom,
 		    BigDecimal.valueOf(5), "BATCH-TODAY");
 		stockManagementService.getStockOperationByUuid(expiringToday.getUuid()).getStockOperationItems().iterator().next()
-		        .getStockBatch().setExpiration(DateUtil.today());
+		        .getStockBatch().setExpiration(OpenmrsUtil.firstSecondOfDay(new Date()));
 		Context.flushSession();
 		
 		// Issue 10 from parent -> child and leave in SUBMITTED so source is deducted (-10) while destination is not yet credited

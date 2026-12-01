@@ -31,7 +31,6 @@ import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.reporting.Report;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
 import org.openmrs.module.stockmanagement.api.reporting.ReportParameter;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
@@ -205,7 +204,7 @@ public class BatchJobValidator implements Validator {
 	        StockManagementService stockManagementService) {
 		if (reportParameter.isDate()) {
 			try {
-				Date date = DateUtil.parseDate(value);
+				ReportGenerator.parseDate(value);
 			}
 			catch (Exception exception) {
 				return false;

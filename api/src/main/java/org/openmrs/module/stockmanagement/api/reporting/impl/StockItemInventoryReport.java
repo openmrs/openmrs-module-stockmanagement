@@ -27,11 +27,11 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineIt
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
+import org.openmrs.util.OpenmrsUtil;
 import java.io.*;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -134,7 +134,7 @@ public class StockItemInventoryReport<T extends StockItemInventory> extends Repo
 			StockItemInventorySearchFilter inventorySearchFilter = new StockItemInventorySearchFilter();
 			inventorySearchFilter.setRequireNonExpiredStockBatches(false);
 			if (date != null) {
-				inventorySearchFilter.setDate(DateUtil.endOfDay(date));
+				inventorySearchFilter.setDate(OpenmrsUtil.getLastMomentOfDay(date));
 			}
 			inventorySearchFilter.setInventoryGroupBy(
 			    inventoryGroupBy == null ? StockItemInventorySearchFilter.InventoryGroupBy.StockItemOnly : inventoryGroupBy);

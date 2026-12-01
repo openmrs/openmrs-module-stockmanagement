@@ -25,9 +25,9 @@ import org.openmrs.module.stockmanagement.api.dto.*;
 import org.openmrs.module.stockmanagement.api.dto.reporting.*;
 import org.openmrs.module.stockmanagement.api.model.*;
 import org.openmrs.module.stockmanagement.api.utils.ConceptNameLocaleUtil;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.util.LocaleUtility;
 
+import org.openmrs.util.OpenmrsUtil;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -1098,8 +1098,8 @@ public class StockManagementDao extends DaoBase {
 		Query query = getSession().createQuery(hqlQuery.toString());
 		query.setParameter("locid", locationId);
 		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
 		
 		List<Integer> result = new ArrayList<>();
 		List partialResult = query.list();
@@ -1119,8 +1119,8 @@ public class StockManagementDao extends DaoBase {
 		query = getSession().createQuery(hqlQuery.toString());
 		query.setParameter("locid", locationId);
 		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
 		partialResult = query.list();
 		for (Iterator it = partialResult.iterator(); it.hasNext();) {
 			Object row = it.next();
@@ -1158,8 +1158,8 @@ public class StockManagementDao extends DaoBase {
 		Query query = getSession().createQuery(hqlQuery.toString());
 		query.setParameter("user", user);
 		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
 		for (Map.Entry<String, Object> entry : parameterList.entrySet())
 			query.setParameter(entry.getKey(), entry.getValue());
 		
@@ -1189,8 +1189,8 @@ public class StockManagementDao extends DaoBase {
 		query = getSession().createQuery(hqlQuery.toString());
 		query.setParameter("user", user);
 		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
 		for (Map.Entry<String, Object> entry : parameterList.entrySet())
 			query.setParameter(entry.getKey(), entry.getValue());
 		
@@ -1514,7 +1514,7 @@ public class StockManagementDao extends DaoBase {
 		int startIndex = 0;
 		int batchSize = 100;
 		boolean hasMoreUpdatesToDo = true;
-		Date today = DateUtil.today();
+		Date today = OpenmrsUtil.firstSecondOfDay(new Date());
 		do {
 			StringBuilder hqlQuery = new StringBuilder("SELECT sb.id as id,\n" + "sb.uuid as uuid,\n"
 			        + "si.uuid as stockItemUuid,\n" + "sb.batchNo as batchNo,\n" + "sb.expiration as expiration,\n"
@@ -1541,7 +1541,7 @@ public class StockManagementDao extends DaoBase {
 			appendFilter(hqlFilter, itemGroupClause.toString());
 			appendFilter(hqlFilter, "sb.expiryNotificationDate is null and sb.voided = :vdd and si.voided  = :vdd");
 			parameterList.put("vdd", false);
-			parameterList.put("today", DateUtil.today());
+			parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 			if (hqlFilter.length() > 0) {
 				hqlQuery.append(" where ");
 				hqlQuery.append(hqlFilter);
@@ -1687,8 +1687,9 @@ public class StockManagementDao extends DaoBase {
 		
 		DbSession session = getSession();
 		Query query = session.createQuery(hqlQuery.toString());
-		query.setParameter("today", DateUtil.today());
-		query.setParameter("dfexp", DateUtils.addDays(DateUtil.today(), defaultExpiryNotificationNoticePeriod));
+		query.setParameter("today", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("dfexp",
+		    DateUtils.addDays(OpenmrsUtil.firstSecondOfDay(new Date()), defaultExpiryNotificationNoticePeriod));
 		query.setParameter("vdd", false);
 		query = query.setResultTransformer(new AliasToBeanResultTransformer(StockBatchDTO.class));
 		List<StockBatchDTO> result = query.list();
@@ -1727,7 +1728,7 @@ public class StockManagementDao extends DaoBase {
 		
 		if (filter.getExcludeExpired() != null && filter.getExcludeExpired()) {
 			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", DateUtil.today());
+			parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		}
 		
 		if (!filter.getIncludeVoided()) {
@@ -1900,7 +1901,7 @@ public class StockManagementDao extends DaoBase {
 			}
 			appendFilter(hqlFilter, itemGroupClause.toString());
 			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", DateUtil.today());
+			parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 			
 			hqlFilter.append(" group by lt.parentLocationId, sit.stockItem.id ");
 			hqlQuery.append(hqlFilter);
@@ -1963,7 +1964,7 @@ public class StockManagementDao extends DaoBase {
 			
 			appendFilter(hqlFilter, itemGroupClause.toString());
 			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", DateUtil.today());
+			parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 			
 			hqlFilter.append(" group by sit.party.id as partyId, sit.stockItem.id");
 			hqlQuery.append(hqlFilter);
@@ -2222,7 +2223,7 @@ public class StockManagementDao extends DaoBase {
 		
 		parameterList.put("startdate", filter.getStartDate());
 		parameterList.put("enddate", filter.getEndDate());
-		parameterList.put("today", DateUtil.today());
+		parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		
 		if (hqlFilter.length() > 0) {
 			hqlQuery.append(" where ");
@@ -2445,7 +2446,7 @@ public class StockManagementDao extends DaoBase {
 		
 		parameterList.put("startdate", filter.getStartDate());
 		parameterList.put("enddate", filter.getEndDate());
-		parameterList.put("today", DateUtil.today());
+		parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		
 		if (hqlFilter.length() > 0) {
 			hqlQuery.append(" where ");
@@ -2905,7 +2906,8 @@ public class StockManagementDao extends DaoBase {
 		
 		if (filter.getRequireNonExpiredStockBatches() != null && filter.getRequireNonExpiredStockBatches()) {
 			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", filter.getDate() != null ? filter.getDate() : DateUtil.today());
+			parameterList.put("today",
+			    filter.getDate() != null ? filter.getDate() : OpenmrsUtil.firstSecondOfDay(new Date()));
 		}
 		
 		if (filter.getDate() != null && (filter.getInventoryMode() == null
@@ -2972,7 +2974,7 @@ public class StockManagementDao extends DaoBase {
 		DbSession dbSession = getSession();
 		Query query = dbSession.createQuery(hqlQuery.toString());
 		query.setParameterList("bids", stockBatchIds);
-		query.setParameter("today", DateUtil.today());
+		query.setParameter("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		query = query.setResultTransformer(new AliasToBeanResultTransformer(StockItemInventory.class));
 		return query.list();
 	}

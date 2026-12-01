@@ -25,10 +25,10 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.MostLeastMoving;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
+import org.openmrs.util.OpenmrsUtil;
 import java.io.IOException;
 import java.io.Writer;
 import java.math.BigDecimal;
@@ -104,7 +104,7 @@ public class MostLeastMovingItemsReport extends ReportGenerator {
 			
 			inventorySearchFilter.setStartDate(startDate);
 			if (endDate != null) {
-				inventorySearchFilter.setEndDate(DateUtil.endOfDay(endDate));
+				inventorySearchFilter.setEndDate(OpenmrsUtil.getLastMomentOfDay(endDate));
 			}
 			
 			inventorySearchFilter.setInventoryMode(

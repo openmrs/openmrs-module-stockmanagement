@@ -9,15 +9,12 @@
  */
 package org.openmrs.module.stockmanagement.api.reporting.impl;
 
-import org.apache.commons.lang.time.DateUtils;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
-import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockItemInventoryConsumption;
-import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 
+import org.openmrs.util.OpenmrsUtil;
 import java.math.BigDecimal;
 import java.util.Date;
 import java.util.Properties;
@@ -98,7 +95,7 @@ public class StockConsumptionReport extends StockItemInventoryReport<StockItemIn
 		Date endDate = getEndDate(parameters);
 		filter.setStartDate(startDate);
 		if (endDate != null) {
-			filter.setEndDate(DateUtil.endOfDay(endDate));
+			filter.setEndDate(OpenmrsUtil.getLastMomentOfDay(endDate));
 		}
 		filter.setInventoryMode(StockItemInventorySearchFilter.InventoryMode.Consumption);
 	}
