@@ -58,6 +58,8 @@ public class StockOperationTypeMigrationTest {
 	
 	private static final int ADJUSTMENT_ID = StockOperationType.ADJUSTMENT.ordinal() + 1;
 	
+	private static final int RETURN_ID = StockOperationType.RETURN.ordinal() + 1;
+	
 	static {
 		// The Testcontainers version that comes with openmrs-api defaults to a Docker API version that
 		// Docker 29 and later reject, which would silently skip these tests
@@ -148,6 +150,8 @@ public class StockOperationTypeMigrationTest {
 				assertEquals("Main Store", locationTags(connection, "stockissue.sourceLocationTags"));
 				assertEquals("Dispensary,Main Pharmacy", locationTags(connection, "stockissue.destinationLocationTags"));
 				assertEquals("Site Rule", locationTags(connection, "receipt.destinationLocationTags"));
+				assertEquals("Main Store", locationTags(connection, "return.destinationLocationTags"));
+				assertEquals("Dispensary", locationTags(connection, "return.sourceLocationTags"));
 				assertNull(locationTags(connection, "adjustment.sourceLocationTags"));
 			}
 		}
@@ -197,9 +201,20 @@ public class StockOperationTypeMigrationTest {
 		            + ", 'Main Store', false, true, false)",
 		    "INSERT INTO stockmgmt_operation_type_location_scope VALUES (5, " + ADJUSTMENT_ID
 		            + ", 'Voided Tag', true, false, true)",
+		    "INSERT INTO stockmgmt_operation_type_location_scope VALUES (6, " + RETURN_ID
+		            + ", 'Main Store', false, true, false)",
+		    "INSERT INTO stockmgmt_operation_type_location_scope VALUES (7, " + RETURN_ID
+		            + ", 'Dispensary', true, false, false)",
+		    "INSERT INTO stockmgmt_operation_type_location_scope VALUES (8, " + STOCK_ISSUE_ID
+		            + ", 'Voided Tag', true, false, true)",
 		    // a property the site already set must not be overwritten
 		    "INSERT INTO global_property VALUES ('stockmanagement.receipt.destinationLocationTags', 'Site Rule', NULL,"
-		            + " 'existing-property')");
+		            + " 'existing-property')",
+		    // a module start that skips Liquibase saves the properties from config.xml with no value
+		    "INSERT INTO global_property VALUES ('stockmanagement.stockissue.sourceLocationTags', NULL, NULL,"
+		            + " 'null-property')",
+		    "INSERT INTO global_property VALUES ('stockmanagement.stockissue.destinationLocationTags', '', NULL,"
+		            + " 'empty-property')");
 	}
 	
 	private void runChangeSets(Connection connection) throws Exception {
@@ -218,7 +233,7 @@ public class StockOperationTypeMigrationTest {
 			}
 			start = changeLog.indexOf("<changeSet ", end);
 		}
-		assertEquals(9, changeSets.size());
+		assertEquals(11, changeSets.size());
 		Files.write(changeLogDirectory.resolve("changelog.xml"),
 		    (root + String.join("\n", changeSets) + "</databaseChangeLog>").getBytes(StandardCharsets.UTF_8));
 		
