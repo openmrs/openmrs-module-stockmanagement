@@ -166,7 +166,7 @@ The resource classes are in [`omod/src/main/java/org/openmrs/module/stockmanagem
 - **Access**: `userrolescope` with the sub-resources `locations` and `operationtypes`, and `privilegescope`
 - **Reports**: `report`, `batchjob`, `batchjobowner`
 
-Five endpoints are plain controllers in [`web/controller`](omod/src/main/java/org/openmrs/module/stockmanagement/web/controller):
+Endpoints in [`web/controller`](omod/src/main/java/org/openmrs/module/stockmanagement/web/controller) are plain controllers:
 
 | Endpoint                       | Purpose                                                                    |
 | ------------------------------ | -------------------------------------------------------------------------- |
