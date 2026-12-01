@@ -11,7 +11,14 @@ package org.openmrs.module.stockmanagement;
 
 import org.apache.commons.lang.RandomStringUtils;
 import org.apache.commons.lang.time.DateUtils;
-import org.openmrs.*;
+import org.openmrs.Concept;
+import org.openmrs.Drug;
+import org.openmrs.Encounter;
+import org.openmrs.Location;
+import org.openmrs.Order;
+import org.openmrs.Patient;
+import org.openmrs.Role;
+import org.openmrs.User;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
@@ -20,7 +27,28 @@ import java.util.Random;
 
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
-import org.openmrs.module.stockmanagement.api.model.*;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
+import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
+import org.openmrs.module.stockmanagement.api.model.BatchJobType;
+import org.openmrs.module.stockmanagement.api.model.LocationTree;
+import org.openmrs.module.stockmanagement.api.model.OrderItem;
+import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.StockBatch;
+import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
+import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockOperation;
+import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
+import org.openmrs.module.stockmanagement.api.model.StockOperationLink;
+import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
+import org.openmrs.module.stockmanagement.api.model.StockOperationType;
+import org.openmrs.module.stockmanagement.api.model.StockRule;
+import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 
 public class EntityUtil {

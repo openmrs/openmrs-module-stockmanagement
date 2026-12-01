@@ -9,10 +9,20 @@
  */
 package org.openmrs.module.stockmanagement.api.model;
 
-import org.openmrs.*;
+import org.openmrs.Location;
+import org.openmrs.Order;
 
 import java.io.Serializable;
-import javax.persistence.*;
+import javax.persistence.Column;
+import javax.persistence.Entity;
+import javax.persistence.FetchType;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
+import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
+import javax.persistence.OneToOne;
+import javax.persistence.Table;
 
 /**
  * The persistent class for the stockmgmt_stock_item database table.

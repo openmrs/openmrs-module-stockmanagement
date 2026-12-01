@@ -4117,4 +4117,80 @@ CREATE TRIGGER stockmgmt_location_after_delete
       GROUP BY sot.operation_type
     </sql>
   </changeSet>
+  <changeSet author="denniskigen" id="stockmanagement-O3-6310-10" dbms="mysql,mariadb">
+    <preConditions onFail="MARK_RAN">
+      <tableExists tableName="stockmgmt_operation_type_location_scope" />
+    </preConditions>
+    <comment>
+      Copy the location tags into location tag global properties that exist but have no value. A module start
+      that skips Liquibase saves the properties from config.xml with no value, so the copy in
+      stockmanagement-O3-6310-8 finds them and leaves them empty
+    </comment>
+    <sql>
+      UPDATE global_property gp
+        JOIN (
+          SELECT CONCAT('stockmanagement.', sot.operation_type, '.sourceLocationTags') AS property,
+            GROUP_CONCAT(DISTINCT s.location_tag ORDER BY s.location_tag SEPARATOR ',') AS tags
+          FROM stockmgmt_operation_type_location_scope s
+            JOIN stockmgmt_stock_operation_type sot ON sot.stock_operation_type_id = s.stock_operation_type_id
+          WHERE s.is_source = true AND (s.voided IS NULL OR s.voided = false)
+            AND sot.operation_type IN ('adjustment', 'disposed', 'transferout', 'receipt', 'return', 'stockissue', 'requisition', 'stocktake', 'initial')
+          GROUP BY sot.operation_type
+        ) t ON t.property = gp.property
+      SET gp.property_value = t.tags
+      WHERE gp.property_value IS NULL OR gp.property_value = ''
+    </sql>
+    <sql>
+      UPDATE global_property gp
+        JOIN (
+          SELECT CONCAT('stockmanagement.', sot.operation_type, '.destinationLocationTags') AS property,
+            GROUP_CONCAT(DISTINCT s.location_tag ORDER BY s.location_tag SEPARATOR ',') AS tags
+          FROM stockmgmt_operation_type_location_scope s
+            JOIN stockmgmt_stock_operation_type sot ON sot.stock_operation_type_id = s.stock_operation_type_id
+          WHERE s.is_destination = true AND (s.voided IS NULL OR s.voided = false)
+            AND sot.operation_type IN ('adjustment', 'disposed', 'transferout', 'receipt', 'return', 'stockissue', 'requisition', 'stocktake', 'initial')
+          GROUP BY sot.operation_type
+        ) t ON t.property = gp.property
+      SET gp.property_value = t.tags
+      WHERE gp.property_value IS NULL OR gp.property_value = ''
+    </sql>
+  </changeSet>
+  <changeSet author="denniskigen" id="stockmanagement-O3-6310-11" dbms="postgresql">
+    <preConditions onFail="MARK_RAN">
+      <tableExists tableName="stockmgmt_operation_type_location_scope" />
+    </preConditions>
+    <comment>
+      Copy the location tags into location tag global properties that exist but have no value. A module start
+      that skips Liquibase saves the properties from config.xml with no value, so the copy in
+      stockmanagement-O3-6310-9 finds them and leaves them empty
+    </comment>
+    <sql>
+      UPDATE global_property gp
+      SET property_value = t.tags
+      FROM (
+        SELECT CONCAT('stockmanagement.', sot.operation_type, '.sourceLocationTags') AS property,
+          STRING_AGG(DISTINCT s.location_tag, ',' ORDER BY s.location_tag) AS tags
+        FROM stockmgmt_operation_type_location_scope s
+          JOIN stockmgmt_stock_operation_type sot ON sot.stock_operation_type_id = s.stock_operation_type_id
+        WHERE s.is_source = true AND (s.voided IS NULL OR s.voided = false)
+          AND sot.operation_type IN ('adjustment', 'disposed', 'transferout', 'receipt', 'return', 'stockissue', 'requisition', 'stocktake', 'initial')
+        GROUP BY sot.operation_type
+      ) t
+      WHERE t.property = gp.property AND (gp.property_value IS NULL OR gp.property_value = '')
+    </sql>
+    <sql>
+      UPDATE global_property gp
+      SET property_value = t.tags
+      FROM (
+        SELECT CONCAT('stockmanagement.', sot.operation_type, '.destinationLocationTags') AS property,
+          STRING_AGG(DISTINCT s.location_tag, ',' ORDER BY s.location_tag) AS tags
+        FROM stockmgmt_operation_type_location_scope s
+          JOIN stockmgmt_stock_operation_type sot ON sot.stock_operation_type_id = s.stock_operation_type_id
+        WHERE s.is_destination = true AND (s.voided IS NULL OR s.voided = false)
+          AND sot.operation_type IN ('adjustment', 'disposed', 'transferout', 'receipt', 'return', 'stockissue', 'requisition', 'stocktake', 'initial')
+        GROUP BY sot.operation_type
+      ) t
+      WHERE t.property = gp.property AND (gp.property_value IS NULL OR gp.property_value = '')
+    </sql>
+  </changeSet>
 </databaseChangeLog>

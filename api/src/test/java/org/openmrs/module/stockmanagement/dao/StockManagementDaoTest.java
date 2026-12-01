@@ -11,22 +11,54 @@ package org.openmrs.module.stockmanagement.dao;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.openmrs.*;
+import org.openmrs.Concept;
+import org.openmrs.ConceptName;
+import org.openmrs.Drug;
+import org.openmrs.Location;
+import org.openmrs.Patient;
+import org.openmrs.Role;
+import org.openmrs.User;
+import org.openmrs.api.ConceptNameType;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.dto.ConceptNameDTO;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.*;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.hamcrest.Matchers.hasProperty;
+import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import org.openmrs.module.stockmanagement.api.model.*;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
+import org.openmrs.module.stockmanagement.api.model.LocationTree;
+import org.openmrs.module.stockmanagement.api.model.OrderItem;
+import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.StockBatch;
+import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
+import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockOperation;
+import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
+import org.openmrs.module.stockmanagement.api.model.StockOperationLink;
+import org.openmrs.module.stockmanagement.api.model.StockOperationType;
+import org.openmrs.module.stockmanagement.api.model.StockRule;
+import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * It is an integration test (extends BaseModuleContextSensitiveTest), which verifies DAO methods
@@ -733,5 +765,80 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		StockItemPackagingUomReference voidedReference = dao().getStockItemPackagingUomReferenceByUuid(reference.getUuid());
 		assertThat(voidedReference, hasProperty("voided", is(true)));
 		assertThat(voidedReference, hasProperty("voidReason", is("test void")));
+	}
+	
+	@Test
+	public void getConceptNamesByConceptIds_shouldReturnOneNameInTheLocaleOfTheUser() {
+		Concept concept = saveConcept(name("Comprimido", new Locale("es"), false), name("Comprimé", Locale.FRENCH, false),
+		    name("Tablet", Locale.ENGLISH, false));
+		
+		List<ConceptNameDTO> names = getConceptNamesAsEnglishUser(concept);
+		
+		assertThat(names.size(), is(1));
+		assertThat(names.get(0).getName(), is("Tablet"));
+	}
+	
+	@Test
+	public void getConceptNamesByConceptIds_shouldSkipVoidedNames() {
+		Concept concept = saveConcept(name("Comprimido", new Locale("es"), false), name("Tablet", Locale.ENGLISH, true));
+		
+		List<ConceptNameDTO> names = getConceptNamesAsEnglishUser(concept);
+		
+		assertThat(names.size(), is(1));
+		assertThat(names.get(0).getName(), is("Comprimido"));
+	}
+	
+	@Test
+	public void getConceptNames_shouldReturnTheNameInTheLocaleOfTheUser() {
+		Concept concept = saveConcept(name("Comprimido", new Locale("es"), false));
+		concept.addName(name("Comprimé", Locale.FRENCH, false));
+		concept.addName(name("Tablet", Locale.ENGLISH, false));
+		Context.getConceptService().saveConcept(concept);
+		Context.flushSession();
+		
+		Locale locale = Context.getLocale();
+		try {
+			Context.setLocale(Locale.FRENCH);
+			Map<Integer, String> names = dao().getConceptNames(Collections.singletonList(concept.getConceptId()));
+			assertThat(names, is(Collections.singletonMap(concept.getConceptId(), "Comprimé")));
+		}
+		finally {
+			Context.setLocale(locale);
+		}
+	}
+	
+	private List<ConceptNameDTO> getConceptNamesAsEnglishUser(Concept concept) {
+		Locale locale = Context.getLocale();
+		try {
+			Context.setLocale(Locale.ENGLISH);
+			return dao().getConceptNamesByConceptIds(Collections.singletonList(concept.getConceptId()));
+		}
+		finally {
+			Context.setLocale(locale);
+		}
+	}
+	
+	private Concept saveConcept(ConceptName... names) {
+		Concept concept = new Concept();
+		concept.setDatatype(Context.getConceptService().getConceptDatatypeByName("N/A"));
+		concept.setConceptClass(Context.getConceptService().getConceptClassByName("Misc"));
+		for (ConceptName name : names) {
+			concept.addName(name);
+		}
+		Context.getConceptService().saveConcept(concept);
+		Context.flushSession();
+		return concept;
+	}
+	
+	private ConceptName name(String name, Locale locale, boolean voided) {
+		ConceptName conceptName = new ConceptName(name, locale);
+		conceptName.setConceptNameType(ConceptNameType.FULLY_SPECIFIED);
+		if (voided) {
+			conceptName.setVoided(true);
+			conceptName.setVoidedBy(Context.getAuthenticatedUser());
+			conceptName.setDateVoided(new Date());
+			conceptName.setVoidReason("test");
+		}
+		return conceptName;
 	}
 }
