@@ -1499,7 +1499,7 @@ public class StockManagementDao extends DaoBase {
                 for (StockOperationItemDTO stockOperationItemDTO : result.getData()) {
 
                     if (filter.getIncludePackagingUnitName()) {
-                        Optional<ConceptNameDTO> conceptNameDTO = null;
+                        Optional<ConceptNameDTO> conceptNameDTO = Optional.empty();
                         if (stockOperationItemDTO.getPackagingUoMId() != null && stockOperationItemDTO.getStockItemPackagingUOMUuid()!=null) {
                             conceptNameDTO = conceptNameDTOs.stream().filter(p -> p.getConceptId().equals(stockOperationItemDTO.getPackagingUoMId())).findFirst();
                             if (conceptNameDTO.isPresent()) {
@@ -3169,7 +3169,6 @@ public class StockManagementDao extends DaoBase {
                     .flatMap(Collection::stream)
                     .filter(p -> p != null)
                     .distinct().collect(Collectors.toList());
-            namePartyIds.addAll(namePartyIds);
             partySearchFilter.setPartyIds(namePartyIds);
             Map<Integer, List<PartyDTO>> partyNameMap = findParty(partySearchFilter).getData().stream().collect(Collectors.groupingBy(PartyDTO::getId));
 
@@ -3562,7 +3561,6 @@ public class StockManagementDao extends DaoBase {
                     .flatMap(Collection::stream)
                     .filter(p -> p != null)
                     .distinct().collect(Collectors.toList());
-            nameLocationIds.addAll(nameLocationIds);
             partySearchFilter.setLocationIds(nameLocationIds);
             Map<Integer, List<PartyDTO>> partyNameMap = nameLocationIds.isEmpty() ? null : findParty(partySearchFilter).getData().stream().collect(Collectors.groupingBy(PartyDTO::getLocationId));
             Map<Integer, Object[]> quantities = getOrderQuantities(result.getData().stream().map(p -> p.getOrderId()).collect(Collectors.toList()));
