@@ -11,7 +11,11 @@ package org.openmrs.module.stockmanagement.api.impl;
 
 import java.util.function.BiConsumer;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationAction;
-import org.openmrs.module.stockmanagement.api.model.*;
+import org.openmrs.module.stockmanagement.api.model.LocationType;
+import org.openmrs.module.stockmanagement.api.model.ReservedTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockOperation;
+import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 
 import java.math.BigDecimal;
 
