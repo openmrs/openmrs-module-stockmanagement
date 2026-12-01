@@ -18,13 +18,13 @@ import org.openmrs.messagesource.MessageSourceService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.*;
 import org.openmrs.module.stockmanagement.api.model.*;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.openmrs.util.OpenmrsUtil;
 
 @Handler(supports = { StockOperationDTO.class }, order = 50)
 public class StockOperationDTOValidator implements Validator {
@@ -259,7 +259,7 @@ public class StockOperationDTOValidator implements Validator {
 				}
 				
 				if (stockOperationItemDTO.getExpiration() != null
-				        && !stockOperationItemDTO.getExpiration().after(DateUtil.today())) {
+				        && !stockOperationItemDTO.getExpiration().after(OpenmrsUtil.firstSecondOfDay(new Date()))) {
 					errors.rejectValue("stockOperationItems", String.format(
 					    messageSourceService.getMessage("stockmanagement.stockoperation.expirydateinpast"), index));
 					return;

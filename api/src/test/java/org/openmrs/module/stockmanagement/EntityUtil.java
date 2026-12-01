@@ -21,7 +21,7 @@ import java.util.Random;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.model.*;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
+import org.openmrs.util.OpenmrsUtil;
 
 public class EntityUtil {
 	
@@ -353,8 +353,8 @@ public class EntityUtil {
 		stockBatch.setVoidReason(getRandomString(255));
 		stockBatch.setBatchNo(getRandomString(50));
 		stockBatch.setExpiration(getRandomDate());
-		if (!stockBatch.getExpiration().after(DateUtil.today())) {
-			stockBatch.setExpiration(DateUtils.addDays(DateUtil.today(), Math.abs(getRandomInt())));
+		if (!stockBatch.getExpiration().after(OpenmrsUtil.firstSecondOfDay(new Date()))) {
+			stockBatch.setExpiration(DateUtils.addDays(OpenmrsUtil.firstSecondOfDay(new Date()), Math.abs(getRandomInt())));
 		}
 		stockBatch.setStockItem(stockItem);
 		return stockBatch;

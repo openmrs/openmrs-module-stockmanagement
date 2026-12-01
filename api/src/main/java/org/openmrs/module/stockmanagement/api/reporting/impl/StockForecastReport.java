@@ -28,7 +28,6 @@ import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
@@ -47,6 +46,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.openmrs.util.OpenmrsUtil;
 
 public class StockForecastReport extends ReportGenerator {
 	
@@ -113,7 +113,7 @@ public class StockForecastReport extends ReportGenerator {
 			return;
 		}
 		
-		todaysDate = DateUtil.today();
+		todaysDate = OpenmrsUtil.firstSecondOfDay(new Date());
 		daysInMonth = GlobalProperties.GetReportingCalculationsNoDaysInMonth();
 		startDate = getStartDate(parameters);
 		endDate = getEndDate(parameters);
@@ -133,7 +133,9 @@ public class StockForecastReport extends ReportGenerator {
 			StockItemInventorySearchFilter inventorySearchFilter = new StockItemInventorySearchFilter();
 			inventorySearchFilter.setRequireNonExpiredStockBatches(false);
 			inventorySearchFilter.setStartDate(startDate);
-			inventorySearchFilter.setEndDate(DateUtil.endOfDay(endDate));
+			if (endDate != null) {
+				inventorySearchFilter.setEndDate(OpenmrsUtil.getLastMomentOfDay(endDate));
+			}
 			inventorySearchFilter.setInventoryGroupBy(
 			    inventoryGroupBy == null ? StockItemInventorySearchFilter.InventoryGroupBy.StockItemOnly : inventoryGroupBy);
 			inventorySearchFilter.setRequireItemGroupFilters(false);
@@ -406,7 +408,7 @@ public class StockForecastReport extends ReportGenerator {
 	}
 	
 	protected void writeHeaders(CSVWriter csvWriter, boolean includeBatchInfo, boolean includeLocationInfo) {
-		Date today = DateUtil.today();
+		Date today = OpenmrsUtil.firstSecondOfDay(new Date());
 		LocalDate today1 = today.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
 		daysToEndOfMonth = today1.lengthOfMonth() - today1.getDayOfMonth();
 		LocalDate startDateLocal = startDate.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();

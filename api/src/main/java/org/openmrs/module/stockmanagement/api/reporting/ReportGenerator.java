@@ -30,8 +30,17 @@ import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
+import org.apache.commons.lang3.time.DateUtils;
 
 public abstract class ReportGenerator {
+	
+	/**
+	 * The date formats report date parameters are read in, tried in order. The frontend sends
+	 * yyyy-MM-dd'T'HH:mm:ss.SSSXXX (for example 2026-12-01T10:07:26.123Z).
+	 */
+	public static final String[] PARAMETER_DATE_FORMATS = { "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+	        "yyyy-MM-dd'T'HH:mm:ss.SSS", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ssZ", "yyyy-MM-dd'T'HH:mm:ss",
+	        "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd" };
 	
 	private volatile boolean stopExecution = false;
 	
@@ -151,7 +160,7 @@ public abstract class ReportGenerator {
 		try {
 			String key = "param." + reportParameter.name() + ".value";
 			if (properties.containsKey(key)) {
-				return DateUtil.parseDate(properties.getProperty(key));
+				return DateUtils.parseDateStrictly(properties.getProperty(key), PARAMETER_DATE_FORMATS);
 			}
 		}
 		catch (Exception exception) {}

@@ -48,6 +48,8 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.openmrs.util.OpenmrsUtil;
+import org.apache.commons.lang3.time.DateFormatUtils;
 
 public class StockManagementServiceImpl extends BaseOpenmrsService implements StockManagementService {
 	
@@ -3005,7 +3007,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		basicInfo.append(String.format(
 		    "<tr><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'><b>%1$s:</b></td><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'>%2$s</td>",
 		    messageSourceService.getMessage("stockmanagement.stockoperation.notification.operationdate"),
-		    DateUtil.formatDDMMMyyyy(stockOperationDTO.getOperationDate())));
+		    DateFormatUtils.format(stockOperationDTO.getOperationDate(), "dd-MMM-yyyy")));
 		basicInfo.append(String.format(
 		    "<tr><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'><b>%1$s:</b></td><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'>%2$s</td>",
 		    messageSourceService.getMessage("stockmanagement.stockoperation.notification.responsibleperson"),
@@ -3380,7 +3382,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 					invalidRequestWithKey("stockmanagement.stockoperation.batchnorequired", index.toString());
 				}
 				
-				if (batchNumber.getExpiration() != null && !batchNumber.getExpiration().after(DateUtil.today())) {
+				if (batchNumber.getExpiration() != null
+				        && !batchNumber.getExpiration().after(OpenmrsUtil.firstSecondOfDay(new Date()))) {
 					invalidRequestWithKey("stockmanagement.stockoperation.expirydateinpast", index.toString());
 				}
 				

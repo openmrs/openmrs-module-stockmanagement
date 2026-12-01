@@ -38,6 +38,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.apache.commons.lang3.time.DateFormatUtils;
 
 public class StockBatchExpiryJob extends AbstractTask {
 	
@@ -196,7 +197,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 						String alertLine = String.format("Batch %1$s for %2$s at %3$s with %4$s %5$s expires on %6$s",
 						    stockBatchDTO.getBatchNo(), stockItemNames.getOrDefault(stockItemInventory.getStockItemId(), ""),
 						    partyDTO.getName(), NumberFormatUtil.qtyDisplayFormat(stockItemInventory.getQuantity()),
-						    stockItemInventory.getQuantityUoM(), DateUtil.formatDDMMMyyyy(stockBatchDTO.getExpiration()));
+						    stockItemInventory.getQuantityUoM(),
+						    DateFormatUtils.format(stockBatchDTO.getExpiration(), "dd-MMM-yyyy"));
 						
 						alert = new Alert(alertLine, user);
 						alert.setDateToExpire(DateUtils.addDays(new Date(), 7));
@@ -362,7 +364,7 @@ public class StockBatchExpiryJob extends AbstractTask {
 						    "<td style='padding: 0.2rem 0.5rem 0.2rem 0.5rem; font-size: 95%;border-bottom:solid 1px grey;'>&nbsp;&nbsp;&nbsp;</td>");
 						stringBuilder.append(String.format(
 						    "<td style='padding: 0.2rem 0.5rem 0.2rem 0.5rem; font-size: 95%%;border-bottom:solid 1px grey;text-align:right;'>%1s</td>",
-						    DateUtil.formatDDMMMyyyy(stockBatchDTO.getExpiration())));
+						    DateFormatUtils.format(stockBatchDTO.getExpiration(), "dd-MMM-yyyy")));
 						
 						if (isAfterRow) {
 							stringBuilder.append("</tr>");
