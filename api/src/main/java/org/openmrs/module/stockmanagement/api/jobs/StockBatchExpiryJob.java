@@ -200,8 +200,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 						    stockBatchDTO.getBatchNo(), stockItemNames.getOrDefault(stockItemInventory.getStockItemId(), ""),
 						    partyDTO.getName(),
 						    new DecimalFormat(ModuleConstants.QUANTITY_FORMAT).format(stockItemInventory.getQuantity()),
-						    stockItemInventory.getQuantityUoM(),
-						    DateFormatUtils.format(stockBatchDTO.getExpiration(), "dd-MMM-yyyy"));
+						    stockItemInventory.getQuantityUoM(), stockBatchDTO.getExpiration() == null ? null
+						            : DateFormatUtils.format(stockBatchDTO.getExpiration(), "dd-MMM-yyyy"));
 						
 						alert = new Alert(alertLine, user);
 						alert.setDateToExpire(DateUtils.addDays(new Date(), 7));
@@ -368,7 +368,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 						    "<td style='padding: 0.2rem 0.5rem 0.2rem 0.5rem; font-size: 95%;border-bottom:solid 1px grey;'>&nbsp;&nbsp;&nbsp;</td>");
 						stringBuilder.append(String.format(
 						    "<td style='padding: 0.2rem 0.5rem 0.2rem 0.5rem; font-size: 95%%;border-bottom:solid 1px grey;text-align:right;'>%1s</td>",
-						    DateFormatUtils.format(stockBatchDTO.getExpiration(), "dd-MMM-yyyy")));
+						    stockBatchDTO.getExpiration() == null ? null
+						            : DateFormatUtils.format(stockBatchDTO.getExpiration(), "dd-MMM-yyyy")));
 						
 						if (isAfterRow) {
 							stringBuilder.append("</tr>");

@@ -2944,7 +2944,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		basicInfo.append(String.format(
 		    "<tr><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'><b>%1$s:</b></td><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'>%2$s</td>",
 		    messageSourceService.getMessage("stockmanagement.stockoperation.notification.operationdate"),
-		    DateFormatUtils.format(stockOperationDTO.getOperationDate(), "dd-MMM-yyyy")));
+		    stockOperationDTO.getOperationDate() == null ? null
+		            : DateFormatUtils.format(stockOperationDTO.getOperationDate(), "dd-MMM-yyyy")));
 		basicInfo.append(String.format(
 		    "<tr><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'><b>%1$s:</b></td><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'>%2$s</td>",
 		    messageSourceService.getMessage("stockmanagement.stockoperation.notification.responsibleperson"),
