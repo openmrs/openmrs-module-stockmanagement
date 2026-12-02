@@ -77,6 +77,7 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.PrescriptionLineFilt
 import org.openmrs.module.stockmanagement.api.dto.reporting.PrescriptionLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockBatchLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockExpiryFilter;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockItemInventoryConsumption;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
