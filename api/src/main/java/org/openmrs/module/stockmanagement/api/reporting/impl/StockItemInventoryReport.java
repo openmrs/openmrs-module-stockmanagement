@@ -27,7 +27,6 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineIt
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.module.stockmanagement.api.utils.PropertiesUtil;
 import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
@@ -47,6 +46,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.openmrs.util.OpenmrsUtil;
 
 public class StockItemInventoryReport<T extends StockItemInventory> extends ReportGenerator {
 	
@@ -141,7 +141,7 @@ public class StockItemInventoryReport<T extends StockItemInventory> extends Repo
 			StockItemInventorySearchFilter inventorySearchFilter = new StockItemInventorySearchFilter();
 			inventorySearchFilter.setRequireNonExpiredStockBatches(false);
 			if (date != null) {
-				inventorySearchFilter.setDate(DateUtil.endOfDay(date));
+				inventorySearchFilter.setDate(OpenmrsUtil.getLastMomentOfDay(date));
 			}
 			inventorySearchFilter.setInventoryGroupBy(
 			    inventoryGroupBy == null ? StockItemInventorySearchFilter.InventoryGroupBy.StockItemOnly : inventoryGroupBy);

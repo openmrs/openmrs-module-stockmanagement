@@ -24,7 +24,6 @@ import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.PropertiesUtil;
 import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
@@ -37,6 +36,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.Properties;
 import java.util.function.Function;
+import org.openmrs.util.OpenmrsUtil;
 
 public abstract class StockOperationLineItemReport extends ReportGenerator {
 	
@@ -88,7 +88,7 @@ public abstract class StockOperationLineItemReport extends ReportGenerator {
 			StockOperationLineItemFilter filter = new StockOperationLineItemFilter();
 			filter.setStartDate(startDate);
 			if (endDate != null) {
-				filter.setEndDate(DateUtil.endOfDay(endDate));
+				filter.setEndDate(OpenmrsUtil.getLastMomentOfDay(endDate));
 			}
 			if (!StringUtils.isBlank(locationUuid)) {
 				Location location = Context.getLocationService().getLocationByUuid(locationUuid);

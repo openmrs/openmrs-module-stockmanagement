@@ -24,7 +24,6 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineItem;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.PropertiesUtil;
 import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
@@ -37,6 +36,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.Date;
 import java.util.Properties;
 import java.util.function.Function;
+import org.openmrs.util.OpenmrsUtil;
 
 public class DispensingLogsReport extends ReportGenerator {
 	
@@ -89,7 +89,7 @@ public class DispensingLogsReport extends ReportGenerator {
 			DispensingLineFilter filter = new DispensingLineFilter();
 			filter.setStartDate(startDate);
 			if (endDate != null) {
-				filter.setEndDate(DateUtil.endOfDay(endDate));
+				filter.setEndDate(OpenmrsUtil.getLastMomentOfDay(endDate));
 			}
 			if (!StringUtils.isBlank(locationUuid)) {
 				Location location = Context.getLocationService().getLocationByUuid(locationUuid);

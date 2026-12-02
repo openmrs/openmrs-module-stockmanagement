@@ -29,7 +29,6 @@ import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.SmtpUtil;
 import org.openmrs.notification.Alert;
 import org.openmrs.notification.Template;
@@ -50,6 +49,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.apache.commons.lang3.time.DateFormatUtils;
 
 public class StockBatchExpiryJob extends AbstractTask {
 	
@@ -211,7 +211,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 						    stockBatchDTO.getBatchNo(), stockItemNames.getOrDefault(stockItemInventory.getStockItemId(), ""),
 						    partyDTO.getName(),
 						    new DecimalFormat(ModuleConstants.QUANTITY_FORMAT).format(stockItemInventory.getQuantity()),
-						    stockItemInventory.getQuantityUoM(), DateUtil.formatDDMMMyyyy(stockBatchDTO.getExpiration()));
+						    stockItemInventory.getQuantityUoM(), stockBatchDTO.getExpiration() == null ? null
+						            : DateFormatUtils.format(stockBatchDTO.getExpiration(), "dd-MMM-yyyy"));
 						
 						alert = new Alert(alertLine, user);
 						alert.setDateToExpire(DateUtils.addDays(new Date(), 7));
@@ -378,7 +379,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 						    "<td style='padding: 0.2rem 0.5rem 0.2rem 0.5rem; font-size: 95%;border-bottom:solid 1px grey;'>&nbsp;&nbsp;&nbsp;</td>");
 						stringBuilder.append(String.format(
 						    "<td style='padding: 0.2rem 0.5rem 0.2rem 0.5rem; font-size: 95%%;border-bottom:solid 1px grey;text-align:right;'>%1s</td>",
-						    DateUtil.formatDDMMMyyyy(stockBatchDTO.getExpiration())));
+						    stockBatchDTO.getExpiration() == null ? null
+						            : DateFormatUtils.format(stockBatchDTO.getExpiration(), "dd-MMM-yyyy")));
 						
 						if (isAfterRow) {
 							stringBuilder.append("</tr>");

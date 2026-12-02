@@ -94,13 +94,12 @@ import org.openmrs.module.stockmanagement.api.jobs.AsyncTasksBatchJob;
 import org.openmrs.module.stockmanagement.api.jobs.StockBatchExpiryJob;
 import org.openmrs.module.stockmanagement.api.jobs.StockRuleEvaluationJob;
 import org.openmrs.module.stockmanagement.api.reporting.Report;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
+import org.openmrs.module.stockmanagement.api.utils.LocationHierarchyUtil;
 import org.openmrs.module.stockmanagement.api.utils.SmtpUtil;
 import org.openmrs.module.stockmanagement.api.jobs.StockItemImportJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
-import org.openmrs.module.stockmanagement.api.model.LocationTree;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.ReservedTransaction;
@@ -151,6 +150,8 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.openmrs.util.OpenmrsUtil;
+import org.apache.commons.lang3.time.DateFormatUtils;
 
 public class StockManagementServiceImpl extends BaseOpenmrsService implements StockManagementService {
 	
@@ -179,33 +180,10 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		this.dao = dao;
 	}
 	
-	@Override
-	public List<LocationTree> getCompleteLocationTree() {
-		return dao.getCompleteLocationTree();
-	}
-	
-	@Override
-	public void deleteLocationTreeNodes(List<LocationTree> nodes) {
-		dao.deleteLocationTreeNodes(nodes);
-	}
-	
-	@Override
-	public void saveLocationTreeNodes(List<LocationTree> nodes) {
-		dao.saveLocationTreeNodes(nodes);
-	}
-	
-	public List<LocationTree> getCompleteLocationTree(Integer atLocationId) {
-		return dao.getCompleteLocationTree(atLocationId);
-	}
-	
 	public List<PartyDTO> getCompletePartyList(Integer atLocationId) {
-		List<LocationTree> locations = getCompleteLocationTree(atLocationId);
-		if (locations == null || locations.isEmpty())
-			return new ArrayList<>();
-		
 		PartySearchFilter partySearchFilter = new PartySearchFilter();
 		partySearchFilter.setIncludeVoided(false);
-		partySearchFilter.setLocationIds(locations.stream().map(p -> p.getChildLocationId()).collect(Collectors.toList()));
+		partySearchFilter.setLocationIds(LocationHierarchyUtil.getSelfAndDescendantIds(atLocationId));
 		return dao.findParty(partySearchFilter).getData();
 	}
 	
@@ -239,9 +217,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public List<PartyDTO> getCompleteStockDispensingLocationPartyList(Integer atLocationId) {
-		List<LocationTree> locations = getCompleteLocationTree(atLocationId);
-		if (locations == null || locations.isEmpty())
-			return new ArrayList<>();
+		List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(atLocationId);
 		LocationService locationService = Context.getLocationService();
 		List<LocationTag> locationTags = new ArrayList<>();
 		LocationTag locationTag = locationService.getLocationTagByName(StockLocationTags.MAIN_PHARMACY_LOCATION_TAG);
@@ -252,13 +228,13 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			locationTags.add(locationTag);
 		
 		final List<Location> stockLocations = locationService.getLocationsHavingAnyTag(locationTags);
-		locations.removeIf(p -> !stockLocations.stream().anyMatch(x -> x.getId().equals(p.getChildLocationId())));
-		if (locations == null || locations.isEmpty())
+		locationIds.removeIf(id -> stockLocations.stream().noneMatch(x -> x.getId().equals(id)));
+		if (locationIds.isEmpty())
 			return new ArrayList<>();
 		
 		PartySearchFilter partySearchFilter = new PartySearchFilter();
 		partySearchFilter.setIncludeVoided(false);
-		partySearchFilter.setLocationIds(locations.stream().map(p -> p.getChildLocationId()).collect(Collectors.toList()));
+		partySearchFilter.setLocationIds(locationIds);
 		return dao.findParty(partySearchFilter).getData();
 	}
 	
@@ -2907,9 +2883,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			dao.deleteParty(party);
 		}
 		
-		// remove the location tree notes related to this location
-		dao.deleteLocationTreeNodes(location.getId());
-		
 		if (locationTags != null) {
 			locationTags.stream().collect(Collectors.toList()).forEach(p -> location.removeTag(p));
 			locationService.saveLocation(location);
@@ -3049,7 +3022,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		basicInfo.append(String.format(
 		    "<tr><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'><b>%1$s:</b></td><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'>%2$s</td>",
 		    messageSourceService.getMessage("stockmanagement.stockoperation.notification.operationdate"),
-		    DateUtil.formatDDMMMyyyy(stockOperationDTO.getOperationDate())));
+		    stockOperationDTO.getOperationDate() == null ? null
+		            : DateFormatUtils.format(stockOperationDTO.getOperationDate(), "dd-MMM-yyyy")));
 		basicInfo.append(String.format(
 		    "<tr><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'><b>%1$s:</b></td><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'>%2$s</td>",
 		    messageSourceService.getMessage("stockmanagement.stockoperation.notification.responsibleperson"),
@@ -3448,7 +3422,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 					invalidRequestWithKey("stockmanagement.stockoperation.batchnorequired", index.toString());
 				}
 				
-				if (batchNumber.getExpiration() != null && !batchNumber.getExpiration().after(DateUtil.today())) {
+				if (batchNumber.getExpiration() != null
+				        && !batchNumber.getExpiration().after(OpenmrsUtil.firstSecondOfDay(new Date()))) {
 					invalidRequestWithKey("stockmanagement.stockoperation.expirydateinpast", index.toString());
 				}
 				

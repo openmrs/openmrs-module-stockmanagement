@@ -87,7 +87,6 @@ import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -116,6 +115,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import org.openmrs.util.OpenmrsUtil;
+import org.apache.commons.lang3.time.DateFormatUtils;
 
 /**
  * This is a unit test, which verifies logic in StockManagementService. It doesn't extend
@@ -1046,7 +1047,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		orderItem.setVoided(false);
 		dao().saveOrderItem(orderItem);
 		
-		Date scheduledDate = DateUtil.today();
+		Date scheduledDate = OpenmrsUtil.firstSecondOfDay(new Date());
 		updateOrderScheduledDate(orderItem.getOrder(), scheduledDate);
 		
 		OrderItemSearchFilter filter = new OrderItemSearchFilter();
@@ -1474,16 +1475,16 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		parameters.append("param.StartDate.description: Starting");
 		parameters.append(newLine);
 		Date date = DateUtils.addDays(new Date(), 90);
-		parameters.append("param.StartDate.value.desc: " + DateUtil.formatDDMMMyyyy(date));
+		parameters.append("param.StartDate.value.desc: " + DateFormatUtils.format(date, "dd-MMM-yyyy"));
 		parameters.append(newLine);
-		parameters.append("param.StartDate.value: " + DateUtil.formatDateForJson(date));
+		parameters.append("param.StartDate.value: " + DateFormatUtils.format(date, "yyyy-MM-dd'T'HH:mm:ss.SSSZ"));
 		parameters.append(newLine);
 		parameters.append("param.EndDate.description: Ending");
 		parameters.append(newLine);
 		date = new Date();
-		parameters.append("param.EndDate.value.desc: " + DateUtil.formatDDMMMyyyy(date));
+		parameters.append("param.EndDate.value.desc: " + DateFormatUtils.format(date, "dd-MMM-yyyy"));
 		parameters.append(newLine);
-		parameters.append("param.EndDate.value: " + DateUtil.formatDateForJson(date));
+		parameters.append("param.EndDate.value: " + DateFormatUtils.format(date, "yyyy-MM-dd'T'HH:mm:ss.SSSZ"));
 		parameters.append(newLine);
 		parameters.append("param.StockItemCategory.description: Stock Item Category");
 		parameters.append(newLine);

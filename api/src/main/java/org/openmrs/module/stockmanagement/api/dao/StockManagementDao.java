@@ -82,7 +82,6 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineIt
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
-import org.openmrs.module.stockmanagement.api.model.LocationTree;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
@@ -101,7 +100,7 @@ import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.module.stockmanagement.api.utils.ConceptNameLocaleUtil;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
+import org.openmrs.module.stockmanagement.api.utils.LocationHierarchyUtil;
 import org.openmrs.util.LocaleUtility;
 
 import java.math.BigDecimal;
@@ -110,24 +109,22 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.openmrs.util.OpenmrsUtil;
 
 @SuppressWarnings({ "unchecked" })
 public class StockManagementDao extends DaoBase {
-	
-	public List<LocationTree> getCompleteLocationTree() {
-		Criteria criteria = getSession().createCriteria(LocationTree.class);
-		return criteria.list();
-	}
 	
 	public void deleteLocation(Integer locationId) {
 		
@@ -143,36 +140,6 @@ public class StockManagementDao extends DaoBase {
 		Query query = session.createQuery("DELETE FROM LocationAttribute WHERE locationAttributeId in (:p)");
 		query.setParameterList("p", locationAttributeIds);
 		query.executeUpdate();
-	}
-	
-	public void deleteLocationTreeNodes(Integer locationId) {
-		
-		DbSession session = getSession();
-		Query query = session
-		        .createQuery("DELETE FROM stockmanagement.LocationTree WHERE parentLocationId = :p or childLocationId = :p");
-		query.setParameter("p", locationId);
-		query.executeUpdate();
-	}
-	
-	public void deleteLocationTreeNodes(List<LocationTree> nodes) {
-		
-		DbSession session = getSession();
-		Query query = session.createQuery("DELETE FROM stockmanagement.LocationTree l WHERE l.id in (:p)");
-		query.setParameterList("p", nodes.stream().map(p -> p.getId()).collect(Collectors.toList()));
-		query.executeUpdate();
-	}
-	
-	public void saveLocationTreeNodes(List<LocationTree> nodes) {
-		DbSession session = getSession();
-		for (LocationTree locationTree : nodes) {
-			session.save(locationTree);
-		}
-	}
-	
-	public List<LocationTree> getCompleteLocationTree(Integer atLocationId) {
-		Criteria criteria = getSession().createCriteria(LocationTree.class);
-		criteria.add(Restrictions.eq("parentLocationId", atLocationId));
-		return criteria.list();
 	}
 	
 	public UserRoleScopeLocation getUserRoleScopeLocationByUuid(String uuid) {
@@ -257,16 +224,6 @@ public class StockManagementDao extends DaoBase {
 	public StockOperationItem saveStockOperationItem(StockOperationItem stockOperationItem) {
 		getSession().saveOrUpdate(stockOperationItem);
 		return stockOperationItem;
-	}
-	
-	public LocationTree getLocationTreeByUuid(String uuid) {
-		return (LocationTree) getSession().createCriteria(LocationTree.class).add(Restrictions.eq("uuid", uuid))
-		        .uniqueResult();
-	}
-	
-	public LocationTree saveLocationTree(LocationTree locationTree) {
-		getSession().saveOrUpdate(locationTree);
-		return locationTree;
 	}
 	
 	public StockBatch getStockBatchByUuid(String uuid) {
@@ -1173,19 +1130,25 @@ public class StockManagementDao extends DaoBase {
 		if (locationId == null || roles == null || roles.size() == 0)
 			return new ArrayList<>();
 		
+		Location location = Context.getLocationService().getLocation(locationId);
+		if (location == null)
+			return new ArrayList<>();
+		
+		// a scope with descendants enabled covers the location if it is set on the location or any ancestor
 		StringBuilder hqlQuery = new StringBuilder("SELECT DISTINCT urs.user.userId as userId "
 		        + "FROM stockmanagement.UserRoleScope urs join \n" + " urs.userRoleScopeLocations ursl join urs.user u, \n"
-		        + " stockmanagement.LocationTree lt, \n" + " Location l \n"
-		        + "WHERE urs.role.role in (:roles) AND ursl.enableDescendants = 1 AND ursl.location.id = lt.parentLocationId AND lt.childLocationId = l.id AND "
-		        + "lt.childLocationId=:locid AND urs.enabled = 1 AND urs.voided = 0 AND "
+		        + " Location l \n"
+		        + "WHERE urs.role.role in (:roles) AND ursl.enableDescendants = 1 AND ursl.location.id in (:ancestorIds) AND "
+		        + "l.id = :locid AND urs.enabled = 1 AND urs.voided = 0 AND "
 		        + "(urs.permanent = 1 OR (urs.activeFrom <= :from AND urs.activeTo >= :to )) AND "
 		        + "ursl.voided=0 AND u.retired=0 AND l.retired=0 ");
 		
 		Query query = getSession().createQuery(hqlQuery.toString());
 		query.setParameter("locid", locationId);
+		query.setParameterList("ancestorIds", LocationHierarchyUtil.getSelfAndAncestorIds(location));
 		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
 		
 		List<Integer> result = new ArrayList<>();
 		List partialResult = query.list();
@@ -1205,8 +1168,8 @@ public class StockManagementDao extends DaoBase {
 		query = getSession().createQuery(hqlQuery.toString());
 		query.setParameter("locid", locationId);
 		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
 		partialResult = query.list();
 		for (Iterator it = partialResult.iterator(); it.hasNext();) {
 			Object row = it.next();
@@ -1221,18 +1184,20 @@ public class StockManagementDao extends DaoBase {
 	        StockOperationType stockOperationType) {
 		if (user == null || roles.size() == 0)
 			return new ArrayList<>();
+		List<PrivilegeScope> result = getDescendantPrivilegeScopes(user, roles, location, stockOperationType);
+		
 		StringBuilder hqlQuery = new StringBuilder("SELECT DISTINCT urs.role.role as role, l.uuid as locationUuid,"
 		        + " p.uuid as partyUuid, ursot.stockOperationType as stockOperationType, urs.permanent as isPermanent, "
 		        + "urs.activeFrom as activeFrom, urs.activeTo as activeTo\n"
 		        + "FROM stockmanagement.UserRoleScope urs join     \n" + "     urs.userRoleScopeLocations ursl join\n"
-		        + "     urs.userRoleScopeOperationTypes ursot, \n" + "     stockmanagement.LocationTree lt, \n"
-		        + "     Location l, \n" + "     stockmanagement.Party p \n"
-		        + "WHERE ursl.enableDescendants = 1 AND ursl.location.id = lt.parentLocationId AND lt.childLocationId = l.id AND lt.childLocationId = p.location.id AND urs.user = :user AND urs.role in (:roles) AND urs.enabled = 1 AND urs.voided = 0 AND "
+		        + "     urs.userRoleScopeOperationTypes ursot, \n" + "     Location l, \n"
+		        + "     stockmanagement.Party p \n"
+		        + "WHERE ursl.enableDescendants = 0 AND ursl.location.id = l.id AND ursl.location.id = p.location.id AND urs.user = :user AND urs.role in (:roles) AND urs.enabled = 1 AND urs.voided = 0 AND "
 		        + "(urs.permanent = 1 OR (urs.activeFrom <= :from AND urs.activeTo >= :to )) and ursl.voided=0 and ursot.voided=0");
 		
 		HashMap<String, Object> parameterList = new HashMap<>();
 		if (location != null) {
-			appendFilter(hqlQuery, "ursl.location = :location or lt.childLocationId = :location");
+			appendFilter(hqlQuery, "ursl.location = :location");
 			parameterList.putIfAbsent("location", location);
 		}
 		
@@ -1244,45 +1209,90 @@ public class StockManagementDao extends DaoBase {
 		Query query = getSession().createQuery(hqlQuery.toString());
 		query.setParameter("user", user);
 		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
-		for (Map.Entry<String, Object> entry : parameterList.entrySet())
-			query.setParameter(entry.getKey(), entry.getValue());
-		
-		query = query.setResultTransformer(new AliasToBeanResultTransformer(PrivilegeScope.class));
-		List<PrivilegeScope> result = query.list();
-		
-		hqlQuery = new StringBuilder("SELECT DISTINCT urs.role.role as role, l.uuid as locationUuid,"
-		        + " p.uuid as partyUuid, ursot.stockOperationType as stockOperationType, urs.permanent as isPermanent, "
-		        + "urs.activeFrom as activeFrom, urs.activeTo as activeTo\n"
-		        + "FROM stockmanagement.UserRoleScope urs join     \n" + "     urs.userRoleScopeLocations ursl join\n"
-		        + "     urs.userRoleScopeOperationTypes ursot, \n" + "     Location l, \n"
-		        + "     stockmanagement.Party p \n"
-		        + "WHERE ursl.enableDescendants = 0 AND ursl.location.id = l.id AND ursl.location.id = p.location.id AND urs.user = :user AND urs.role in (:roles) AND urs.enabled = 1 AND urs.voided = 0 AND "
-		        + "(urs.permanent = 1 OR (urs.activeFrom <= :from AND urs.activeTo >= :to )) and ursl.voided=0 and ursot.voided=0");
-		
-		parameterList = new HashMap<>();
-		if (location != null) {
-			appendFilter(hqlQuery, "ursl.location = :location");
-			parameterList.putIfAbsent("location", location);
-		}
-		
-		if (stockOperationType != null) {
-			appendFilter(hqlQuery, "ursot.stockOperationType = :stockOperationType");
-			parameterList.putIfAbsent("stockOperationType", stockOperationType);
-		}
-		
-		query = getSession().createQuery(hqlQuery.toString());
-		query.setParameter("user", user);
-		query.setParameterList("roles", roles);
-		query.setParameter("from", DateUtil.today());
-		query.setParameter("to", DateUtil.today());
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
 		for (Map.Entry<String, Object> entry : parameterList.entrySet())
 			query.setParameter(entry.getKey(), entry.getValue());
 		
 		query = query.setResultTransformer(new AliasToBeanResultTransformer(PrivilegeScope.class));
 		result.addAll(query.list());
 		return result;
+	}
+	
+	/**
+	 * Expands the user's scopes that have descendants enabled into one {@link PrivilegeScope} per party
+	 * at the scope location or any of its descendants. When {@code location} is given, a scope set on
+	 * that location yields all of its descendants, while a scope set on an ancestor yields only
+	 * {@code location} itself.
+	 */
+	private List<PrivilegeScope> getDescendantPrivilegeScopes(User user, Set<Role> roles, Location location,
+	        StockOperationType stockOperationType) {
+		StringBuilder hqlQuery = new StringBuilder("SELECT DISTINCT urs.role.role, ursl.location, "
+		        + "ursot.stockOperationType, urs.permanent, urs.activeFrom, urs.activeTo\n"
+		        + "FROM stockmanagement.UserRoleScope urs join urs.userRoleScopeLocations ursl join "
+		        + "urs.userRoleScopeOperationTypes ursot\n"
+		        + "WHERE ursl.enableDescendants = 1 AND urs.user = :user AND urs.role in (:roles) AND urs.enabled = 1 AND "
+		        + "urs.voided = 0 AND (urs.permanent = 1 OR (urs.activeFrom <= :from AND urs.activeTo >= :to )) and "
+		        + "ursl.voided=0 and ursot.voided=0");
+		if (stockOperationType != null) {
+			appendFilter(hqlQuery, "ursot.stockOperationType = :stockOperationType");
+		}
+		
+		Query query = getSession().createQuery(hqlQuery.toString());
+		query.setParameter("user", user);
+		query.setParameterList("roles", roles);
+		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
+		if (stockOperationType != null) {
+			query.setParameter("stockOperationType", stockOperationType);
+		}
+		List<Object[]> scopeRows = query.list();
+		if (scopeRows.isEmpty()) {
+			return new ArrayList<>();
+		}
+		
+		List<Integer> locationAncestorIds = location == null ? null : LocationHierarchyUtil.getSelfAndAncestorIds(location);
+		Map<Location, List<Integer>> coveredLocationIds = new HashMap<>();
+		for (Object[] row : scopeRows) {
+			coveredLocationIds.computeIfAbsent((Location) row[1], scopeLocation -> {
+				if (location == null || scopeLocation.equals(location)) {
+					return LocationHierarchyUtil.getSelfAndDescendantIds(scopeLocation);
+				}
+				return locationAncestorIds.contains(scopeLocation.getLocationId())
+				        ? Collections.singletonList(location.getLocationId())
+				        : Collections.emptyList();
+			});
+		}
+		
+		Set<Integer> allLocationIds = coveredLocationIds.values().stream().flatMap(List::stream).collect(Collectors.toSet());
+		Map<Integer, List<String[]>> uuidsByLocationId = new HashMap<>();
+		if (!allLocationIds.isEmpty()) {
+			Query partyQuery = getSession().createQuery(
+			    "SELECT p.location.id, p.location.uuid, p.uuid FROM stockmanagement.Party p WHERE p.location.id in (:ids)");
+			partyQuery.setParameterList("ids", allLocationIds);
+			for (Object[] row : (List<Object[]>) partyQuery.list()) {
+				uuidsByLocationId.computeIfAbsent((Integer) row[0], id -> new ArrayList<>())
+				        .add(new String[] { (String) row[1], (String) row[2] });
+			}
+		}
+		
+		Set<PrivilegeScope> result = new LinkedHashSet<>();
+		for (Object[] row : scopeRows) {
+			for (Integer locationId : coveredLocationIds.get((Location) row[1])) {
+				for (String[] uuids : uuidsByLocationId.getOrDefault(locationId, Collections.emptyList())) {
+					PrivilegeScope privilegeScope = new PrivilegeScope();
+					privilegeScope.setRole((String) row[0]);
+					privilegeScope.setLocationUuid(uuids[0]);
+					privilegeScope.setPartyUuid(uuids[1]);
+					privilegeScope.setStockOperationType((StockOperationType) row[2]);
+					privilegeScope.setIsPermanent(Boolean.TRUE.equals(row[3]));
+					privilegeScope.setActiveFrom((Date) row[4]);
+					privilegeScope.setActiveTo((Date) row[5]);
+					result.add(privilegeScope);
+				}
+			}
+		}
+		return new ArrayList<>(result);
 	}
 	
 	public List<PartyDTO> getAllParties() {
@@ -1600,7 +1610,7 @@ public class StockManagementDao extends DaoBase {
 		int startIndex = 0;
 		int batchSize = 100;
 		boolean hasMoreUpdatesToDo = true;
-		Date today = DateUtil.today();
+		Date today = OpenmrsUtil.firstSecondOfDay(new Date());
 		do {
 			StringBuilder hqlQuery = new StringBuilder("SELECT sb.id as id,\n" + "sb.uuid as uuid,\n"
 			        + "si.uuid as stockItemUuid,\n" + "sb.batchNo as batchNo,\n" + "sb.expiration as expiration,\n"
@@ -1627,7 +1637,7 @@ public class StockManagementDao extends DaoBase {
 			appendFilter(hqlFilter, itemGroupClause.toString());
 			appendFilter(hqlFilter, "sb.expiryNotificationDate is null and sb.voided = :vdd and si.voided  = :vdd");
 			parameterList.put("vdd", false);
-			parameterList.put("today", DateUtil.today());
+			parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 			if (hqlFilter.length() > 0) {
 				hqlQuery.append(" where ");
 				hqlQuery.append(hqlFilter);
@@ -1773,8 +1783,9 @@ public class StockManagementDao extends DaoBase {
 		
 		DbSession session = getSession();
 		Query query = session.createQuery(hqlQuery.toString());
-		query.setParameter("today", DateUtil.today());
-		query.setParameter("dfexp", DateUtils.addDays(DateUtil.today(), defaultExpiryNotificationNoticePeriod));
+		query.setParameter("today", OpenmrsUtil.firstSecondOfDay(new Date()));
+		query.setParameter("dfexp",
+		    DateUtils.addDays(OpenmrsUtil.firstSecondOfDay(new Date()), defaultExpiryNotificationNoticePeriod));
 		query.setParameter("vdd", false);
 		query = query.setResultTransformer(new AliasToBeanResultTransformer(StockBatchDTO.class));
 		List<StockBatchDTO> result = query.list();
@@ -1813,7 +1824,7 @@ public class StockManagementDao extends DaoBase {
 		
 		if (filter.getExcludeExpired() != null && filter.getExcludeExpired()) {
 			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", DateUtil.today());
+			parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		}
 		
 		if (!filter.getIncludeVoided()) {
@@ -1955,62 +1966,59 @@ public class StockManagementDao extends DaoBase {
 	public void setStockItemCurrentBalanceWithDescendants(List<StockRuleCurrentQuantity> stockRuleCurrentQuantities) {
 		if (stockRuleCurrentQuantities == null || stockRuleCurrentQuantities.isEmpty())
 			return;
-		int startIndex = 0;
 		int batchSize = 100;
-		boolean hasMoreUpdatesToDo = true;
-		do {
-			StringBuilder hqlQuery = new StringBuilder(
-			        "SELECT lt.parentLocationId as partyId, sit.stockItem.id as stockItemId,"
-			                + "sum(sit.quantity * sipu.factor) as quantity\n"
-			                + "from stockmanagement.LocationTree lt, stockmanagement.Party p, "
-			                + " stockmanagement.StockItemTransaction sit join\n" + "\t sit.stockItemPackagingUOM sipu join\n"
-			                + " sit.stockBatch sb where ");
+		for (int startIndex = 0; startIndex < stockRuleCurrentQuantities.size(); startIndex += batchSize) {
+			List<StockRuleCurrentQuantity> batch = stockRuleCurrentQuantities.subList(startIndex,
+			    Math.min(startIndex + batchSize, stockRuleCurrentQuantities.size()));
 			
-			StringBuilder hqlFilter = new StringBuilder();
-			appendFilter(hqlFilter, "lt.childLocationId = p.location.locationId");
-			appendFilter(hqlFilter, "p.id = sit.party.id");
-			StringBuilder itemGroupClause = new StringBuilder();
-			int paramIndex = 0;
-			HashMap<String, Object> parameterList = new HashMap<>();
-			List<StockRuleCurrentQuantity> batch = stockRuleCurrentQuantities.stream().skip(startIndex * batchSize)
-			        .limit(batchSize).collect(Collectors.toList());
-			for (StockRuleCurrentQuantity stockRuleCurrentQuantity : batch) {
-				appendORFilter(itemGroupClause, String.format(
-				    "lt.parentLocationId = :pli%1$s and sit.stockItem.id = :sid%1$s", Integer.toString(paramIndex)));
-				parameterList.putIfAbsent("pli" + Integer.toString(paramIndex), stockRuleCurrentQuantity.getLocationId());
-				parameterList.putIfAbsent("sid" + Integer.toString(paramIndex), stockRuleCurrentQuantity.getStockItemId());
-				paramIndex++;
+			Map<Integer, List<Integer>> descendantIdsByRuleLocationId = new HashMap<>();
+			Set<Integer> stockItemIds = new HashSet<>();
+			for (StockRuleCurrentQuantity rule : batch) {
+				descendantIdsByRuleLocationId.computeIfAbsent(rule.getLocationId(),
+				    LocationHierarchyUtil::getSelfAndDescendantIds);
+				stockItemIds.add(rule.getStockItemId());
 			}
-			if (paramIndex == 0) {
-				break;
-			}
-			appendFilter(hqlFilter, itemGroupClause.toString());
-			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", DateUtil.today());
+			Set<Integer> locationIds = descendantIdsByRuleLocationId.values().stream().flatMap(List::stream)
+			        .collect(Collectors.toSet());
 			
-			hqlFilter.append(" group by lt.parentLocationId, sit.stockItem.id ");
-			hqlQuery.append(hqlFilter);
+			Query query = getSession()
+			        .createQuery("SELECT p.location.locationId, sit.stockItem.id, " + "sum(sit.quantity * sipu.factor)\n"
+			                + "from stockmanagement.Party p, stockmanagement.StockItemTransaction sit join\n"
+			                + "\t sit.stockItemPackagingUOM sipu join\n" + " sit.stockBatch sb "
+			                + "where p.id = sit.party.id and p.location.locationId in (:locationIds) and "
+			                + "sit.stockItem.id in (:stockItemIds) and (sb.expiration is null or sb.expiration > :today) "
+			                + "group by p.location.locationId, sit.stockItem.id");
+			query.setParameterList("locationIds", locationIds);
+			query.setParameterList("stockItemIds", stockItemIds);
+			query.setParameter("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 			
-			DbSession session = getSession();
-			Query query = session.createQuery(hqlQuery.toString());
-			for (Map.Entry<String, Object> entry : parameterList.entrySet()) {
-				query.setParameter(entry.getKey(), entry.getValue());
+			Map<Integer, Map<Integer, BigDecimal>> quantityByLocationAndItem = new HashMap<>();
+			for (Object[] row : (List<Object[]>) query.list()) {
+				quantityByLocationAndItem.computeIfAbsent((Integer) row[0], id -> new HashMap<>()).put((Integer) row[1],
+				    toBigDecimal(row[2]));
 			}
-			query = query.setResultTransformer(new AliasToBeanResultTransformer(StockItemInventory.class));
-			List<StockItemInventory> result = query.list();
-			for (StockRuleCurrentQuantity stockRuleCurrentQuantity : batch) {
-				Optional<StockItemInventory> inventory = result.stream()
-				        .filter(p -> p.getPartyId().equals(stockRuleCurrentQuantity.getLocationId())
-				                && p.getStockItemId().equals(stockRuleCurrentQuantity.getStockItemId()))
-				        .findAny();
-				if (inventory.isPresent()) {
-					stockRuleCurrentQuantity.setQuantity(inventory.get().getQuantity());
+			
+			for (StockRuleCurrentQuantity rule : batch) {
+				BigDecimal total = null;
+				for (Integer locationId : descendantIdsByRuleLocationId.get(rule.getLocationId())) {
+					BigDecimal quantity = quantityByLocationAndItem.getOrDefault(locationId, Collections.emptyMap())
+					        .get(rule.getStockItemId());
+					if (quantity != null) {
+						total = total == null ? quantity : total.add(quantity);
+					}
+				}
+				if (total != null) {
+					rule.setQuantity(total);
 				}
 			}
-			
-			hasMoreUpdatesToDo = batch.size() >= batchSize;
-			startIndex++;
-		} while (hasMoreUpdatesToDo);
+		}
+	}
+	
+	private static BigDecimal toBigDecimal(Object value) {
+		if (value == null || value instanceof BigDecimal) {
+			return (BigDecimal) value;
+		}
+		return new BigDecimal(value.toString());
 	}
 	
 	public void setStockItemCurrentBalanceWithoutDescendants(List<StockRuleCurrentQuantity> stockRuleCurrentQuantities) {
@@ -2049,7 +2057,7 @@ public class StockManagementDao extends DaoBase {
 			
 			appendFilter(hqlFilter, itemGroupClause.toString());
 			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", DateUtil.today());
+			parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 			
 			hqlFilter.append(" group by sit.party.id as partyId, sit.stockItem.id");
 			hqlQuery.append(hqlFilter);
@@ -2308,7 +2316,7 @@ public class StockManagementDao extends DaoBase {
 		
 		parameterList.put("startdate", filter.getStartDate());
 		parameterList.put("enddate", filter.getEndDate());
-		parameterList.put("today", DateUtil.today());
+		parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		
 		if (hqlFilter.length() > 0) {
 			hqlQuery.append(" where ");
@@ -2531,7 +2539,7 @@ public class StockManagementDao extends DaoBase {
 		
 		parameterList.put("startdate", filter.getStartDate());
 		parameterList.put("enddate", filter.getEndDate());
-		parameterList.put("today", DateUtil.today());
+		parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		
 		if (hqlFilter.length() > 0) {
 			hqlQuery.append(" where ");
@@ -2991,7 +2999,8 @@ public class StockManagementDao extends DaoBase {
 		
 		if (filter.getRequireNonExpiredStockBatches() != null && filter.getRequireNonExpiredStockBatches()) {
 			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", filter.getDate() != null ? filter.getDate() : DateUtil.today());
+			parameterList.put("today",
+			    filter.getDate() != null ? filter.getDate() : OpenmrsUtil.firstSecondOfDay(new Date()));
 		}
 		
 		if (filter.getDate() != null && (filter.getInventoryMode() == null
@@ -3058,7 +3067,7 @@ public class StockManagementDao extends DaoBase {
 		DbSession dbSession = getSession();
 		Query query = dbSession.createQuery(hqlQuery.toString());
 		query.setParameterList("bids", stockBatchIds);
-		query.setParameter("today", DateUtil.today());
+		query.setParameter("today", OpenmrsUtil.firstSecondOfDay(new Date()));
 		query = query.setResultTransformer(new AliasToBeanResultTransformer(StockItemInventory.class));
 		return query.list();
 	}
@@ -4342,11 +4351,7 @@ public class StockManagementDao extends DaoBase {
 		
 		if (filter.getAtLocationId() != null) {
 			if (filter.getChildLocations() != null && filter.getChildLocations()) {
-				List<Integer> locationIds = getCompleteLocationTree(filter.getAtLocationId()).stream()
-				        .map(p -> p.getChildLocationId()).collect(Collectors.toList());
-				if (locationIds.isEmpty()) {
-					locationIds.add(filter.getAtLocationId());
-				}
+				List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(filter.getAtLocationId());
 				if (locationIds.size() == 1) {
 					appendFilter(hqlFilter, "so.atLocation.locationId = :atLocationId");
 					parameterList.putIfAbsent("atLocationId", locationIds.get(0));
@@ -4368,11 +4373,7 @@ public class StockManagementDao extends DaoBase {
 					return new Result<>(new ArrayList<>(), 0);
 				}
 				if (party.getLocation() != null) {
-					List<Integer> locationIds = getCompleteLocationTree(party.getLocation().getLocationId()).stream()
-					        .map(p -> p.getChildLocationId()).collect(Collectors.toList());
-					if (locationIds.isEmpty()) {
-						locationIds.add(party.getLocation().getLocationId());
-					}
+					List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(party.getLocation());
 					Map<Integer, Integer> partLocationIds = getLocationPartyIds(locationIds);
 					if (!partLocationIds.isEmpty()) {
 						appendFilter(hqlFilter, "so.source.id in (:sourcePartyIds)");
@@ -4395,11 +4396,7 @@ public class StockManagementDao extends DaoBase {
 					return new Result<>(new ArrayList<>(), 0);
 				}
 				if (party.getLocation() != null) {
-					List<Integer> locationIds = getCompleteLocationTree(party.getLocation().getLocationId()).stream()
-					        .map(p -> p.getChildLocationId()).collect(Collectors.toList());
-					if (locationIds.isEmpty()) {
-						locationIds.add(party.getLocation().getLocationId());
-					}
+					List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(party.getLocation());
 					Map<Integer, Integer> partLocationIds = getLocationPartyIds(locationIds);
 					if (!partLocationIds.isEmpty()) {
 						appendFilter(hqlFilter, "so.destination.id in (:destinationPartyIds)");
@@ -4751,11 +4748,7 @@ public class StockManagementDao extends DaoBase {
 			}
 			if (filter.getChildLocations() != null && filter.getChildLocations()) {
 				if (party.getLocation() != null) {
-					List<Integer> locationIds = getCompleteLocationTree(party.getLocation().getLocationId()).stream()
-					        .map(p -> p.getChildLocationId()).collect(Collectors.toList());
-					if (locationIds.isEmpty()) {
-						locationIds.add(filter.getAtLocationId());
-					}
+					List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(party.getLocation());
 					Map<Integer, Integer> partLocationIds = getLocationPartyIds(locationIds);
 					if (!partLocationIds.isEmpty()) {
 						appendFilter(hqlFilter, "sit.party.id in (:partyIds)");
@@ -4995,11 +4988,7 @@ public class StockManagementDao extends DaoBase {
 				return new Result<>(new ArrayList<>(), 0);
 			}
 			if (filter.getChildLocations() != null && filter.getChildLocations()) {
-				List<Integer> locationIds = getCompleteLocationTree(filter.getAtLocationId()).stream()
-				        .map(p -> p.getChildLocationId()).collect(Collectors.toList());
-				if (locationIds.isEmpty()) {
-					locationIds.add(filter.getAtLocationId());
-				}
+				List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(location);
 				
 				appendFilter(hqlFilter, "e.location_id in (:locationIds)");
 				parameterWithList.putIfAbsent("locationIds", locationIds);

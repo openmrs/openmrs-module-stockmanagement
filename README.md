@@ -56,7 +56,7 @@ To install a module file by hand, [build it](#building), put the `.omod` in the 
 
 ### What the module creates and what you set up
 
-On start the module creates its tables, its privileges and one scheduled task. It also creates a party for every location and fills the location tree it uses to resolve user role scopes.
+On start the module creates its tables, its privileges and one scheduled task. It also creates a party for every location.
 
 Up to 3.0.0 the module also created the three location tags below and tagged matching locations, created a Main Store and a Main Pharmacy location where none existed, and seeded the email templates, two more scheduled tasks and default values for ten global properties. `master` and `3.x` no longer do any of this since [#63](https://github.com/openmrs/openmrs-module-stockmanagement/pull/63), so an implementation has to supply them:
 
@@ -83,9 +83,9 @@ Scopes are managed through the `userrolescope` REST resource, which the frontend
 
 ### Locations on MariaDB
 
-The module keeps two tables in step with the OpenMRS `location` table: `stockmgmt_location_tree`, which holds every ancestor and descendant pair, and `stockmgmt_party`, which holds a party per location. Database triggers on `location` do this on MySQL and PostgreSQL.
+The module keeps `stockmgmt_party`, which holds a party per location, in step with the OpenMRS `location` table. Database triggers on `location` do this on MySQL and PostgreSQL. Location parents and children are read from the `location` table directly.
 
-The MySQL trigger changesets are marked as `mysql` only, and on a MariaDB 10.11 database running 3.0.0 Liquibase skipped them. Without the triggers, the tables are only brought up to date when the module starts. After adding or moving a location on MariaDB, restart the module. `POST /ws/rest/v1/stockmanagement/locationtreesynchronize` rebuilds the location tree without a restart for users with the `Manage Locations` privilege, but it does not create the party for a new location.
+The MySQL trigger changesets are marked as `mysql` only, and on a MariaDB 10.11 database running 3.0.0 Liquibase skipped them. Without the triggers, parties are only created when the module starts. After adding a location on MariaDB, restart the module.
 
 ### Global properties
 
@@ -166,14 +166,13 @@ The resource classes are in [`omod/src/main/java/org/openmrs/module/stockmanagem
 - **Access**: `userrolescope` with the sub-resources `locations` and `operationtypes`, and `privilegescope`
 - **Reports**: `report`, `batchjob`, `batchjobowner`
 
-Five endpoints are plain controllers in [`web/controller`](omod/src/main/java/org/openmrs/module/stockmanagement/web/controller):
+Endpoints in [`web/controller`](omod/src/main/java/org/openmrs/module/stockmanagement/web/controller) are plain controllers:
 
 | Endpoint                       | Purpose                                                                    |
 | ------------------------------ | -------------------------------------------------------------------------- |
 | `GET session`                  | The scoped stock privileges of the logged-in user                          |
 | `POST stockitemimport`         | Upload a CSV file of stock items. `GET` returns the errors from an upload  |
 | `GET batchjobartifact?id=`     | Download the output of a finished batch job, such as a report              |
-| `POST locationtreesynchronize` | Rebuild the location tree                                                  |
 | `POST indexrebuild`            | Does nothing and returns `true`                                            |
 
 ## Development
