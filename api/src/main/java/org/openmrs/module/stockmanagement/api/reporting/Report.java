@@ -9,7 +9,20 @@
  */
 package org.openmrs.module.stockmanagement.api.reporting;
 
-import org.openmrs.module.stockmanagement.api.reporting.impl.*;
+import org.openmrs.module.stockmanagement.api.reporting.impl.DispensingLogsReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.FulfillmentPrescriptionsReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.MostLeastMovingItemsReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.PrescribedDrugsReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockConsumptionReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockExpiryForecastReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockExpiryReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockForecastReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockIssueReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockOutReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockReceiptReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockStatusReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockTransferInReport;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockTransferOutReport;
 
 import java.util.ArrayList;
 import java.util.List;

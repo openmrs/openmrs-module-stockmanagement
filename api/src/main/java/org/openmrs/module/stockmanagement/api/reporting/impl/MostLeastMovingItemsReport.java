@@ -9,6 +9,7 @@
  */
 package org.openmrs.module.stockmanagement.api.reporting.impl;
 
+import com.opencsv.CSVWriter;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -23,11 +24,8 @@ import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.MostLeastMoving;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
-import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
-import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -41,6 +39,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.openmrs.util.OpenmrsUtil;
 
 public class MostLeastMovingItemsReport extends ReportGenerator {
 	
@@ -104,7 +103,7 @@ public class MostLeastMovingItemsReport extends ReportGenerator {
 			
 			inventorySearchFilter.setStartDate(startDate);
 			if (endDate != null) {
-				inventorySearchFilter.setEndDate(DateUtil.endOfDay(endDate));
+				inventorySearchFilter.setEndDate(OpenmrsUtil.getLastMomentOfDay(endDate));
 			}
 			
 			inventorySearchFilter.setInventoryMode(
@@ -121,17 +120,13 @@ public class MostLeastMovingItemsReport extends ReportGenerator {
 					stockManagementService.failBatchJob(batchJob.getUuid(), "Report location parameter not found");
 					return;
 				}
+				Integer partyId = stockManagementService.getOrCreatePartyByLocation(location).getId();
 				if (childLocations != null && childLocations) {
 					partyIds = stockManagementService.getCompletePartyList(location.getLocationId()).stream()
 					        .map(p -> p.getId()).collect(Collectors.toList());
 				} else {
-					Party party = stockManagementService.getPartyByLocation(location);
-					if (party == null) {
-						stockManagementService.failBatchJob(batchJob.getUuid(), "Report location party parameter not found");
-						return;
-					}
 					partyIds = new ArrayList<>();
-					partyIds.add(party.getId());
+					partyIds.add(partyId);
 				}
 				inventorySearchFilter.setUnRestrictedPartyIds(partyIds);
 			}

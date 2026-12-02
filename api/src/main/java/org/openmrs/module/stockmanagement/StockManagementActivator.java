@@ -12,11 +12,6 @@ package org.openmrs.module.stockmanagement;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.module.BaseModuleActivator;
-import org.openmrs.module.stockmanagement.tasks.*;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 
 /**
  * This class contains the logic that is run every time this module is either started or shutdown
@@ -29,22 +24,6 @@ public class StockManagementActivator extends BaseModuleActivator {
 	 * @see #started()
 	 */
 	public void started() {
-		log.info("Starting Stock Management");
-		
-		try {
-			List<StartupTask> startUpTasks = new ArrayList<>();
-			startUpTasks.add(new LocationTreeSynchronize());
-			startUpTasks.add(new PartySynchronize());
-			startUpTasks.sort(Comparator.comparing(StartupTask::getPriority));
-			
-			for (StartupTask task : startUpTasks) {
-				task.execute();
-			}
-		}
-		catch (Exception exception) {
-			log.error(exception);
-		}
-		
 		log.info("Started Stock Management");
 	}
 	

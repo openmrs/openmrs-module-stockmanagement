@@ -9,6 +9,7 @@
  */
 package org.openmrs.module.stockmanagement.api.reporting.impl;
 
+import com.opencsv.CSVWriter;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.time.DateUtils;
 import org.apache.commons.logging.Log;
@@ -25,15 +26,16 @@ import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockItemInventoryConsumption;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockItemInventoryForecast;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
-import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
-import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
-import java.io.*;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.IOException;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -47,6 +49,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.openmrs.util.OpenmrsUtil;
 
 public class StockForecastReport extends ReportGenerator {
 	
@@ -113,7 +116,7 @@ public class StockForecastReport extends ReportGenerator {
 			return;
 		}
 		
-		todaysDate = DateUtil.today();
+		todaysDate = OpenmrsUtil.firstSecondOfDay(new Date());
 		daysInMonth = GlobalProperties.GetReportingCalculationsNoDaysInMonth();
 		startDate = getStartDate(parameters);
 		endDate = getEndDate(parameters);
@@ -133,7 +136,9 @@ public class StockForecastReport extends ReportGenerator {
 			StockItemInventorySearchFilter inventorySearchFilter = new StockItemInventorySearchFilter();
 			inventorySearchFilter.setRequireNonExpiredStockBatches(false);
 			inventorySearchFilter.setStartDate(startDate);
-			inventorySearchFilter.setEndDate(DateUtil.endOfDay(endDate));
+			if (endDate != null) {
+				inventorySearchFilter.setEndDate(OpenmrsUtil.getLastMomentOfDay(endDate));
+			}
 			inventorySearchFilter.setInventoryGroupBy(
 			    inventoryGroupBy == null ? StockItemInventorySearchFilter.InventoryGroupBy.StockItemOnly : inventoryGroupBy);
 			inventorySearchFilter.setRequireItemGroupFilters(false);
@@ -144,17 +149,13 @@ public class StockForecastReport extends ReportGenerator {
 					stockManagementService.failBatchJob(batchJob.getUuid(), "Report location parameter not found");
 					return;
 				}
+				Integer partyId = stockManagementService.getOrCreatePartyByLocation(location).getId();
 				if (childLocations != null && childLocations) {
 					partyIds = stockManagementService.getCompletePartyList(location.getLocationId()).stream()
 					        .map(p -> p.getId()).collect(Collectors.toList());
 				} else {
-					Party party = stockManagementService.getPartyByLocation(location);
-					if (party == null) {
-						stockManagementService.failBatchJob(batchJob.getUuid(), "Report location party parameter not found");
-						return;
-					}
 					partyIds = new ArrayList<>();
-					partyIds.add(party.getId());
+					partyIds.add(partyId);
 				}
 				inventorySearchFilter.setUnRestrictedPartyIds(partyIds);
 			}
@@ -406,7 +407,7 @@ public class StockForecastReport extends ReportGenerator {
 	}
 	
 	protected void writeHeaders(CSVWriter csvWriter, boolean includeBatchInfo, boolean includeLocationInfo) {
-		Date today = DateUtil.today();
+		Date today = OpenmrsUtil.firstSecondOfDay(new Date());
 		LocalDate today1 = today.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
 		daysToEndOfMonth = today1.lengthOfMonth() - today1.getDayOfMonth();
 		LocalDate startDateLocal = startDate.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();

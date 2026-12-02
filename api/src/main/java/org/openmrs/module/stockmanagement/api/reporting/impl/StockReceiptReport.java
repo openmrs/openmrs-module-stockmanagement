@@ -9,13 +9,13 @@
  */
 package org.openmrs.module.stockmanagement.api.reporting.impl;
 
+import com.opencsv.CSVWriter;
 import org.openmrs.Location;
 import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
-import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
 import java.util.Arrays;
 import java.util.Properties;
@@ -30,8 +30,7 @@ public class StockReceiptReport extends StockOperationLineItemReport {
 	
 	@Override
 	protected void setFilters(StockOperationLineItemFilter filter, Properties parameters) {
-		StockOperationType stockOperationType = stockManagementService
-		        .getStockOperationTypeByType(StockOperationType.RECEIPT);
+		StockOperationType stockOperationType = StockOperationType.RECEIPT;
 		filter.setStockOperationTypes(Arrays.asList(stockOperationType));
 	}
 	
