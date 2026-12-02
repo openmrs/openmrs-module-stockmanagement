@@ -20,7 +20,9 @@ import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 
 import java.util.Collections;
 
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class AsyncTasksBatchJobTest extends BaseModuleContextSensitiveTest {
 	
