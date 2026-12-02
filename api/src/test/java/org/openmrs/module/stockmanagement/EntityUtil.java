@@ -31,7 +31,6 @@ import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
 import org.openmrs.module.stockmanagement.api.model.BatchJobType;
-import org.openmrs.module.stockmanagement.api.model.LocationTree;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
@@ -49,7 +48,7 @@ import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
+import org.openmrs.util.OpenmrsUtil;
 
 public class EntityUtil {
 	
@@ -209,14 +208,6 @@ public class EntityUtil {
 		return concept;
 	}
 	
-	public LocationTree newLocationTree(StockManagementDao dao) {
-		LocationTree locationTree = new LocationTree();
-		locationTree.setParentLocationId(1);
-		locationTree.setChildLocationId(1);
-		locationTree.setDepth(getRandomInt());
-		return locationTree;
-	}
-	
 	public StockItemTransaction newStockItemTransaction(StockManagementDao dao) {
 		StockItem stockItem = newStockItem(dao, false);
 		dao.saveStockItem(stockItem);
@@ -356,8 +347,8 @@ public class EntityUtil {
 		stockBatch.setVoidReason(getRandomString(255));
 		stockBatch.setBatchNo(getRandomString(50));
 		stockBatch.setExpiration(getRandomDate());
-		if (!stockBatch.getExpiration().after(DateUtil.today())) {
-			stockBatch.setExpiration(DateUtils.addDays(DateUtil.today(), Math.abs(getRandomInt())));
+		if (!stockBatch.getExpiration().after(OpenmrsUtil.firstSecondOfDay(new Date()))) {
+			stockBatch.setExpiration(DateUtils.addDays(OpenmrsUtil.firstSecondOfDay(new Date()), Math.abs(getRandomInt())));
 		}
 		stockBatch.setStockItem(stockItem);
 		return stockBatch;

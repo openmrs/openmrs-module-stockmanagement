@@ -35,7 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
-import org.openmrs.module.stockmanagement.api.model.LocationTree;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
@@ -100,26 +99,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 			entityUtil = new EntityUtil(drug, user, location, role, concept, patient);
 		}
 		return entityUtil;
-	}
-	
-	@Test
-	public void saveLocationTree_shouldSaveAllProperties() {
-		//Given
-		LocationTree locationTree = eu().newLocationTree(dao());
-		
-		//When
-		dao().saveLocationTree(locationTree);
-		
-		//Let's clean up the cache to be sure getLocationTreeByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		LocationTree savedLocationTree = dao().getLocationTreeByUuid(locationTree.getUuid());
-		assertThat(savedLocationTree, hasProperty("uuid", is(locationTree.getUuid())));
-		assertThat(savedLocationTree, hasProperty("parentLocationId", is(locationTree.getParentLocationId())));
-		assertThat(savedLocationTree, hasProperty("childLocationId", is(locationTree.getChildLocationId())));
-		assertThat(savedLocationTree, hasProperty("depth", is(locationTree.getDepth())));
 	}
 	
 	@Test

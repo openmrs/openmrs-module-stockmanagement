@@ -63,7 +63,6 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.StockExpiryFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
-import org.openmrs.module.stockmanagement.api.model.LocationTree;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
@@ -95,18 +94,6 @@ import java.util.function.Function;
  * moduleApplicationContext.xml on how it is wired up.
  */
 public interface StockManagementService extends OpenmrsService {
-	
-	@Transactional(readOnly = true)
-	List<LocationTree> getCompleteLocationTree();
-	
-	@Transactional
-	void deleteLocationTreeNodes(List<LocationTree> nodes);
-	
-	@Transactional
-	void saveLocationTreeNodes(List<LocationTree> nodes);
-	
-	@Transactional(readOnly = true)
-	List<LocationTree> getCompleteLocationTree(Integer atLocationId);
 	
 	@Transactional(readOnly = true)
 	List<PartyDTO> getCompletePartyList(Integer atLocationId);

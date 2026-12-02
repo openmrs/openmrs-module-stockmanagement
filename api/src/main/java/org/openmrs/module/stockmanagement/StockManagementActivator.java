@@ -12,7 +12,6 @@ package org.openmrs.module.stockmanagement;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.module.BaseModuleActivator;
-import org.openmrs.module.stockmanagement.tasks.LocationTreeSynchronize;
 import org.openmrs.module.stockmanagement.tasks.PartySynchronize;
 import org.openmrs.module.stockmanagement.tasks.StartupTask;
 
@@ -35,7 +34,6 @@ public class StockManagementActivator extends BaseModuleActivator {
 		
 		try {
 			List<StartupTask> startUpTasks = new ArrayList<>();
-			startUpTasks.add(new LocationTreeSynchronize());
 			startUpTasks.add(new PartySynchronize());
 			startUpTasks.sort(Comparator.comparing(StartupTask::getPriority));
 			

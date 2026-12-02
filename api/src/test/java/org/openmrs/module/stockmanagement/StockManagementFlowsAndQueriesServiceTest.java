@@ -44,6 +44,7 @@ import org.openmrs.module.stockmanagement.api.dto.StockRuleCurrentQuantity;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
@@ -54,8 +55,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
-import org.openmrs.module.stockmanagement.tasks.LocationTreeSynchronize;
 import org.openmrs.module.stockmanagement.tasks.PartySynchronize;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
@@ -79,6 +78,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import org.openmrs.util.OpenmrsUtil;
 
 /**
  * Captures current behaviour before refactoring: 1. Stock operation lifecycle (submit, approve,
@@ -149,9 +149,8 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		grandchildLocation.setParentLocation(childLocation);
 		grandchildLocation = locationService.saveLocation(grandchildLocation);
 		
-		// Synchronize parties and location tree hierarchy into stockmanagement tables
+		// Create parties for the new locations
 		new PartySynchronize().execute();
-		new LocationTreeSynchronize().execute();
 		
 		parentParty = stockManagementService.getPartyByLocation(parentLocation);
 		childParty = stockManagementService.getPartyByLocation(childLocation);
@@ -344,7 +343,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		User user = createTestUser("perm_nullbound_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		UserRoleScope descScope = grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT);
 		UserRoleScope directScope = grantScope(user, managerRole, childLocation, false, StockOperationType.RECEIPT);
-		Date today = DateUtil.today();
+		Date today = OpenmrsUtil.firstSecondOfDay(new Date());
 		Date[][] invalidWindows = new Date[][] { { today, null }, { null, today },
 		        { DateUtils.addDays(today, 1), DateUtils.addDays(today, -1) } };
 		for (Date[] window : invalidWindows) {
@@ -475,7 +474,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		    StockOperationType.RECEIPT);
 		UserRoleScope directScope = grantScope(directUser, managerRole, childLocation, false, StockOperationType.RECEIPT);
 		List<String> roles = Collections.singletonList(managerRole.getRole());
-		Date today = DateUtil.today();
+		Date today = OpenmrsUtil.firstSecondOfDay(new Date());
 		Date[][] windows = new Date[][] { { today, today }, { today, DateUtils.addDays(today, 5) },
 		        { DateUtils.addDays(today, -5), today } };
 		for (Date[] window : windows) {
@@ -678,8 +677,30 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		assertTrue(
 		    sessionInfo.getPrivileges().stream().anyMatch(s -> grandchildLocation.getUuid().equals(s.getLocationUuid())
 		            && Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE.equals(s.getPrivilege())));
+		assertTrue(
+		    sessionInfo.getPrivileges().stream().anyMatch(s -> grandchildLocation.getUuid().equals(s.getLocationUuid())
+		            && grandchildParty.getUuid().equals(s.getPartyUuid()) && s.getIsPermanent()));
 		assertFalse(
 		    sessionInfo.getPrivileges().stream().anyMatch(s -> StockOperationType.STOCK_ISSUE == s.getStockOperationType()));
+	}
+	
+	@Test
+	public void findStockOperationLineItems_shouldIncludeChildLocationsWhenAsked() {
+		Context.authenticate(clerkUser.getUsername(), "TestPassword123!");
+		createAndCompleteReceipt(childParty, sampleStockItem, samplePackagingUom, BigDecimal.TEN, null);
+		StockOperationLineItemFilter filter = new StockOperationLineItemFilter();
+		filter.setLimit(10);
+		filter.setAtLocationId(parentLocation.getId());
+		assertTrue(stockManagementService.findStockOperationLineItems(filter).getData().isEmpty());
+		filter.setChildLocations(true);
+		assertEquals(1, stockManagementService.findStockOperationLineItems(filter).getData().size());
+		
+		StockOperationLineItemFilter byDestination = new StockOperationLineItemFilter();
+		byDestination.setLimit(10);
+		byDestination.setDestinationPartyId(parentParty.getId());
+		assertTrue(stockManagementService.findStockOperationLineItems(byDestination).getData().isEmpty());
+		byDestination.setDestinationPartyChildLocations(true);
+		assertEquals(1, stockManagementService.findStockOperationLineItems(byDestination).getData().size());
 	}
 	
 	@Test
@@ -844,7 +865,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		StockOperationDTO expiringToday = createAndCompleteReceipt(grandchildParty, sampleStockItem, samplePackagingUom,
 		    BigDecimal.valueOf(5), "BATCH-TODAY");
 		stockManagementService.getStockOperationByUuid(expiringToday.getUuid()).getStockOperationItems().iterator().next()
-		        .getStockBatch().setExpiration(DateUtil.today());
+		        .getStockBatch().setExpiration(OpenmrsUtil.firstSecondOfDay(new Date()));
 		Context.flushSession();
 		
 		// Issue 10 from parent -> child and leave in SUBMITTED so source is deducted (-10) while destination is not yet credited
