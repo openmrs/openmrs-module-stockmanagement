@@ -169,6 +169,35 @@ public class StockItemInventoryResourceTest extends BaseModuleWebContextSensitiv
 	}
 	
 	@Test
+	public void doSearch_shouldPageInMemoryRowsInGroupOrder() {
+		// The query behind in-memory paging has no order by, so its rows can come back in any order
+		List<Integer> unorderedBatchIds = Arrays.asList(3, 1, 4, 2);
+		List<StockItemInventory> rows = new ArrayList<>();
+		for (Integer batchId : unorderedBatchIds) {
+			StockItemInventory row = new StockItemInventory();
+			row.setPartyId(1);
+			row.setStockItemId(1);
+			row.setStockBatchId(batchId);
+			rows.add(row);
+		}
+		StockInventoryResult inventory = new StockInventoryResult(rows, rows.size());
+		inventory.setTotals(rows);
+		when(service.getStockInventory(any(StockItemInventorySearchFilter.class))).thenReturn(inventory);
+		Map<String, String> params = new HashMap<>();
+		params.put("totalBy", "LocationStockItemBatchNo");
+		params.put("limit", "2");
+		params.put("startIndex", "2");
+		RequestContext context = contextWith(params);
+		context.setLimit(2);
+		context.setStartIndex(2);
+		
+		StockInventoryPageableResult result = (StockInventoryPageableResult) resource.doSearch(context);
+		
+		assertEquals(Arrays.asList(3, 4), batchIds(result.getPageOfResults()));
+		assertEquals(unorderedBatchIds, batchIds(inventory.getTotals()));
+	}
+	
+	@Test
 	public void doSearch_shouldNotCapPerItemSearchWhenOnlyTotalCountIsRequested() {
 		StockItem stockItem = new StockItem();
 		stockItem.setId(1);
@@ -212,6 +241,14 @@ public class StockItemInventoryResourceTest extends BaseModuleWebContextSensitiv
 		assertTrue(filter.isRequireItemGroupFilters());
 		assertEquals(1, filter.getItemGroupFilters().size());
 		assertEquals(Integer.valueOf(11), filter.getItemGroupFilters().get(0).getFirstStockBatchId());
+	}
+	
+	private List<Integer> batchIds(List<StockItemInventory> rows) {
+		List<Integer> ids = new ArrayList<>();
+		for (StockItemInventory row : rows) {
+			ids.add(row.getStockBatchId());
+		}
+		return ids;
 	}
 	
 	private RequestContext contextWith(Map<String, String> params) {

@@ -51,6 +51,7 @@ import org.openmrs.module.webservices.rest.web.response.ResponseException;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -59,6 +60,12 @@ import java.util.stream.Collectors;
         + "/stockiteminventory", supportedClass = StockItemInventory.class, supportedOpenmrsVersions = { "1.9.*", "1.10.*",
                 "1.11.*", "1.12.*", "2.*" })
 public class StockItemInventoryResource extends ResourceBase<StockItemInventory> {
+	
+	// The same order the database applies to paged queries, so pages cut in memory don't repeat or skip rows
+	private static final Comparator<StockItemInventory> GROUP_ORDER = Comparator
+	        .comparing(StockItemInventory::getPartyId, Comparator.nullsFirst(Comparator.naturalOrder()))
+	        .thenComparing(StockItemInventory::getStockItemId, Comparator.nullsFirst(Comparator.naturalOrder()))
+	        .thenComparing(StockItemInventory::getStockBatchId, Comparator.nullsFirst(Comparator.naturalOrder()));
 	
 	@Override
 	public StockItemInventory getByUniqueId(String uniqueId) {
@@ -395,7 +402,9 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 		if (result == null || result.getData() == null) {
 			return result;
 		}
-		List<StockItemInventory> data = result.getData();
+		// Sort a copy, because the totals can be the same list
+		List<StockItemInventory> data = new ArrayList<>(result.getData());
+		data.sort(GROUP_ORDER);
 		int start = startIndex == null || startIndex < 0 ? 0 : startIndex;
 		int end = limit == null ? data.size() : Math.min(data.size(), start + limit);
 		if (start >= data.size()) {
