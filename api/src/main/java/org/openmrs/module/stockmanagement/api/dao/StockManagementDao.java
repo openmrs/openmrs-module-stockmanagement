@@ -797,6 +797,9 @@ public class StockManagementDao extends DaoBase {
 			partySearchFilter.setLocationIds(
 			    recordPrivilegeFilters.stream().map(p -> p.getLocationId()).collect(Collectors.toList()));
 			List<PartyDTO> partyDTOs = findParty(partySearchFilter).getData().stream().collect(Collectors.toList());
+			if (partyDTOs.isEmpty()) {
+				return new Result<>(new ArrayList<>(), 0);
+			}
 			
 			int paramIndex = 0;
 			StringBuilder recordPrivileges = new StringBuilder();
@@ -1092,6 +1095,12 @@ public class StockManagementDao extends DaoBase {
 		return (Party) criteria.uniqueResult();
 	}
 	
+	public List<Location> getLocationsWithoutParty() {
+		return getSession().createQuery(
+		    "SELECT l FROM Location l WHERE NOT EXISTS (SELECT p.id FROM stockmanagement.Party p WHERE p.location = l)")
+		        .list();
+	}
+	
 	public List<Party> getPartyListByLocations(Collection<Location> locations) {
 		if (locations == null || locations.isEmpty())
 			return new ArrayList<>();
@@ -1187,12 +1196,12 @@ public class StockManagementDao extends DaoBase {
 		List<PrivilegeScope> result = getDescendantPrivilegeScopes(user, roles, location, stockOperationType);
 		
 		StringBuilder hqlQuery = new StringBuilder("SELECT DISTINCT urs.role.role as role, l.uuid as locationUuid,"
-		        + " p.uuid as partyUuid, ursot.stockOperationType as stockOperationType, urs.permanent as isPermanent, "
+		        + " (SELECT p.uuid FROM stockmanagement.Party p WHERE p.location.id = l.id) as partyUuid,"
+		        + " ursot.stockOperationType as stockOperationType, urs.permanent as isPermanent, "
 		        + "urs.activeFrom as activeFrom, urs.activeTo as activeTo\n"
 		        + "FROM stockmanagement.UserRoleScope urs join     \n" + "     urs.userRoleScopeLocations ursl join\n"
-		        + "     urs.userRoleScopeOperationTypes ursot, \n" + "     Location l, \n"
-		        + "     stockmanagement.Party p \n"
-		        + "WHERE ursl.enableDescendants = 0 AND ursl.location.id = l.id AND ursl.location.id = p.location.id AND urs.user = :user AND urs.role in (:roles) AND urs.enabled = 1 AND urs.voided = 0 AND "
+		        + "     urs.userRoleScopeOperationTypes ursot, \n" + "     Location l \n"
+		        + "WHERE ursl.enableDescendants = 0 AND ursl.location.id = l.id AND urs.user = :user AND urs.role in (:roles) AND urs.enabled = 1 AND urs.voided = 0 AND "
 		        + "(urs.permanent = 1 OR (urs.activeFrom <= :from AND urs.activeTo >= :to )) and ursl.voided=0 and ursot.voided=0");
 		
 		HashMap<String, Object> parameterList = new HashMap<>();
@@ -1267,10 +1276,12 @@ public class StockManagementDao extends DaoBase {
 		Set<Integer> allLocationIds = coveredLocationIds.values().stream().flatMap(List::stream).collect(Collectors.toSet());
 		Map<Integer, List<String[]>> uuidsByLocationId = new HashMap<>();
 		if (!allLocationIds.isEmpty()) {
-			Query partyQuery = getSession().createQuery(
-			    "SELECT p.location.id, p.location.uuid, p.uuid FROM stockmanagement.Party p WHERE p.location.id in (:ids)");
-			partyQuery.setParameterList("ids", allLocationIds);
-			for (Object[] row : (List<Object[]>) partyQuery.list()) {
+			// a location that has not been used for stock yet has no party, and the scope still covers it
+			Query locationQuery = getSession().createQuery("SELECT l.locationId, l.uuid, "
+			        + "(SELECT p.uuid FROM stockmanagement.Party p WHERE p.location.id = l.locationId) "
+			        + "FROM Location l WHERE l.locationId in (:ids)");
+			locationQuery.setParameterList("ids", allLocationIds);
+			for (Object[] row : (List<Object[]>) locationQuery.list()) {
 				uuidsByLocationId.computeIfAbsent((Integer) row[0], id -> new ArrayList<>())
 				        .add(new String[] { (String) row[1], (String) row[2] });
 			}
@@ -2891,6 +2902,9 @@ public class StockManagementDao extends DaoBase {
 			        .collect(Collectors.toList());
 		}
 		final List<Integer> restrictedPartyIds = toRestrictedPartyIds;
+		if (restrictedPartyIds != null && restrictedPartyIds.isEmpty()) {
+			return null;
+		}
 		
 		List<String> stockItemIdsToFetch = filter.getItemGroupFilters() == null ? new ArrayList<>()
 		        : filter.getItemGroupFilters().stream().filter(p -> p.getStockItemUuid() != null)
@@ -3183,6 +3197,9 @@ public class StockManagementDao extends DaoBase {
 			    recordPrivilegeFilters.stream().map(p -> p.getLocationId()).distinct().collect(Collectors.toList()));
 			partyNames = findParty(partySearchFilter).getData().stream().collect(Collectors.toList());
 			List<Integer> partyIds = partyNames.stream().map(p -> p.getId()).collect(Collectors.toList());
+			if (partyIds.isEmpty()) {
+				return new Result<>(new ArrayList<>(), 0);
+			}
 			if (filter.getPartyId() != null && !partyIds.contains(filter.getPartyId())) {
 				return new Result<>(new ArrayList<>(), 0);
 			}
@@ -4742,22 +4759,21 @@ public class StockManagementDao extends DaoBase {
 			if (location == null) {
 				return new Result<>(new ArrayList<>(), 0);
 			}
-			Party party = getPartyByLocation(location);
-			if (party == null) {
-				return new Result<>(new ArrayList<>(), 0);
-			}
 			if (filter.getChildLocations() != null && filter.getChildLocations()) {
-				if (party.getLocation() != null) {
-					List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(party.getLocation());
-					Map<Integer, Integer> partLocationIds = getLocationPartyIds(locationIds);
-					if (!partLocationIds.isEmpty()) {
-						appendFilter(hqlFilter, "sit.party.id in (:partyIds)");
-						parameterWithList.putIfAbsent("partyIds", partLocationIds.values());
-						filterSet = true;
-					}
+				List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(location);
+				Map<Integer, Integer> partLocationIds = getLocationPartyIds(locationIds);
+				if (!partLocationIds.isEmpty()) {
+					appendFilter(hqlFilter, "sit.party.id in (:partyIds)");
+					parameterWithList.putIfAbsent("partyIds", partLocationIds.values());
+					filterSet = true;
 				}
 			}
 			if (!filterSet) {
+				// a location that has not been used for stock yet has no party, so it has no transactions either
+				Party party = getPartyByLocation(location);
+				if (party == null) {
+					return new Result<>(new ArrayList<>(), 0);
+				}
 				appendFilter(hqlFilter, "sit.party.id = :partyId");
 				parameterList.putIfAbsent("partyId", party.getId());
 			}
