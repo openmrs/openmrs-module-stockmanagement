@@ -20,18 +20,15 @@ public final class PropertiesUtil {
 	}
 	
 	public static String toString(Properties properties, String description) throws IOException {
-		try (StringWriter stringWriter = new StringWriter()) {
-			properties.store(stringWriter, description);
-			return stringWriter.toString();
-		}
+		StringWriter stringWriter = new StringWriter();
+		properties.store(stringWriter, description);
+		return stringWriter.toString();
 	}
 	
 	public static Properties fromString(String propertiesString) throws IOException {
-		final Properties properties = new Properties();
-		try (StringReader stringReader = new StringReader(propertiesString)) {
-			properties.load(stringReader);
-			return properties;
-		}
+		Properties properties = new Properties();
+		properties.load(new StringReader(propertiesString));
+		return properties;
 	}
 	
 }
