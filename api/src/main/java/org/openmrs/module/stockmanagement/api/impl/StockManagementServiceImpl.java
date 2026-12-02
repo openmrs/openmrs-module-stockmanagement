@@ -779,6 +779,23 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		return dao.getPartyByLocation(location);
 	}
 	
+	@Override
+	public Party getOrCreatePartyByLocation(Location location) {
+		if (location == null) {
+			return null;
+		}
+		Party party = dao.getPartyByLocation(location);
+		return party != null ? party : createParty(location);
+	}
+	
+	private Party createParty(Location location) {
+		Party party = new Party();
+		party.setLocation(location);
+		party.setCreator(Context.getAuthenticatedUser());
+		party.setDateCreated(new Date());
+		return dao.saveParty(party);
+	}
+	
 	public List<Party> getPartyListByLocations(Collection<Location> locations) {
 		return dao.getPartyListByLocations(locations);
 	}
@@ -892,6 +909,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public List<PartyDTO> getAllParties() {
+		dao.getLocationsWithoutParty().forEach(this::createParty);
 		List<PartyDTO> partyDTOs = dao.getAllParties();
 		List<Location> locations = Context.getLocationService().getAllLocations();
 		for (PartyDTO partyDTO : partyDTOs) {
@@ -2138,7 +2156,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				        messageSourceService.getMessage("stockmanagement.dispenseoperation.locationrequired"));
 			}
 			processingInfo.setLocation(location);
-			processingInfo.setParty(getPartyByLocation(location));
+			processingInfo.setParty(Context.getService(StockManagementService.class).getOrCreatePartyByLocation(location));
 			
 			StockItem stockItem = null;
 			if (!StringUtils.isBlank(dispenseRequest.getStockItemUuid())) {

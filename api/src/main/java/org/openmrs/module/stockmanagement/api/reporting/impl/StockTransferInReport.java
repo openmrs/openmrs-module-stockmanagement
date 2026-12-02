@@ -15,7 +15,6 @@ import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
-import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 
 import java.util.Arrays;
@@ -25,12 +24,7 @@ public class StockTransferInReport extends StockOperationLineItemReport {
 	
 	@Override
 	protected void setLocationFilter(StockOperationLineItemFilter filter, Location location, Boolean childLocations) {
-		Party party = stockManagementService.getPartyByLocation(location);
-		if (party == null) {
-			stockManagementService.failBatchJob(batchJob.getUuid(), "Party related to location parameter not found");
-			return;
-		}
-		filter.setDestinationPartyId(party.getId());
+		filter.setDestinationPartyId(stockManagementService.getOrCreatePartyByLocation(location).getId());
 		filter.setDestinationPartyChildLocations(childLocations);
 	}
 	
