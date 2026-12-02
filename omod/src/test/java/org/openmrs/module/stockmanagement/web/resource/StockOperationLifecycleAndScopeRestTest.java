@@ -44,7 +44,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperation;
 import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
-import org.openmrs.module.stockmanagement.tasks.PartySynchronize;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.representation.Representation;
@@ -146,11 +145,9 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 		grandchildLocation.setParentLocation(childLocation);
 		grandchildLocation = locationService.saveLocation(grandchildLocation);
 		
-		new PartySynchronize().execute();
-		
-		parentParty = stockManagementService.getPartyByLocation(parentLocation);
-		childParty = stockManagementService.getPartyByLocation(childLocation);
-		grandchildParty = stockManagementService.getPartyByLocation(grandchildLocation);
+		parentParty = stockManagementService.getOrCreatePartyByLocation(parentLocation);
+		childParty = stockManagementService.getOrCreatePartyByLocation(childLocation);
+		grandchildParty = stockManagementService.getOrCreatePartyByLocation(grandchildLocation);
 		
 		assertNotNull(parentParty, "Parent party must exist");
 		assertNotNull(childParty, "Child party must exist");

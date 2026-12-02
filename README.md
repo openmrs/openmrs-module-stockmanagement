@@ -40,7 +40,7 @@ The versions below come from the root `pom.xml` of each maintained branch, which
 - **Required modules**: [REST Web Services](https://github.com/openmrs/openmrs-module-webservices.rest), at the version the branch builds against or later.
 - **Aware of**: Legacy UI.
 
-The Liquibase changelog has database-specific changesets for MySQL and PostgreSQL. See [Locations on MariaDB](#locations-on-mariadb) if you run MariaDB.
+The Liquibase changelog has database-specific changesets for MySQL and PostgreSQL.
 
 ## Installation
 
@@ -56,7 +56,7 @@ To install a module file by hand, [build it](#building), put the `.omod` in the 
 
 ### What the module creates and what you set up
 
-On start the module creates its tables, its privileges and one scheduled task. It also creates a party for every location.
+On start the module creates its tables, its privileges and one scheduled task.
 
 Up to 3.0.0 the module also created the three location tags below and tagged matching locations, created a Main Store and a Main Pharmacy location where none existed, and seeded the email templates, two more scheduled tasks and default values for ten global properties. `master` and `3.x` no longer do any of this since [#63](https://github.com/openmrs/openmrs-module-stockmanagement/pull/63), so an implementation has to supply them:
 
@@ -81,11 +81,13 @@ When the module checks a stock privilege at a location, it looks for an enabled,
 
 Scopes are managed through the `userrolescope` REST resource, which the frontend uses.
 
-### Locations on MariaDB
+### Locations and parties
 
-The module keeps `stockmgmt_party`, which holds a party per location, in step with the OpenMRS `location` table. Database triggers on `location` do this on MySQL and PostgreSQL. Location parents and children are read from the `location` table directly.
+A location's party is created the first time it is needed: when the list of parties is requested, which the frontend does to fill its location pickers, or when stock is dispensed or reported at the location. A location added while the server is running can therefore be used for stock straight away, on every database. Location parents and children are read from the `location` table directly.
 
-The MySQL trigger changesets are marked as `mysql` only, and on a MariaDB 10.11 database running 3.0.0 Liquibase skipped them. Without the triggers, parties are only created when the module starts. After adding a location on MariaDB, restart the module.
+Each location has at most one party. If two requests create the party of the same new location at the same moment, one of them fails and works when it is repeated. On upgrade, the module merges the parties of any location that has more than one: it keeps the party with the lowest id and moves the stock operations and transactions of the others to it.
+
+Up to 3.x the module created a party for every location when it started, and database triggers on `location` added one for each new location on MySQL and PostgreSQL. The triggers are still installed there and still add the party; the module no longer relies on them.
 
 ### Global properties
 

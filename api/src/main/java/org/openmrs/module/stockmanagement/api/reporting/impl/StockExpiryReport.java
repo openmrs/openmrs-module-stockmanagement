@@ -23,7 +23,6 @@ import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockBatchLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockExpiryFilter;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
-import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
@@ -102,17 +101,13 @@ public class StockExpiryReport extends ReportGenerator {
 				}
 				filter.setAtLocationId(location.getLocationId());
 				filter.setChildLocations(childLocations);
+				Integer partyId = stockManagementService.getOrCreatePartyByLocation(location).getId();
 				if (childLocations != null && childLocations) {
 					partyIds = stockManagementService.getCompletePartyList(location.getLocationId()).stream()
 					        .map(p -> p.getId()).collect(Collectors.toList());
 				} else {
-					Party party = stockManagementService.getPartyByLocation(location);
-					if (party == null) {
-						stockManagementService.failBatchJob(batchJob.getUuid(), "Report location party parameter not found");
-						return;
-					}
 					partyIds = new ArrayList<>();
-					partyIds.add(party.getId());
+					partyIds.add(partyId);
 				}
 			}
 			
