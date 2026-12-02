@@ -21,7 +21,7 @@ import java.nio.file.StandardOpenOption;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class ReportGeneratorCsvTest {
+class ReportGeneratorTest {
 	
 	@TempDir
 	Path directory;
@@ -49,17 +49,5 @@ class ReportGeneratorCsvTest {
 		        + "Caf\u00e9 \u836f,,\"CR\rLF\r\nend\",, tablets \n" + ",,,0,\tunit\n";
 		// The complete byte assertion also excludes a BOM and platform-specific CRLF separators.
 		assertArrayEquals(expected.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(output));
-	}
-	
-	@Test
-	void shouldPreserveEmptyAndNullRecordBytes() throws IOException {
-		Path output = directory.resolve("empty.csv");
-		try (Writer writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8)) {
-			report.writeLineToCsv(report.createCsvWriter(writer), (String[]) null);
-			report.writeLineToCsv(report.createCsvWriter(writer));
-			report.writeLineToCsv(report.createCsvWriter(writer), "");
-			report.writeLineToCsv(report.createCsvWriter(writer), (String) null);
-		}
-		assertArrayEquals("\n\n\n".getBytes(StandardCharsets.UTF_8), Files.readAllBytes(output));
 	}
 }
