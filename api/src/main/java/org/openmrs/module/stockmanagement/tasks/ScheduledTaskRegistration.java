@@ -24,11 +24,10 @@ import org.openmrs.util.PrivilegeConstants;
 
 import java.util.Date;
 
-public class ScheduledTaskRegistration implements StartupTask {
+public class ScheduledTaskRegistration {
 	
 	private Log log = LogFactory.getLog(this.getClass());
 	
-	@Override
 	public void execute() {
 		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_SCHEDULER);
 		try {
@@ -74,8 +73,4 @@ public class ScheduledTaskRegistration implements StartupTask {
 		}
 	}
 	
-	@Override
-	public int getPriority() {
-		return 100;
-	}
 }

@@ -9,10 +9,15 @@
  */
 package org.openmrs.module.stockmanagement.api.model;
 
-import org.openmrs.*;
+import org.openmrs.Encounter;
+import org.openmrs.Order;
 
 import java.io.Serializable;
-import javax.persistence.*;
+import javax.persistence.Entity;
+import javax.persistence.FetchType;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
+import javax.persistence.Table;
 import java.math.BigDecimal;
 import java.util.Date;
 import java.util.UUID;

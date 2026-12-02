@@ -11,22 +11,53 @@ package org.openmrs.module.stockmanagement.dao;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.openmrs.*;
+import org.openmrs.Concept;
+import org.openmrs.ConceptName;
+import org.openmrs.Drug;
+import org.openmrs.Location;
+import org.openmrs.Patient;
+import org.openmrs.Role;
+import org.openmrs.User;
+import org.openmrs.api.ConceptNameType;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.dto.ConceptNameDTO;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.*;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.hamcrest.Matchers.hasProperty;
+import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import org.openmrs.module.stockmanagement.api.model.*;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
+import org.openmrs.module.stockmanagement.api.model.OrderItem;
+import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.StockBatch;
+import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
+import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockOperation;
+import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
+import org.openmrs.module.stockmanagement.api.model.StockOperationLink;
+import org.openmrs.module.stockmanagement.api.model.StockOperationType;
+import org.openmrs.module.stockmanagement.api.model.StockRule;
+import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * It is an integration test (extends BaseModuleContextSensitiveTest), which verifies DAO methods
@@ -54,7 +85,7 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 	@BeforeEach
 	public void setup() throws Exception {
 		initializeInMemoryDatabase();
-		executeDataSet(EntityUtil.STOCK_OPERATION_TYPE_DATA_SET);
+		executeDataSet(EntityUtil.STOCK_MANAGEMENT_DATA_SET);
 	}
 	
 	private EntityUtil eu() {
@@ -68,26 +99,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 			entityUtil = new EntityUtil(drug, user, location, role, concept, patient);
 		}
 		return entityUtil;
-	}
-	
-	@Test
-	public void saveLocationTree_shouldSaveAllProperties() {
-		//Given
-		LocationTree locationTree = eu().newLocationTree(dao());
-		
-		//When
-		dao().saveLocationTree(locationTree);
-		
-		//Let's clean up the cache to be sure getLocationTreeByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		LocationTree savedLocationTree = dao().getLocationTreeByUuid(locationTree.getUuid());
-		assertThat(savedLocationTree, hasProperty("uuid", is(locationTree.getUuid())));
-		assertThat(savedLocationTree, hasProperty("parentLocationId", is(locationTree.getParentLocationId())));
-		assertThat(savedLocationTree, hasProperty("childLocationId", is(locationTree.getChildLocationId())));
-		assertThat(savedLocationTree, hasProperty("depth", is(locationTree.getDepth())));
 	}
 	
 	@Test
@@ -178,40 +189,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		    hasProperty("userRoleScope", is(userRoleScopeOperationType.getUserRoleScope())));
 		assertThat(savedUserRoleScopeOperationType,
 		    hasProperty("stockOperationType", is(userRoleScopeOperationType.getStockOperationType())));
-	}
-	
-	@Test
-	public void saveStockOperationType_shouldSaveAllProperties() {
-		//Given
-		StockOperationType stockOperationType = eu().newStockOperationType(dao());
-		
-		//When
-		dao().saveStockOperationType(stockOperationType);
-		
-		//Let's clean up the cache to be sure getStockOperationTypeByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		StockOperationType savedStockOperationType = dao().getStockOperationTypeByUuid(stockOperationType.getUuid());
-		assertThat(savedStockOperationType, hasProperty("uuid", is(stockOperationType.getUuid())));
-		assertThat(savedStockOperationType, hasProperty("creator", is(stockOperationType.getCreator())));
-		assertThat(savedStockOperationType, hasProperty("dateCreated", is(stockOperationType.getDateCreated())));
-		assertThat(savedStockOperationType, hasProperty("changedBy", is(stockOperationType.getChangedBy())));
-		assertThat(savedStockOperationType, hasProperty("dateChanged", is(stockOperationType.getDateChanged())));
-		assertThat(savedStockOperationType, hasProperty("voided", is(stockOperationType.getVoided())));
-		assertThat(savedStockOperationType, hasProperty("dateVoided", is(stockOperationType.getDateVoided())));
-		assertThat(savedStockOperationType, hasProperty("voidedBy", is(stockOperationType.getVoidedBy())));
-		assertThat(savedStockOperationType, hasProperty("voidReason", is(stockOperationType.getVoidReason())));
-		assertThat(savedStockOperationType, hasProperty("name", is(stockOperationType.getName())));
-		assertThat(savedStockOperationType, hasProperty("description", is(stockOperationType.getDescription())));
-		assertThat(savedStockOperationType, hasProperty("operationType", is(stockOperationType.getOperationType())));
-		assertThat(savedStockOperationType, hasProperty("hasSource", is(stockOperationType.getHasSource())));
-		assertThat(savedStockOperationType, hasProperty("sourceType", is(stockOperationType.getSourceType())));
-		assertThat(savedStockOperationType, hasProperty("hasDestination", is(stockOperationType.getHasDestination())));
-		assertThat(savedStockOperationType, hasProperty("destinationType", is(stockOperationType.getDestinationType())));
-		assertThat(savedStockOperationType,
-		    hasProperty("availableWhenReserved", is(stockOperationType.getAvailableWhenReserved())));
 	}
 	
 	@Test
@@ -407,6 +384,40 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
+	public void saveStockOperation_shouldStoreTheOperationTypeAsTheEnumName() {
+		StockOperation stockOperation = eu().newStockOperation(dao());
+		stockOperation.setStockOperationType(StockOperationType.TRANSFER_OUT);
+		dao().saveStockOperation(stockOperation);
+		Context.flushSession();
+		Context.clearSession();
+		
+		Object stored = dao().getSession()
+		        .createSQLQuery("select operation_type from stockmgmt_stock_operation where uuid = :uuid")
+		        .setParameter("uuid", stockOperation.getUuid()).uniqueResult();
+		
+		assertEquals("TRANSFER_OUT", stored);
+		assertEquals(StockOperationType.TRANSFER_OUT,
+		    dao().getStockOperationByUuid(stockOperation.getUuid()).getStockOperationType());
+	}
+	
+	@Test
+	public void saveUserRoleScopeOperationType_shouldStoreTheOperationTypeAsTheEnumName() {
+		UserRoleScopeOperationType scopeOperationType = eu().newUserRoleScopeOperationType(dao());
+		scopeOperationType.setStockOperationType(StockOperationType.STOCK_ISSUE);
+		dao().saveUserRoleScopeOperationType(scopeOperationType);
+		Context.flushSession();
+		Context.clearSession();
+		
+		Object stored = dao().getSession()
+		        .createSQLQuery("select operation_type from stockmgmt_user_role_scope_operation_type where uuid = :uuid")
+		        .setParameter("uuid", scopeOperationType.getUuid()).uniqueResult();
+		
+		assertEquals("STOCK_ISSUE", stored);
+		assertEquals(StockOperationType.STOCK_ISSUE,
+		    dao().getUserRoleScopeOperationTypeByUuid(scopeOperationType.getUuid()).getStockOperationType());
+	}
+	
+	@Test
 	public void saveStockOperation_shouldSaveAllProperties() {
 		//Given
 		StockOperation stockOperation = eu().newStockOperation(dao());
@@ -455,44 +466,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		assertThat(savedStockOperation, hasProperty("returnedBy", is(stockOperation.getReturnedBy())));
 		assertThat(savedStockOperation, hasProperty("rejectedDate", is(stockOperation.getRejectedDate())));
 		assertThat(savedStockOperation, hasProperty("rejectedBy", is(stockOperation.getRejectedBy())));
-	}
-	
-	@Test
-	public void saveStockOperationTypeLocationScope_shouldSaveAllProperties() {
-		//Given
-		StockOperationTypeLocationScope stockOperationTypeLocationScope = eu().newStockOperationTypeLocationScope(dao());
-		
-		//When
-		dao().saveStockOperationTypeLocationScope(stockOperationTypeLocationScope);
-		
-		//Let's clean up the cache to be sure getStockOperationTypeLocationScopeByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		StockOperationTypeLocationScope savedStockOperationTypeLocationScope = dao()
-		        .getStockOperationTypeLocationScopeByUuid(stockOperationTypeLocationScope.getUuid());
-		assertThat(savedStockOperationTypeLocationScope, hasProperty("uuid", is(stockOperationTypeLocationScope.getUuid())));
-		assertThat(savedStockOperationTypeLocationScope,
-		    hasProperty("creator", is(stockOperationTypeLocationScope.getCreator())));
-		assertThat(savedStockOperationTypeLocationScope,
-		    hasProperty("dateCreated", is(stockOperationTypeLocationScope.getDateCreated())));
-		assertThat(savedStockOperationTypeLocationScope,
-		    hasProperty("changedBy", is(stockOperationTypeLocationScope.getChangedBy())));
-		assertThat(savedStockOperationTypeLocationScope,
-		    hasProperty("dateChanged", is(stockOperationTypeLocationScope.getDateChanged())));
-		assertThat(savedStockOperationTypeLocationScope,
-		    hasProperty("voided", is(stockOperationTypeLocationScope.getVoided())));
-		assertThat(savedStockOperationTypeLocationScope,
-		    hasProperty("dateVoided", is(stockOperationTypeLocationScope.getDateVoided())));
-		assertThat(savedStockOperationTypeLocationScope,
-		    hasProperty("voidedBy", is(stockOperationTypeLocationScope.getVoidedBy())));
-		assertThat(savedStockOperationTypeLocationScope,
-		    hasProperty("voidReason", is(stockOperationTypeLocationScope.getVoidReason())));
-		assertThat(savedStockOperationTypeLocationScope,
-		    hasProperty("stockOperationType", is(stockOperationTypeLocationScope.getStockOperationType())));
-		assertThat(savedStockOperationTypeLocationScope,
-		    hasProperty("locationTag", is(stockOperationTypeLocationScope.getLocationTag())));
 	}
 	
 	@Test
@@ -771,5 +744,80 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		StockItemPackagingUomReference voidedReference = dao().getStockItemPackagingUomReferenceByUuid(reference.getUuid());
 		assertThat(voidedReference, hasProperty("voided", is(true)));
 		assertThat(voidedReference, hasProperty("voidReason", is("test void")));
+	}
+	
+	@Test
+	public void getConceptNamesByConceptIds_shouldReturnOneNameInTheLocaleOfTheUser() {
+		Concept concept = saveConcept(name("Comprimido", new Locale("es"), false), name("Comprimé", Locale.FRENCH, false),
+		    name("Tablet", Locale.ENGLISH, false));
+		
+		List<ConceptNameDTO> names = getConceptNamesAsEnglishUser(concept);
+		
+		assertThat(names.size(), is(1));
+		assertThat(names.get(0).getName(), is("Tablet"));
+	}
+	
+	@Test
+	public void getConceptNamesByConceptIds_shouldSkipVoidedNames() {
+		Concept concept = saveConcept(name("Comprimido", new Locale("es"), false), name("Tablet", Locale.ENGLISH, true));
+		
+		List<ConceptNameDTO> names = getConceptNamesAsEnglishUser(concept);
+		
+		assertThat(names.size(), is(1));
+		assertThat(names.get(0).getName(), is("Comprimido"));
+	}
+	
+	@Test
+	public void getConceptNames_shouldReturnTheNameInTheLocaleOfTheUser() {
+		Concept concept = saveConcept(name("Comprimido", new Locale("es"), false));
+		concept.addName(name("Comprimé", Locale.FRENCH, false));
+		concept.addName(name("Tablet", Locale.ENGLISH, false));
+		Context.getConceptService().saveConcept(concept);
+		Context.flushSession();
+		
+		Locale locale = Context.getLocale();
+		try {
+			Context.setLocale(Locale.FRENCH);
+			Map<Integer, String> names = dao().getConceptNames(Collections.singletonList(concept.getConceptId()));
+			assertThat(names, is(Collections.singletonMap(concept.getConceptId(), "Comprimé")));
+		}
+		finally {
+			Context.setLocale(locale);
+		}
+	}
+	
+	private List<ConceptNameDTO> getConceptNamesAsEnglishUser(Concept concept) {
+		Locale locale = Context.getLocale();
+		try {
+			Context.setLocale(Locale.ENGLISH);
+			return dao().getConceptNamesByConceptIds(Collections.singletonList(concept.getConceptId()));
+		}
+		finally {
+			Context.setLocale(locale);
+		}
+	}
+	
+	private Concept saveConcept(ConceptName... names) {
+		Concept concept = new Concept();
+		concept.setDatatype(Context.getConceptService().getConceptDatatypeByName("N/A"));
+		concept.setConceptClass(Context.getConceptService().getConceptClassByName("Misc"));
+		for (ConceptName name : names) {
+			concept.addName(name);
+		}
+		Context.getConceptService().saveConcept(concept);
+		Context.flushSession();
+		return concept;
+	}
+	
+	private ConceptName name(String name, Locale locale, boolean voided) {
+		ConceptName conceptName = new ConceptName(name, locale);
+		conceptName.setConceptNameType(ConceptNameType.FULLY_SPECIFIED);
+		if (voided) {
+			conceptName.setVoided(true);
+			conceptName.setVoidedBy(Context.getAuthenticatedUser());
+			conceptName.setDateVoided(new Date());
+			conceptName.setVoidReason("test");
+		}
+		return conceptName;
 	}
 }

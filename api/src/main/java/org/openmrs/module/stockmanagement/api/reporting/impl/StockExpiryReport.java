@@ -9,6 +9,7 @@
  */
 package org.openmrs.module.stockmanagement.api.reporting.impl;
 
+import com.opencsv.CSVWriter;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -23,11 +24,8 @@ import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockBatchLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockExpiryFilter;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
-import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
-import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -35,9 +33,14 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.openmrs.util.OpenmrsUtil;
 
 public class StockExpiryReport extends ReportGenerator {
 	
@@ -87,7 +90,7 @@ public class StockExpiryReport extends ReportGenerator {
 			StockExpiryFilter filter = new StockExpiryFilter();
 			filter.setStartDate(startDate);
 			if (endDate != null) {
-				filter.setEndDate(DateUtil.endOfDay(endDate));
+				filter.setEndDate(OpenmrsUtil.getLastMomentOfDay(endDate));
 			}
 			List<Integer> partyIds = null;
 			if (!StringUtils.isBlank(locationUuid)) {
@@ -98,17 +101,13 @@ public class StockExpiryReport extends ReportGenerator {
 				}
 				filter.setAtLocationId(location.getLocationId());
 				filter.setChildLocations(childLocations);
+				Integer partyId = stockManagementService.getOrCreatePartyByLocation(location).getId();
 				if (childLocations != null && childLocations) {
 					partyIds = stockManagementService.getCompletePartyList(location.getLocationId()).stream()
 					        .map(p -> p.getId()).collect(Collectors.toList());
 				} else {
-					Party party = stockManagementService.getPartyByLocation(location);
-					if (party == null) {
-						stockManagementService.failBatchJob(batchJob.getUuid(), "Report location party parameter not found");
-						return;
-					}
 					partyIds = new ArrayList<>();
-					partyIds.add(party.getId());
+					partyIds.add(partyId);
 				}
 			}
 			

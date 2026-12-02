@@ -9,8 +9,13 @@
  */
 package org.openmrs.module.stockmanagement.api.impl;
 
-import org.openmrs.module.stockmanagement.api.utils.Action2;
-import org.openmrs.module.stockmanagement.api.model.*;
+import java.util.function.BiConsumer;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationAction;
+import org.openmrs.module.stockmanagement.api.model.LocationType;
+import org.openmrs.module.stockmanagement.api.model.ReservedTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockOperation;
+import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 
 import java.math.BigDecimal;
 
@@ -23,6 +28,37 @@ public class ReceiptOperationTypeProcessor extends StockOperationTypeProcessorBa
 	
 	public ReceiptOperationTypeProcessor(StockOperationType stockOperationType) {
 		super(stockOperationType);
+	}
+	
+	@Override
+	public String getAcronym() {
+		return "RCPT";
+	}
+	
+	@Override
+	public LocationType getSourceType() {
+		return LocationType.Other;
+	}
+	
+	@Override
+	public LocationType getDestinationType() {
+		return LocationType.Location;
+	}
+	
+	@Override
+	public boolean getAvailableWhenReserved() {
+		return false;
+	}
+	
+	@Override
+	public boolean getAllowBatchInfoUpdate() {
+		return true;
+	}
+	
+	@Override
+	public boolean notifiesOn(StockOperationAction.Action action) {
+		return action == StockOperationAction.Action.SUBMIT || action == StockOperationAction.Action.APPROVE
+		        || action == StockOperationAction.Action.COMPLETE;
 	}
 	
 	@Override
@@ -67,10 +103,10 @@ public class ReceiptOperationTypeProcessor extends StockOperationTypeProcessorBa
 	
 	@Override
 	public void onCompleted(final StockOperation operation) {
-		executeCopyReservedAndClear(operation, new Action2<ReservedTransaction, StockItemTransaction>() {
+		executeCopyReservedAndClear(operation, new BiConsumer<ReservedTransaction, StockItemTransaction>() {
 			
 			@Override
-			public void apply(ReservedTransaction reserved, StockItemTransaction tx) {
+			public void accept(ReservedTransaction reserved, StockItemTransaction tx) {
 				tx.setParty(operation.getDestination());
 			}
 		});

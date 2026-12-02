@@ -9,7 +9,8 @@
  */
 package org.openmrs.module.stockmanagement.api.impl;
 
-import org.openmrs.module.stockmanagement.api.utils.Action2;
+import java.util.function.BiConsumer;
+import org.openmrs.module.stockmanagement.api.model.LocationType;
 import org.openmrs.module.stockmanagement.api.model.ReservedTransaction;
 import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
 import org.openmrs.module.stockmanagement.api.model.StockOperation;
@@ -22,10 +23,20 @@ import java.math.BigDecimal;
  * needing to return the items. Only the items that are put back into stock should be part of this
  * operation. Functionally it is the same as a receipt operation.
  */
-public class ReturnOperationTypeProcessorProcessor extends StockOperationTypeProcessorBase {
+public class ReturnOperationTypeProcessor extends StockOperationTypeProcessorBase {
 	
-	public ReturnOperationTypeProcessorProcessor(StockOperationType stockOperationType) {
+	public ReturnOperationTypeProcessor(StockOperationType stockOperationType) {
 		super(stockOperationType);
+	}
+	
+	@Override
+	public String getAcronym() {
+		return "RTU";
+	}
+	
+	@Override
+	public LocationType getDestinationType() {
+		return LocationType.Location;
 	}
 	
 	@Override
@@ -66,10 +77,10 @@ public class ReturnOperationTypeProcessorProcessor extends StockOperationTypePro
 	@Override
 	public void onPending(final StockOperation operation) {
 		// Remove the item stock from the source party
-		executeCopyReserved(operation, new Action2<ReservedTransaction, StockItemTransaction>() {
+		executeCopyReserved(operation, new BiConsumer<ReservedTransaction, StockItemTransaction>() {
 			
 			@Override
-			public void apply(ReservedTransaction reserved, StockItemTransaction tx) {
+			public void accept(ReservedTransaction reserved, StockItemTransaction tx) {
 				tx.setParty(operation.getSource());
 				
 				// Negate the quantity because the item stock needs to
@@ -83,10 +94,10 @@ public class ReturnOperationTypeProcessorProcessor extends StockOperationTypePro
 	public void onCancelled(final StockOperation operation) {
 		// Re-add the previously removed item stock back into the source
 		// party
-		executeCopyReservedAndClear(operation, new Action2<ReservedTransaction, StockItemTransaction>() {
+		executeCopyReservedAndClear(operation, new BiConsumer<ReservedTransaction, StockItemTransaction>() {
 			
 			@Override
-			public void apply(ReservedTransaction reserved, StockItemTransaction tx) {
+			public void accept(ReservedTransaction reserved, StockItemTransaction tx) {
 				tx.setParty(operation.getSource());
 			}
 		});
@@ -95,10 +106,10 @@ public class ReturnOperationTypeProcessorProcessor extends StockOperationTypePro
 	@Override
 	public void onCompleted(final StockOperation operation) {
 		// Add the item stock to the destination party
-		executeCopyReservedAndClear(operation, new Action2<ReservedTransaction, StockItemTransaction>() {
+		executeCopyReservedAndClear(operation, new BiConsumer<ReservedTransaction, StockItemTransaction>() {
 			
 			@Override
-			public void apply(ReservedTransaction reserved, StockItemTransaction tx) {
+			public void accept(ReservedTransaction reserved, StockItemTransaction tx) {
 				tx.setQuantity(reserved.getStockOperationItem().getQuantityReceived());
 				tx.setStockItemPackagingUOM(reserved.getStockOperationItem().getQuantityReceivedPackagingUOM());
 				tx.setParty(operation.getDestination());
