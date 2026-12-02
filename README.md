@@ -56,13 +56,12 @@ To install a module file by hand, [build it](#building), put the `.omod` in the 
 
 ### What the module creates and what you set up
 
-On start the module creates its tables, its privileges and one scheduled task.
+On start the module creates its tables and its privileges, and registers its three scheduled tasks if they're missing. See [Scheduled tasks](#scheduled-tasks).
 
-Up to 3.0.0 the module also created the three location tags below and tagged matching locations, created a Main Store and a Main Pharmacy location where none existed, and seeded the email templates, two more scheduled tasks and default values for ten global properties. `master` and `3.x` no longer do any of this since [#63](https://github.com/openmrs/openmrs-module-stockmanagement/pull/63), so an implementation has to supply them:
+Up to 3.0.0 the module also created the three location tags below and tagged matching locations, created a Main Store and a Main Pharmacy location where none existed, and seeded the email templates and default values for ten global properties. `master` and `3.x` no longer do any of this since [#63](https://github.com/openmrs/openmrs-module-stockmanagement/pull/63), so an implementation has to supply them:
 
 - **Location tags** named `Main Store`, `Main Pharmacy` and `Dispensary`. The module looks these up by name. Locations with any of the three tags hold stock, and locations tagged `Main Pharmacy` or `Dispensary` are dispensing locations. An operation type can also be limited to locations with certain tags; see [Location tags per operation type](#location-tags-per-operation-type).
 - **Email templates** named `STOCK_MGMT_OPERATION_ACTION`, `STOCK_MGMT_QTY_BELOW_THRESHOLD` and `STOCK_MGMT_BATCH_EXPIRING`. No email is sent for a template that is missing. The `%CENTER_NAME%` placeholder in the templates comes from the global property `ugandaemr.healthCenterName`, which this module doesn't declare. When it's blank, the module uses the name of the top-level location with the most child locations.
-- **Scheduled tasks** for stock rules and batch expiry. See [Scheduled tasks](#scheduled-tasks).
 - **Feature-specific global properties** for notifications and reporting. See [Global properties](#global-properties).
 
 Email notifications also require SMTP configuration and valid recipient email addresses. Set the OpenMRS global property `mail.smtp.host` (or `mail.smtp_host`) and the port, authentication and TLS settings required by your mail server. If no SMTP host is configured, the module skips email notifications.
@@ -145,14 +144,13 @@ The O3 stock management app's concept options `stockSourceTypeUUID`, `stockAdjus
 
 ### Scheduled tasks
 
-Liquibase registers one task, which starts with OpenMRS:
+When the module starts, it registers any of its three tasks that is missing, set to start with OpenMRS. A task counts as registered when the scheduler has one with its class, whatever its name:
 
 - **Asynchronous Report Generation And Batch Jobs** (`org.openmrs.module.stockmanagement.api.jobs.AsyncTasksBatchJob`) runs every 60 seconds and generates queued reports. It stops itself when the queue stays empty and is started again when a report is queued. Report files are written to `stockmgmt/batchjob` in the application data directory.
+- **Stock Rules Evaluation Job** (`org.openmrs.module.stockmanagement.api.jobs.StockRuleEvaluationJob`) runs daily, checks stock rules and notifies users when a quantity is at or below its threshold. It does nothing while `stockmanagement.enableStockRuleJob` is `false`.
+- **Stock Batch Expiry Job** (`org.openmrs.module.stockmanagement.api.jobs.StockBatchExpiryJob`) runs daily and notifies users about batches that are about to expire. It does nothing while `stockmanagement.enableStockBatchJob` is `false`. It notifies users who have an active user role scope with the `Inventory Manager` or `Inventory Clerk` role at the batch's location or at a Main Store location. When neither role exists, it uses every role that has `Task: stockmanagement.stockoperations.mutate` instead.
 
-Two more task classes ship with the module. Up to 3.0.0 the module registered them with a daily interval, but not to start with OpenMRS, so they only ran once someone started them in the scheduler. `master` and `3.x` no longer register them, so register them yourself if you want the notifications, for example on the Manage Scheduler page of the Legacy UI, and tick Start on startup so they run again after a restart. A database that ran 3.0.0 or earlier still has them as Stock Rules Evaluation Job and Stock Batch Expiry Job, so edit those instead of adding new ones. The two classes are:
-
-- `org.openmrs.module.stockmanagement.api.jobs.StockRuleEvaluationJob` checks stock rules and notifies users when a quantity is at or below its threshold. It does nothing while `stockmanagement.enableStockRuleJob` is `false`.
-- `org.openmrs.module.stockmanagement.api.jobs.StockBatchExpiryJob` notifies users about batches that are about to expire. It does nothing while `stockmanagement.enableStockBatchJob` is `false`. It notifies users who have an active user role scope with the `Inventory Manager` or `Inventory Clerk` role at the batch's location or at a Main Store location. When neither role exists, it uses every role that has `Task: stockmanagement.stockoperations.mutate` instead.
+Up to 3.0.0 the module registered the two alert tasks with a daily interval but not to start with OpenMRS, and a task that is already registered is left as it is. So on a database that ran 3.0.0 or earlier, tick Start on startup for Stock Rules Evaluation Job and Stock Batch Expiry Job, for example on the Manage Scheduler page of the Legacy UI, so they run again after a restart.
 
 ## REST API
 
