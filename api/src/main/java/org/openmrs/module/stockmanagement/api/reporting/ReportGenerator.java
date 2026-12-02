@@ -9,6 +9,7 @@
  */
 package org.openmrs.module.stockmanagement.api.reporting;
 
+import com.opencsv.CSVWriter;
 import org.apache.commons.lang.NotImplementedException;
 import org.apache.commons.logging.Log;
 import org.openmrs.api.context.Context;
@@ -21,7 +22,6 @@ import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
 import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.module.stockmanagement.api.utils.PropertiesUtil;
-import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
 
 import java.io.File;
 import java.io.IOException;

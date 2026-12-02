@@ -4193,4 +4193,72 @@ CREATE TRIGGER stockmgmt_location_after_delete
       WHERE t.property = gp.property AND (gp.property_value IS NULL OR gp.property_value = '')
     </sql>
   </changeSet>
+  <changeSet author="wikumChamith" id="stockmanagement-O3-6312-1">
+    <comment>
+      Merge the parties of a location that has more than one. The party with the lowest id is kept, and the
+      stock operations and transactions of the others move to it
+    </comment>
+    <createTable tableName="stockmgmt_party_duplicate">
+      <column name="duplicate_id" type="INT">
+        <constraints nullable="false" primaryKey="true" />
+      </column>
+      <column name="keep_id" type="INT">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <sql>
+      INSERT INTO stockmgmt_party_duplicate (duplicate_id, keep_id)
+      SELECT p.party_id, k.keep_id
+      FROM stockmgmt_party p
+        JOIN (
+          SELECT location_id, MIN(party_id) AS keep_id
+          FROM stockmgmt_party
+          WHERE location_id IS NOT NULL
+          GROUP BY location_id
+        ) k ON k.location_id = p.location_id
+      WHERE p.party_id &lt;&gt; k.keep_id
+    </sql>
+    <sql>
+      UPDATE stockmgmt_stock_operation
+      SET source_id = (SELECT d.keep_id FROM stockmgmt_party_duplicate d
+                       WHERE d.duplicate_id = stockmgmt_stock_operation.source_id)
+      WHERE source_id IN (SELECT duplicate_id FROM stockmgmt_party_duplicate)
+    </sql>
+    <sql>
+      UPDATE stockmgmt_stock_operation
+      SET destination_id = (SELECT d.keep_id FROM stockmgmt_party_duplicate d
+                            WHERE d.duplicate_id = stockmgmt_stock_operation.destination_id)
+      WHERE destination_id IN (SELECT duplicate_id FROM stockmgmt_party_duplicate)
+    </sql>
+    <sql>
+      UPDATE stockmgmt_stock_item_transaction
+      SET party_id = (SELECT d.keep_id FROM stockmgmt_party_duplicate d
+                      WHERE d.duplicate_id = stockmgmt_stock_item_transaction.party_id)
+      WHERE party_id IN (SELECT duplicate_id FROM stockmgmt_party_duplicate)
+    </sql>
+    <sql>
+      UPDATE stockmgmt_reservation_transaction
+      SET party_id = (SELECT d.keep_id FROM stockmgmt_party_duplicate d
+                      WHERE d.duplicate_id = stockmgmt_reservation_transaction.party_id)
+      WHERE party_id IN (SELECT duplicate_id FROM stockmgmt_party_duplicate)
+    </sql>
+    <sql>
+      DELETE FROM stockmgmt_party WHERE party_id IN (SELECT duplicate_id FROM stockmgmt_party_duplicate)
+    </sql>
+    <dropTable tableName="stockmgmt_party_duplicate" />
+  </changeSet>
+  <changeSet author="wikumChamith" id="stockmanagement-O3-6312-2">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists indexName="stockmgmt_party_location_uk" />
+      </not>
+    </preConditions>
+    <comment>
+      Allow one party per location. stockmgmt_party_location_source_uk does not do that, because a location's
+      party has no stock source and a unique index treats rows with a null column as different
+    </comment>
+    <createIndex indexName="stockmgmt_party_location_uk" tableName="stockmgmt_party" unique="true">
+      <column name="location_id" />
+    </createIndex>
+  </changeSet>
 </databaseChangeLog>

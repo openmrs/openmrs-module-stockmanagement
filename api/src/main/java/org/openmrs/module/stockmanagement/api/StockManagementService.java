@@ -260,6 +260,20 @@ public interface StockManagementService extends OpenmrsService {
 	@Transactional(readOnly = true)
 	Party getPartyByLocation(Location location);
 	
+	/**
+	 * Gets the party of a location, creating it the first time the location is used for stock. Use this
+	 * where stock is about to be recorded or reported at the location, and
+	 * {@link #getPartyByLocation(Location)} where a missing party only means there is nothing to find.
+	 * <p>
+	 * The database allows one party per location, so when two requests create the party of the same
+	 * location at the same moment, one of them fails and succeeds when it is sent again.
+	 * 
+	 * @param location the location to get the party of
+	 * @return the party, or null when the location is null
+	 */
+	@Transactional
+	Party getOrCreatePartyByLocation(Location location);
+	
 	@Transactional
 	Party saveParty(Party party);
 	
@@ -272,7 +286,11 @@ public interface StockManagementService extends OpenmrsService {
 	@Transactional(readOnly = true)
 	Party getPartyByUuid(String uuid);
 	
-	@Transactional(readOnly = true)
+	/**
+	 * Lists every party. A location that has no party yet gets one first, so that a location added
+	 * while the server is running can be picked for stock straight away.
+	 */
+	@Transactional
 	@Authorized(Privileges.TASK_STOCKMANAGEMENT_PARTY_READ)
 	List<PartyDTO> getAllParties();
 	

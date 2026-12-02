@@ -14,27 +14,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.ArrayList;
-import java.util.List;
 
-import liquibase.Contexts;
 import liquibase.Liquibase;
-import liquibase.database.Database;
-import liquibase.database.DatabaseFactory;
-import liquibase.database.jvm.JdbcConnection;
 import liquibase.exception.LiquibaseException;
-import liquibase.resource.DirectoryResourceAccessor;
-import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.JdbcDatabaseContainer;
@@ -46,11 +31,7 @@ import org.testcontainers.utility.DockerImageName;
  * Runs the changesets that move operation types from a table to the {@link StockOperationType} enum
  * against real databases that hold rows in the old shape. Skipped when Docker is not available.
  */
-public class StockOperationTypeMigrationTest {
-	
-	private static final String CHANGE_SET_ID = "id=\"stockmanagement-O3-6310-";
-	
-	private static final String CHANGE_SET_END = "</changeSet>";
+public class StockOperationTypeMigrationTest extends LiquibaseMigrationTest {
 	
 	private static final int RECEIPT_ID = StockOperationType.RECEIPT.ordinal() + 1;
 	
@@ -59,17 +40,6 @@ public class StockOperationTypeMigrationTest {
 	private static final int ADJUSTMENT_ID = StockOperationType.ADJUSTMENT.ordinal() + 1;
 	
 	private static final int RETURN_ID = StockOperationType.RETURN.ordinal() + 1;
-	
-	static {
-		// The Testcontainers version that comes with openmrs-api defaults to a Docker API version that
-		// Docker 29 and later reject, which would silently skip these tests
-		if (System.getProperty("api.version") == null) {
-			System.setProperty("api.version", "1.41");
-		}
-	}
-	
-	@TempDir
-	Path changeLogDirectory;
 	
 	@Test
 	public void shouldUpgradeExistingDataOnMySQL() throws Exception {
@@ -218,49 +188,11 @@ public class StockOperationTypeMigrationTest {
 	}
 	
 	private void runChangeSets(Connection connection) throws Exception {
-		String changeLog;
-		try (InputStream stream = getClass().getClassLoader().getResourceAsStream("liquibase.xml")) {
-			changeLog = IOUtils.toString(stream, StandardCharsets.UTF_8);
-		}
-		int rootStart = changeLog.indexOf("<databaseChangeLog");
-		String root = changeLog.substring(rootStart, changeLog.indexOf('>', rootStart) + 1);
-		List<String> changeSets = new ArrayList<>();
-		int start = changeLog.indexOf("<changeSet ");
-		while (start >= 0) {
-			int end = changeLog.indexOf(CHANGE_SET_END, start) + CHANGE_SET_END.length();
-			if (changeLog.substring(start, changeLog.indexOf('>', start)).contains(CHANGE_SET_ID)) {
-				changeSets.add(changeLog.substring(start, end));
-			}
-			start = changeLog.indexOf("<changeSet ", end);
-		}
-		assertEquals(11, changeSets.size());
-		Files.write(changeLogDirectory.resolve("changelog.xml"),
-		    (root + String.join("\n", changeSets) + "</databaseChangeLog>").getBytes(StandardCharsets.UTF_8));
-		
-		Database database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(connection));
-		try (DirectoryResourceAccessor resources = new DirectoryResourceAccessor(changeLogDirectory)) {
-			new Liquibase("changelog.xml", resources, database).update(new Contexts());
-		}
-		// Liquibase leaves the connection in a transaction, which PostgreSQL aborts on the first failed statement
-		connection.setAutoCommit(true);
+		runChangeSets(connection, "stockmanagement-O3-6310-", 11);
 	}
 	
 	private String locationTags(Connection connection, String setting) throws SQLException {
 		return queryString(connection,
 		    "SELECT property_value FROM global_property WHERE property = 'stockmanagement." + setting + "'");
-	}
-	
-	private String queryString(Connection connection, String sql) throws SQLException {
-		try (Statement statement = connection.createStatement(); ResultSet result = statement.executeQuery(sql)) {
-			return result.next() ? result.getString(1) : null;
-		}
-	}
-	
-	private void execute(Connection connection, String... statements) throws SQLException {
-		try (Statement statement = connection.createStatement()) {
-			for (String sql : statements) {
-				statement.execute(sql);
-			}
-		}
 	}
 }
