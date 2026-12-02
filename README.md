@@ -56,13 +56,12 @@ To install a module file by hand, [build it](#building), put the `.omod` in the 
 
 ### What the module creates and what you set up
 
-On start the module creates its tables, its privileges and one scheduled task.
+On start the module creates its tables and its privileges, and registers its three scheduled tasks if they're missing. See [Scheduled tasks](#scheduled-tasks).
 
-Up to 3.0.0 the module also created the three location tags below and tagged matching locations, created a Main Store and a Main Pharmacy location where none existed, and seeded the email templates, two more scheduled tasks and default values for ten global properties. `master` and `3.x` no longer do any of this since [#63](https://github.com/openmrs/openmrs-module-stockmanagement/pull/63), so an implementation has to supply them:
+Up to 3.0.0 the module also created the three location tags below and tagged matching locations, created a Main Store and a Main Pharmacy location where none existed, and seeded the email templates and default values for ten global properties. `master` and `3.x` no longer do any of this since [#63](https://github.com/openmrs/openmrs-module-stockmanagement/pull/63), so an implementation has to supply them:
 
 - **Location tags** named `Main Store`, `Main Pharmacy` and `Dispensary`. The module looks these up by name. Locations with any of the three tags hold stock, and locations tagged `Main Pharmacy` or `Dispensary` are dispensing locations. An operation type can also be limited to locations with certain tags; see [Location tags per operation type](#location-tags-per-operation-type).
 - **Email templates** named `STOCK_MGMT_OPERATION_ACTION`, `STOCK_MGMT_QTY_BELOW_THRESHOLD` and `STOCK_MGMT_BATCH_EXPIRING`. No email is sent for a template that is missing. The `%CENTER_NAME%` placeholder in the templates comes from the global property `ugandaemr.healthCenterName`, which this module doesn't declare. When it's blank, the module uses the name of the top-level location with the most child locations.
-- **Scheduled tasks** for stock rules and batch expiry. See [Scheduled tasks](#scheduled-tasks).
 - **Feature-specific global properties** for notifications and reporting. See [Global properties](#global-properties).
 
 Email notifications also require SMTP configuration and valid recipient email addresses. Set the OpenMRS global property `mail.smtp.host` (or `mail.smtp_host`) and the port, authentication and TLS settings required by your mail server. If no SMTP host is configured, the module skips email notifications.
