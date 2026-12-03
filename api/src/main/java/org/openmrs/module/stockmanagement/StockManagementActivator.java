@@ -12,6 +12,7 @@ package org.openmrs.module.stockmanagement;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.module.BaseModuleActivator;
+import org.openmrs.module.stockmanagement.tasks.ScheduledTaskRegistration;
 
 /**
  * This class contains the logic that is run every time this module is either started or shutdown
@@ -24,6 +25,12 @@ public class StockManagementActivator extends BaseModuleActivator {
 	 * @see #started()
 	 */
 	public void started() {
+		try {
+			new ScheduledTaskRegistration().execute();
+		}
+		catch (Exception exception) {
+			log.error("Error registering the Stock Management scheduled tasks", exception);
+		}
 		log.info("Started Stock Management");
 	}
 	
