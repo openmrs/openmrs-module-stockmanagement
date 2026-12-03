@@ -12,7 +12,17 @@ package org.openmrs.module.stockmanagement.api.model;
 import org.openmrs.Role;
 import org.openmrs.User;
 
-import javax.persistence.*;
+import javax.persistence.Column;
+import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
+import javax.persistence.FetchType;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
+import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
+import javax.persistence.Table;
 import java.io.Serializable;
 import java.util.Date;
 
@@ -32,8 +42,8 @@ public class UserRoleScopeOperationType extends org.openmrs.BaseChangeableOpenmr
 	@JoinColumn(name = "user_role_scope_id")
 	private UserRoleScope userRoleScope;
 	
-	@JoinColumn(name = "operation_type_id")
-	@ManyToOne(fetch = FetchType.LAZY)
+	@Enumerated(EnumType.STRING)
+	@Column(name = "operation_type", nullable = false, length = 50)
 	private StockOperationType stockOperationType;
 	
 	public UserRoleScopeOperationType() {

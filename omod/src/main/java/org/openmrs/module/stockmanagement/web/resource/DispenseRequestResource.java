@@ -12,7 +12,6 @@ package org.openmrs.module.stockmanagement.web.resource;
 import io.swagger.models.Model;
 import io.swagger.models.ModelImpl;
 import io.swagger.models.properties.StringProperty;
-import org.apache.commons.lang.StringUtils;
 import org.openmrs.Encounter;
 import org.openmrs.Order;
 import org.openmrs.Patient;
@@ -26,7 +25,10 @@ import org.openmrs.module.webservices.rest.web.ConversionUtil;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.annotation.Resource;
-import org.openmrs.module.webservices.rest.web.representation.*;
+import org.openmrs.module.webservices.rest.web.representation.DefaultRepresentation;
+import org.openmrs.module.webservices.rest.web.representation.FullRepresentation;
+import org.openmrs.module.webservices.rest.web.representation.RefRepresentation;
+import org.openmrs.module.webservices.rest.web.representation.Representation;
 import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
 import org.openmrs.module.webservices.rest.web.resource.impl.NeedsPaging;
@@ -34,7 +36,9 @@ import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOp
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
         + "/dispenserequest", supportedClass = DispenseRequest.class, supportedOpenmrsVersions = { "1.9.*", "1.10.*",
@@ -57,12 +61,7 @@ public class DispenseRequestResource extends ResourceBase<DispenseRequest> {
 	
 	@Override
 	protected PageableResult doSearch(RequestContext context) {
-		String searchToken = context.getParameter("q");
-		if (StringUtils.isBlank(searchToken)) {
-			return null;
-		} else {
-			return null;
-		}
+		throw new ResourceDoesNotSupportOperationException();
 	}
 	
 	@Override
@@ -71,8 +70,8 @@ public class DispenseRequestResource extends ResourceBase<DispenseRequest> {
 		SimpleObject dispenseRequestObject = new SimpleObject();
 		String DISPENSE_CUSTOM_REP = "(dispenseLocation,patient,order,encounter,stockItem,quantity,stockItemPackagingUOM)";
 		
-		if (propertiesToCreate.containsKey("dispenseItems") && !propertiesToCreate.get("dispenseItems").equals(null)
-		        && !propertiesToCreate.get("dispenseItems").equals("")) {
+		Object items = propertiesToCreate.get("dispenseItems");
+		if (items != null && !"".equals(items)) {
 			List<SimpleObject> dispenseItems = propertiesToCreate.get("dispenseItems");
 			for (int i = 0; i < dispenseItems.size(); i++) {
 				dispenseRequests.add(covertToDispenseRequest(dispenseItems.get(i)));
@@ -89,8 +88,9 @@ public class DispenseRequestResource extends ResourceBase<DispenseRequest> {
 	
 	public DispenseRequest covertToDispenseRequest(Map dispenseItem) {
 		Integer dispenseItemQuantity;
-		if (!dispenseItem.get("quantity").equals("") && !dispenseItem.get("quantity").equals(null)) {
-			dispenseItemQuantity = Integer.parseInt(dispenseItem.get("quantity").toString());
+		Object quantity = dispenseItem.get("quantity");
+		if (quantity != null && !"".equals(quantity)) {
+			dispenseItemQuantity = Integer.parseInt(quantity.toString());
 		} else {
 			throw new IllegalArgumentException("quantity can not be null");
 		}

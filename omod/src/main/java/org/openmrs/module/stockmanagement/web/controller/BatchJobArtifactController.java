@@ -14,7 +14,6 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
 import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.springframework.core.io.FileSystemResource;
@@ -27,8 +26,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import javax.servlet.http.HttpServletResponse;
 import java.io.File;
 import java.io.IOException;
+import org.apache.commons.lang3.time.DateFormatUtils;
 
-@Controller("${rootrootArtifactId}.BatchJobArtifactController")
+@Controller("stockmanagement.BatchJobArtifactController")
 @RequestMapping("/rest/" + RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID + "/batchjobartifact")
 public class BatchJobArtifactController {
 	
@@ -111,7 +111,7 @@ public class BatchJobArtifactController {
 		if (fileName.length() > 30) {
 			fileName = fileName.substring(0, 29);
 		}
-		fileName = fileName + "-" + DateUtil.formatForFile(batchJob.getDateCreated());
+		fileName = fileName + "-" + DateFormatUtils.format(batchJob.getDateCreated(), "yyyyMMddHHmmss");
 		if (batchJob.getOutputArtifactFileExt() != null) {
 			fileName = fileName + "." + batchJob.getOutputArtifactFileExt();
 		}
