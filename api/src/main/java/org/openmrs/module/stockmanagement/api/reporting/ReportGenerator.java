@@ -9,7 +9,8 @@
  */
 package org.openmrs.module.stockmanagement.api.reporting;
 
-import org.apache.commons.lang.*;
+import com.opencsv.CSVWriter;
+import org.apache.commons.lang.NotImplementedException;
 import org.apache.commons.logging.Log;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
@@ -17,21 +18,33 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.Fullfillment;
 import org.openmrs.module.stockmanagement.api.dto.reporting.MostLeastMoving;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
-import org.openmrs.module.stockmanagement.api.utils.*;
-import org.openmrs.module.stockmanagement.api.utils.csv.CSVWriter;
+import org.openmrs.module.stockmanagement.api.utils.FileUtil;
+import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.Writer;
 import java.math.BigDecimal;
+import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
+import org.apache.commons.lang3.time.DateUtils;
 
 public abstract class ReportGenerator {
+	
+	private static final String INTEGER_FORMAT = "#,###,###,##0";
+	
+	/**
+	 * The date formats report date parameters are read in, tried in order. The frontend sends
+	 * yyyy-MM-dd'T'HH:mm:ss.SSSXXX (for example 2026-12-01T10:07:26.123Z).
+	 */
+	public static final String[] PARAMETER_DATE_FORMATS = { "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+	        "yyyy-MM-dd'T'HH:mm:ss.SSS", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ssZ", "yyyy-MM-dd'T'HH:mm:ss",
+	        "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd" };
 	
 	private volatile boolean stopExecution = false;
 	
@@ -69,7 +82,7 @@ public abstract class ReportGenerator {
 	
 	public void setRecordsProcessed(Properties properties, Integer recordsProcessed) {
 		setParameter(properties, "RecordsProcessed", "Records Processed", recordsProcessed.toString(),
-		    NumberFormatUtil.integerDisplayFormat(recordsProcessed));
+		    new DecimalFormat(INTEGER_FORMAT).format(recordsProcessed));
 	}
 	
 	public Integer getRecordsProcessed(Properties properties) {
@@ -85,7 +98,7 @@ public abstract class ReportGenerator {
 	
 	public void setCurrentPageIndex(Properties properties, Integer currentPageIndex) {
 		setParameter(properties, "CurrentPageIndex", "Current Page", currentPageIndex.toString(),
-		    NumberFormatUtil.integerDisplayFormat(currentPageIndex + 1));
+		    new DecimalFormat(INTEGER_FORMAT).format(currentPageIndex + 1));
 	}
 	
 	public Integer getCurrentPageIndex(Properties properties) {
@@ -101,12 +114,12 @@ public abstract class ReportGenerator {
 	
 	public void setLastRecordProcessed(Properties properties, Integer lastRecordProcessed) {
 		setParameter(properties, "LastRecordProcessed", "Last Record Processed", lastRecordProcessed.toString(),
-		    NumberFormatUtil.integerDisplayFormat(lastRecordProcessed));
+		    new DecimalFormat(INTEGER_FORMAT).format(lastRecordProcessed));
 	}
 	
 	public void setExecutionStep(Properties properties, Integer lastRecordProcessed) {
 		setParameter(properties, "ExecutionStep", "Execution Step", executionStep.toString(),
-		    NumberFormatUtil.integerDisplayFormat(executionStep));
+		    new DecimalFormat(INTEGER_FORMAT).format(executionStep));
 	}
 	
 	public Integer getExecutionStep(Properties properties) {
@@ -133,7 +146,7 @@ public abstract class ReportGenerator {
 	
 	public void setLastStockOperationProcessed(Properties properties, Integer lastStockOperationProcessed) {
 		setParameter(properties, "LastStockOperationProcessed", "Last Stock Operation Processed",
-		    lastStockOperationProcessed.toString(), NumberFormatUtil.integerDisplayFormat(lastStockOperationProcessed));
+		    lastStockOperationProcessed.toString(), new DecimalFormat(INTEGER_FORMAT).format(lastStockOperationProcessed));
 	}
 	
 	public Integer getLastStockOperationProcessed(Properties properties) {
@@ -151,7 +164,7 @@ public abstract class ReportGenerator {
 		try {
 			String key = "param." + reportParameter.name() + ".value";
 			if (properties.containsKey(key)) {
-				return DateUtil.parseDate(properties.getProperty(key));
+				return DateUtils.parseDateStrictly(properties.getProperty(key), PARAMETER_DATE_FORMATS);
 			}
 		}
 		catch (Exception exception) {}

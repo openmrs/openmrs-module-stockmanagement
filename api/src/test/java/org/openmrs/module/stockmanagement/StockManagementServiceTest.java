@@ -17,7 +17,13 @@ import org.junit.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.openmrs.*;
+import org.openmrs.Concept;
+import org.openmrs.Drug;
+import org.openmrs.Location;
+import org.openmrs.Order;
+import org.openmrs.Patient;
+import org.openmrs.Role;
+import org.openmrs.User;
 import org.openmrs.api.APIException;
 import org.openmrs.api.LocationService;
 import org.openmrs.api.UserService;
@@ -27,13 +33,61 @@ import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
-import org.openmrs.module.stockmanagement.api.dto.*;
+import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
+import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
+import org.openmrs.module.stockmanagement.api.dto.ImportResult;
+import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
+import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
+import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
+import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
+import org.openmrs.module.stockmanagement.api.dto.Result;
+import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
+import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
+import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationItemCost;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationItemDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationLinkDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockSourceSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.impl.StockManagementServiceImpl;
 import org.openmrs.module.stockmanagement.api.jobs.StockItemImportJob;
-import org.openmrs.module.stockmanagement.api.model.*;
-import org.openmrs.module.stockmanagement.api.utils.DateUtil;
+import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
+import org.openmrs.module.stockmanagement.api.model.BatchJobType;
+import org.openmrs.module.stockmanagement.api.model.OrderItem;
+import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.StockBatch;
+import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
+import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockOperation;
+import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
+import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
+import org.openmrs.module.stockmanagement.api.model.StockOperationType;
+import org.openmrs.module.stockmanagement.api.model.StockRule;
+import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -42,12 +96,29 @@ import java.math.BigDecimal;
 import java.net.URL;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
-import static org.mockito.Mockito.*;
-import static org.hamcrest.Matchers.*;
-import static org.junit.Assert.*;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThat;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+import org.openmrs.util.OpenmrsUtil;
+import org.apache.commons.lang3.time.DateFormatUtils;
 
 /**
  * This is a unit test, which verifies logic in StockManagementService. It doesn't extend
@@ -76,7 +147,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	@Before
 	public void setup() throws Exception {
 		initializeInMemoryDatabase();
-		executeDataSet(EntityUtil.STOCK_OPERATION_TYPE_DATA_SET);
+		executeDataSet(EntityUtil.STOCK_MANAGEMENT_DATA_SET);
 	}
 	
 	private EntityUtil eu() {
@@ -270,12 +341,12 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
 		
 		filter = new StockOperationSearchFilter();
-		filter.setOperationTypeId(Arrays.asList(so.getStockOperationType().getId()));
+		filter.setOperationTypes(Arrays.asList(so.getStockOperationType()));
 		result = dao().findStockOperations(filter, null);
 		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
 		
 		filter = new StockOperationSearchFilter();
-		filter.setOperationTypeId(Arrays.asList(so.getStockOperationType().getId() + 3));
+		filter.setOperationTypes(Arrays.asList(StockOperationType.STOCKTAKE));
 		result = stockManagementService.findStockOperations(filter);
 		assertFalse(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
 		
@@ -363,7 +434,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		filter.setLocationId(so.getSource().getLocation().getLocationId());
 		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = new HashSet<>();
 		RecordPrivilegeFilter recordPrivilegeFilter = new RecordPrivilegeFilter();
-		recordPrivilegeFilter.setOperationTypeId(Integer.MAX_VALUE);
+		recordPrivilegeFilter.setOperationType(StockOperationType.STOCKTAKE);
 		recordPrivilegeFilter.setLocationId(so.getDestination().getLocation().getId());
 		recordPrivilegeFilters.add(recordPrivilegeFilter);
 		result = dao().findStockOperations(filter, recordPrivilegeFilters);
@@ -423,6 +494,37 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void getFlattenedUserRoleScopesByUser_shouldHaveAllLocations() {
 		stockManagementService.setDao(dao());
 		dao().getFlattenedUserRoleScopesByUser(eu().getUser(), new HashSet<Role>(Arrays.asList(eu().getRole())), null, null);
+	}
+	
+	@Test
+	public void getFlattenedUserRoleScopesByUser_shouldOnlyReturnScopesForTheGivenOperationType() {
+		eu().getParty(dao());
+		UserRoleScope userRoleScope = eu().newUserRoleScope(dao());
+		userRoleScope.setVoided(false);
+		userRoleScope.setEnabled(true);
+		userRoleScope.setPermanent(true);
+		dao().saveUserRoleScope(userRoleScope);
+		UserRoleScopeLocation scopeLocation = eu().newUserRoleScopeLocation(dao());
+		scopeLocation.setUserRoleScope(userRoleScope);
+		scopeLocation.setVoided(false);
+		scopeLocation.setEnableDescendants(false);
+		dao().saveUserRoleScopeLocation(scopeLocation);
+		UserRoleScopeOperationType scopeOperationType = eu().newUserRoleScopeOperationType(dao());
+		scopeOperationType.setUserRoleScope(userRoleScope);
+		scopeOperationType.setVoided(false);
+		scopeOperationType.setStockOperationType(StockOperationType.ADJUSTMENT);
+		dao().saveUserRoleScopeOperationType(scopeOperationType);
+		Context.flushSession();
+		Set<Role> roles = Collections.singleton(eu().getRole());
+		
+		List<PrivilegeScope> adjustmentScopes = dao().getFlattenedUserRoleScopesByUser(eu().getUser(), roles,
+		    eu().getLocation(), StockOperationType.ADJUSTMENT);
+		List<PrivilegeScope> receiptScopes = dao().getFlattenedUserRoleScopesByUser(eu().getUser(), roles,
+		    eu().getLocation(), StockOperationType.RECEIPT);
+		
+		assertFalse(adjustmentScopes.isEmpty());
+		assertTrue(adjustmentScopes.stream().allMatch(p -> p.getStockOperationType() == StockOperationType.ADJUSTMENT));
+		assertTrue(receiptScopes.isEmpty());
 	}
 	
 	@Test
@@ -619,6 +721,166 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		assertThat(result.getData().size(), greaterThanOrEqualTo(1));
 		//assertEquals(result.getData().get(0).getQuantity().setScale(2, BigDecimal.ROUND_HALF_EVEN),so.getQuantity().setScale(2, BigDecimal.ROUND_HALF_EVEN).multiply(packagingUom.getFactor()));
 		//assertTrue(result.getData().get(0).getQuantity().setScale(2, BigDecimal.ROUND_HALF_EVEN).compareTo(so.getQuantity().setScale(2, BigDecimal.ROUND_HALF_EVEN)) == 0);
+	}
+	
+	@Test
+	public void getStockInventory_shouldReturnAllItemsWhenItemGroupFiltersAreNotRequired() {
+		stockManagementService.setDao(dao());
+		StockItem stockItem = eu().newStockItem(dao(), false);
+		dao().saveStockItem(stockItem);
+		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
+		dao().saveStockItemPackagingUOM(packagingUom);
+		StockBatch stockBatch = eu().newStockBatch(dao(), stockItem);
+		dao().saveStockBatch(stockBatch);
+		StockItemTransaction transaction = eu().newStockItemTransaction(dao(), stockItem, stockBatch, packagingUom);
+		transaction.setQuantity(BigDecimal.TEN);
+		dao().saveStockItemTransaction(transaction);
+		
+		StockItemInventorySearchFilter filter = new StockItemInventorySearchFilter();
+		filter.setRequireItemGroupFilters(false);
+		StockInventoryResult result = stockManagementService.getStockInventory(filter, null);
+		
+		assertTrue(result.getData().stream().anyMatch(p -> p.getStockItemId().equals(stockItem.getId())
+		        && p.getPartyId().equals(transaction.getParty().getId()) && p.getStockBatchId().equals(stockBatch.getId())));
+	}
+	
+	@Test
+	public void getStockInventory_shouldApplyRecordPrivilegesWithoutItemGroupFilters() {
+		stockManagementService.setDao(dao());
+		StockItem stockItem = eu().newStockItem(dao(), false);
+		dao().saveStockItem(stockItem);
+		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
+		dao().saveStockItemPackagingUOM(packagingUom);
+		StockBatch stockBatch = eu().newStockBatch(dao(), stockItem);
+		dao().saveStockBatch(stockBatch);
+		StockItemTransaction transaction = eu().newStockItemTransaction(dao(), stockItem, stockBatch, packagingUom);
+		dao().saveStockItemTransaction(transaction);
+		
+		StockItemInventorySearchFilter filter = new StockItemInventorySearchFilter();
+		filter.setRequireItemGroupFilters(false);
+		
+		RecordPrivilegeFilter allowed = new RecordPrivilegeFilter();
+		allowed.setLocationId(transaction.getParty().getLocation().getId());
+		StockInventoryResult allowedResult = stockManagementService.getStockInventory(filter,
+		    new HashSet<>(Arrays.asList(allowed)));
+		assertTrue(allowedResult.getData().stream().anyMatch(p -> p.getStockItemId().equals(stockItem.getId())));
+		
+		Location otherLocation = new Location();
+		otherLocation.setName("Other inventory privilege location");
+		otherLocation.setDescription("Used by getStockInventory_shouldApplyRecordPrivilegesWithoutItemGroupFilters");
+		Context.getLocationService().saveLocation(otherLocation);
+		Party otherParty = new Party();
+		otherParty.setLocation(otherLocation);
+		otherParty.setCreator(eu().getUser());
+		otherParty.setDateCreated(new Date());
+		dao().saveParty(otherParty);
+		
+		RecordPrivilegeFilter denied = new RecordPrivilegeFilter();
+		denied.setLocationId(otherLocation.getLocationId());
+		StockInventoryResult deniedResult = stockManagementService.getStockInventory(filter,
+		    new HashSet<>(Arrays.asList(denied)));
+		assertFalse(deniedResult.getData().stream().anyMatch(p -> p.getStockItemId().equals(stockItem.getId())));
+	}
+	
+	@Test
+	public void getStockInventory_shouldPageUnfilteredResultsAndCountThem() {
+		stockManagementService.setDao(dao());
+		StockItem stockItem = eu().newStockItem(dao(), false);
+		dao().saveStockItem(stockItem);
+		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
+		dao().saveStockItemPackagingUOM(packagingUom);
+		StockBatch firstBatch = eu().newStockBatch(dao(), stockItem);
+		dao().saveStockBatch(firstBatch);
+		StockBatch secondBatch = eu().newStockBatch(dao(), stockItem);
+		dao().saveStockBatch(secondBatch);
+		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, firstBatch, packagingUom));
+		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, secondBatch, packagingUom));
+		
+		StockItemInventorySearchFilter filter = new StockItemInventorySearchFilter();
+		filter.setRequireItemGroupFilters(false);
+		filter.setStartIndex(0);
+		filter.setLimit(1);
+		StockInventoryResult result = stockManagementService.getStockInventory(filter, null);
+		
+		assertEquals(1, result.getData().size());
+		assertThat(result.getTotalRecordCount(), greaterThan(1L));
+	}
+	
+	@Test
+	public void getStockInventory_shouldUseStartIndexAsExactRowOffset() {
+		stockManagementService.setDao(dao());
+		StockItem stockItem = eu().newStockItem(dao(), false);
+		dao().saveStockItem(stockItem);
+		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
+		dao().saveStockItemPackagingUOM(packagingUom);
+		StockBatch firstBatch = eu().newStockBatch(dao(), stockItem);
+		dao().saveStockBatch(firstBatch);
+		StockBatch secondBatch = eu().newStockBatch(dao(), stockItem);
+		dao().saveStockBatch(secondBatch);
+		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, firstBatch, packagingUom));
+		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, secondBatch, packagingUom));
+		
+		StockItemInventorySearchFilter allFilter = new StockItemInventorySearchFilter();
+		allFilter.setRequireItemGroupFilters(false);
+		List<StockItemInventory> allRows = stockManagementService.getStockInventory(allFilter, null).getData();
+		assertThat(allRows.size(), greaterThanOrEqualTo(2));
+		
+		StockItemInventorySearchFilter filter = new StockItemInventorySearchFilter();
+		filter.setRequireItemGroupFilters(false);
+		filter.setStartIndex(1);
+		filter.setLimit(1);
+		StockInventoryResult result = stockManagementService.getStockInventory(filter, null);
+		
+		assertEquals(1, result.getData().size());
+		assertEquals(allRows.get(1).getStockBatchId(), result.getData().get(0).getStockBatchId());
+	}
+	
+	@Test
+	public void getStockInventory_shouldIncludeStockItemUuidForUnfilteredRows() {
+		stockManagementService.setDao(dao());
+		StockItem stockItem = eu().newStockItem(dao(), false);
+		dao().saveStockItem(stockItem);
+		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
+		dao().saveStockItemPackagingUOM(packagingUom);
+		StockBatch stockBatch = eu().newStockBatch(dao(), stockItem);
+		dao().saveStockBatch(stockBatch);
+		StockItemTransaction transaction = eu().newStockItemTransaction(dao(), stockItem, stockBatch, packagingUom);
+		transaction.setQuantity(BigDecimal.TEN);
+		dao().saveStockItemTransaction(transaction);
+		
+		StockItemInventorySearchFilter filter = new StockItemInventorySearchFilter();
+		filter.setRequireItemGroupFilters(false);
+		StockInventoryResult result = stockManagementService.getStockInventory(filter, null);
+		
+		assertTrue(result.getData().stream().anyMatch(
+		    p -> stockItem.getId().equals(p.getStockItemId()) && stockItem.getUuid().equals(p.getStockItemUuid())));
+	}
+	
+	@Test
+	public void getStockInventory_shouldPageConsumptionInventory() {
+		stockManagementService.setDao(dao());
+		StockItem stockItem = eu().newStockItem(dao(), false);
+		dao().saveStockItem(stockItem);
+		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
+		dao().saveStockItemPackagingUOM(packagingUom);
+		StockBatch stockBatch = eu().newStockBatch(dao(), stockItem);
+		dao().saveStockBatch(stockBatch);
+		StockItemTransaction transaction = eu().newStockItemTransaction(dao(), stockItem, stockBatch, packagingUom);
+		transaction.setQuantity(BigDecimal.TEN);
+		transaction.setDateCreated(DateUtils.addDays(new Date(), -1));
+		dao().saveStockItemTransaction(transaction);
+		
+		StockItemInventorySearchFilter filter = new StockItemInventorySearchFilter();
+		filter.setRequireItemGroupFilters(false);
+		filter.setInventoryMode(StockItemInventorySearchFilter.InventoryMode.Consumption);
+		filter.setStartDate(DateUtils.addDays(transaction.getDateCreated(), -1));
+		filter.setEndDate(DateUtils.addDays(transaction.getDateCreated(), 1));
+		filter.setStartIndex(0);
+		filter.setLimit(1);
+		StockInventoryResult result = stockManagementService.getStockInventory(filter, null);
+		
+		assertEquals(1, result.getData().size());
+		assertThat(result.getTotalRecordCount(), greaterThanOrEqualTo(1L));
 	}
 	
 	@Test
@@ -947,7 +1209,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		orderItem.setVoided(false);
 		dao().saveOrderItem(orderItem);
 		
-		Date scheduledDate = DateUtil.today();
+		Date scheduledDate = OpenmrsUtil.firstSecondOfDay(new Date());
 		updateOrderScheduledDate(orderItem.getOrder(), scheduledDate);
 		
 		OrderItemSearchFilter filter = new OrderItemSearchFilter();
@@ -1375,16 +1637,16 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		parameters.append("param.StartDate.description: Starting");
 		parameters.append(newLine);
 		Date date = DateUtils.addDays(new Date(), 90);
-		parameters.append("param.StartDate.value.desc: " + DateUtil.formatDDMMMyyyy(date));
+		parameters.append("param.StartDate.value.desc: " + DateFormatUtils.format(date, "dd-MMM-yyyy"));
 		parameters.append(newLine);
-		parameters.append("param.StartDate.value: " + DateUtil.formatDateForJson(date));
+		parameters.append("param.StartDate.value: " + DateFormatUtils.format(date, "yyyy-MM-dd'T'HH:mm:ss.SSSZ"));
 		parameters.append(newLine);
 		parameters.append("param.EndDate.description: Ending");
 		parameters.append(newLine);
 		date = new Date();
-		parameters.append("param.EndDate.value.desc: " + DateUtil.formatDDMMMyyyy(date));
+		parameters.append("param.EndDate.value.desc: " + DateFormatUtils.format(date, "dd-MMM-yyyy"));
 		parameters.append(newLine);
-		parameters.append("param.EndDate.value: " + DateUtil.formatDateForJson(date));
+		parameters.append("param.EndDate.value: " + DateFormatUtils.format(date, "yyyy-MM-dd'T'HH:mm:ss.SSSZ"));
 		parameters.append(newLine);
 		parameters.append("param.StockItemCategory.description: Stock Item Category");
 		parameters.append(newLine);

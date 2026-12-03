@@ -11,7 +11,8 @@ package org.openmrs.module.stockmanagement.web.resource;
 
 import io.swagger.models.Model;
 import io.swagger.models.ModelImpl;
-import io.swagger.models.properties.*;
+import io.swagger.models.properties.DateTimeProperty;
+import io.swagger.models.properties.DecimalProperty;
 import io.swagger.models.properties.StringProperty;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.math.NumberUtils;
@@ -21,8 +22,19 @@ import org.openmrs.Location;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
-import org.openmrs.module.stockmanagement.api.dto.*;
-import org.openmrs.module.stockmanagement.api.model.*;
+import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
+import org.openmrs.module.stockmanagement.api.dto.Result;
+import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
+import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
+import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationItemDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.web.StockInventoryPageableResult;
 import org.openmrs.module.webservices.rest.web.ConversionUtil;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -37,13 +49,23 @@ import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceD
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
 import java.util.stream.Collectors;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
         + "/stockiteminventory", supportedClass = StockItemInventory.class, supportedOpenmrsVersions = { "1.9.*", "1.10.*",
                 "1.11.*", "1.12.*", "2.*" })
 public class StockItemInventoryResource extends ResourceBase<StockItemInventory> {
+	
+	// The same order the database applies to paged queries, so pages cut in memory don't repeat or skip rows
+	private static final Comparator<StockItemInventory> GROUP_ORDER = Comparator
+	        .comparing(StockItemInventory::getPartyId, Comparator.nullsFirst(Comparator.naturalOrder()))
+	        .thenComparing(StockItemInventory::getStockItemId, Comparator.nullsFirst(Comparator.naturalOrder()))
+	        .thenComparing(StockItemInventory::getStockBatchId, Comparator.nullsFirst(Comparator.naturalOrder()));
 	
 	@Override
 	public StockItemInventory getByUniqueId(String uniqueId) {
@@ -94,12 +116,10 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 			if (!StringUtils.isBlank(param)) {
 				drugId = NumberUtils.toInt(param, 0);
 				if (drugId == 0)
-					drugId = null;
-				if (drugId != null) {
-					Drug drug = Context.getConceptService().getDrug(drugId);
-					if (drug == null) {
-						return emptyResult(context);
-					}
+					return emptyResult(context);
+				Drug drug = Context.getConceptService().getDrug(drugId);
+				if (drug == null) {
+					return emptyResult(context);
 				}
 			}
 			
@@ -107,12 +127,10 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 			if (!StringUtils.isBlank(param)) {
 				conceptId = NumberUtils.toInt(param, 0);
 				if (conceptId == 0)
-					conceptId = null;
-				if (conceptId != null) {
-					Concept concept = Context.getConceptService().getConcept(conceptId);
-					if (concept == null) {
-						return emptyResult(context);
-					}
+					return emptyResult(context);
+				Concept concept = Context.getConceptService().getConcept(conceptId);
+				if (concept == null) {
+					return emptyResult(context);
 				}
 			}
 			
@@ -159,12 +177,12 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 						return emptyResult(context);
 					}
 					stockItemIds = items.getData().stream().map(p -> p.getStockItemId()).collect(Collectors.toList());
-					
-				} else {
-					return emptyResult(context);
 				}
 			}
 		}
+		
+		boolean hasItemFilter = stockItemId != null || stockItemIds != null;
+		List<Integer> unRestrictedPartyIds = null;
 		
 		param = context.getParameter("partyUuid");
 		if (!StringUtils.isBlank(param)) {
@@ -233,6 +251,18 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 						}
 					}
 				}
+			}
+		}
+		
+		if (!hasItemFilter) {
+			if (partyIds != null) {
+				unRestrictedPartyIds = partyIds;
+			} else if (partyUuid != null) {
+				Party party = getStockManagementService().getPartyByUuid(partyUuid);
+				if (party == null) {
+					return emptyResult(context);
+				}
+				unRestrictedPartyIds = Arrays.asList(party.getId());
 			}
 		}
 		
@@ -309,6 +339,7 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 		filter.setIncludeStockItemName(includeStockItemName);
 		filter.setRequireNonExpiredStockBatches(requireNonExpiredStockBatches);
 		filter.setDate(date);
+		filter.setUnRestrictedPartyIds(unRestrictedPartyIds);
 		List<StockItemInventorySearchFilter.ItemGroupFilter> itemsToSearch = new ArrayList<>();
 		if (stockItemId != null) {
 			if (partyIds == null) {
@@ -333,12 +364,67 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 				}
 			}
 		}
+		if (!hasItemFilter && stockBatchId != null) {
+			itemsToSearch.add(
+			    new StockItemInventorySearchFilter.ItemGroupFilter((Integer) null, (List<String>) null, stockBatchId));
+		}
 		filter.setItemGroupFilters(itemsToSearch);
-		//filter.setStartIndex(context.getStartIndex());
-		//filter.setLimit(context.getLimit());
+		if (itemsToSearch.isEmpty()) {
+			filter.setRequireItemGroupFilters(false);
+		}
+		boolean explicitPaging = context.getParameter("limit") != null || context.getParameter("startIndex") != null;
+		boolean requestPaging = !hasItemFilter || explicitPaging;
+		boolean needsFullResultForPostProcessing = filter.getTotalBy() != null
+		        || (filter.dispensing() && !filter.getItemGroupFilters().isEmpty()
+		                && (!filter.getInventoryGroupBy()
+		                        .equals(StockItemInventorySearchFilter.InventoryGroupBy.LocationStockItemBatchNo)
+		                        || filter.getAllowEmptyBatchInfo()));
+		Integer requestedLimit = requestPaging ? context.getLimit() : null;
+		Integer requestedStartIndex = requestPaging ? context.getStartIndex() : null;
+		if (requestPaging && !needsFullResultForPostProcessing) {
+			filter.setStartIndex(requestedStartIndex == null ? 0 : requestedStartIndex);
+			filter.setLimit(requestedLimit);
+		}
 		StockInventoryResult stockItemInventoryResult = getStockManagementService().getStockInventory(filter);
-		return new StockInventoryPageableResult(context, stockItemInventoryResult, stockItemInventoryResult.hasMoreResults(),
+		if (requestPaging && needsFullResultForPostProcessing) {
+			stockItemInventoryResult = pageInMemory(stockItemInventoryResult, requestedStartIndex, requestedLimit);
+		}
+		if (Boolean.parseBoolean(context.getParameter("totalCount")) && !requestPaging) {
+			stockItemInventoryResult.setTotalRecordCount((long) stockItemInventoryResult.getData().size());
+			stockItemInventoryResult.setLoadRecordCount(false);
+		}
+		boolean hasMoreResults = hasMoreResults(stockItemInventoryResult, requestedStartIndex, requestPaging);
+		return new StockInventoryPageableResult(context, stockItemInventoryResult, hasMoreResults,
 		        stockItemInventoryResult.getTotalRecordCount());
+	}
+	
+	private StockInventoryResult pageInMemory(StockInventoryResult result, Integer startIndex, Integer limit) {
+		if (result == null || result.getData() == null) {
+			return result;
+		}
+		// Sort a copy, because the totals can be the same list
+		List<StockItemInventory> data = new ArrayList<>(result.getData());
+		data.sort(GROUP_ORDER);
+		int start = startIndex == null || startIndex < 0 ? 0 : startIndex;
+		int end = limit == null ? data.size() : Math.min(data.size(), start + limit);
+		if (start >= data.size()) {
+			result.setData(new ArrayList<>());
+		} else {
+			result.setData(new ArrayList<>(data.subList(start, end)));
+		}
+		result.setPageIndex(limit != null && limit > 0 ? start / limit : 0);
+		result.setPageSize(limit);
+		result.setTotalRecordCount((long) data.size());
+		result.setLoadRecordCount(false);
+		return result;
+	}
+	
+	private boolean hasMoreResults(StockInventoryResult result, Integer startIndex, boolean requestPaging) {
+		if (!requestPaging || result.getTotalRecordCount() == null || result.getData() == null) {
+			return result.hasMoreResults();
+		}
+		long firstRow = startIndex == null || startIndex < 0 ? 0 : startIndex;
+		return firstRow + result.getData().size() < result.getTotalRecordCount();
 	}
 	
 	@Override

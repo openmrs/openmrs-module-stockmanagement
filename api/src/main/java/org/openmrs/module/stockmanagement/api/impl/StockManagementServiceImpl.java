@@ -9,30 +9,116 @@
  */
 package org.openmrs.module.stockmanagement.api.impl;
 
+import org.apache.commons.lang3.tuple.Pair;
 import org.apache.commons.lang.StringEscapeUtils;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.time.DateUtils;
-import org.openmrs.*;
+import org.openmrs.Concept;
+import org.openmrs.Drug;
+import org.openmrs.Encounter;
+import org.openmrs.Location;
+import org.openmrs.LocationAttribute;
+import org.openmrs.LocationTag;
+import org.openmrs.Order;
+import org.openmrs.Patient;
+import org.openmrs.Role;
+import org.openmrs.User;
 import org.openmrs.api.APIException;
 import org.openmrs.api.LocationService;
 import org.openmrs.api.impl.BaseOpenmrsService;
 import org.openmrs.messagesource.MessageSourceService;
 import org.openmrs.module.stockmanagement.StockLocationTags;
+import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.StockOperationTypeProcessor;
 import org.openmrs.module.stockmanagement.api.StockOperationPrivelegeTarget;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.api.context.Context;
-import org.openmrs.module.stockmanagement.api.dto.*;
-import org.openmrs.module.stockmanagement.api.dto.reporting.*;
+import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
+import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
+import org.openmrs.module.stockmanagement.api.dto.DispenseRequestProcessingInfo;
+import org.openmrs.module.stockmanagement.api.dto.ImportResult;
+import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
+import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
+import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
+import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
+import org.openmrs.module.stockmanagement.api.dto.Result;
+import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
+import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
+import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
+import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationAction;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationActionLineItem;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationBatchNumbersDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationItemCost;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationItemDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationLinkDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockOperationSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockRuleCurrentQuantity;
+import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockRuleNotificationUser;
+import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.StockSourceSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.UserPersonNameDTO;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineFilter;
+import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineItem;
+import org.openmrs.module.stockmanagement.api.dto.reporting.PrescriptionLineFilter;
+import org.openmrs.module.stockmanagement.api.dto.reporting.PrescriptionLineItem;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockBatchLineItem;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockExpiryFilter;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.jobs.AsyncTasksBatchJob;
 import org.openmrs.module.stockmanagement.api.jobs.StockBatchExpiryJob;
 import org.openmrs.module.stockmanagement.api.jobs.StockRuleEvaluationJob;
 import org.openmrs.module.stockmanagement.api.reporting.Report;
-import org.openmrs.module.stockmanagement.api.utils.*;
+import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
+import org.openmrs.module.stockmanagement.api.utils.LocationHierarchyUtil;
+import org.openmrs.module.stockmanagement.api.utils.SmtpUtil;
 import org.openmrs.module.stockmanagement.api.jobs.StockItemImportJob;
-import org.openmrs.module.stockmanagement.api.model.*;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
+import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
+import org.openmrs.module.stockmanagement.api.model.OrderItem;
+import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.ReservedTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockBatch;
+import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
+import org.openmrs.module.stockmanagement.api.model.StockItemReference;
+import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
+import org.openmrs.module.stockmanagement.api.model.StockOperation;
+import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
+import org.openmrs.module.stockmanagement.api.model.StockOperationLink;
+import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
+import org.openmrs.module.stockmanagement.api.model.StockOperationType;
+import org.openmrs.module.stockmanagement.api.model.StockRule;
+import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.module.stockmanagement.tasks.StockOperationNotificationTask;
@@ -43,13 +129,35 @@ import org.springframework.util.Assert;
 
 import javax.mail.Session;
 import java.math.BigDecimal;
+import java.text.DecimalFormat;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.Vector;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.openmrs.util.OpenmrsUtil;
+import org.apache.commons.lang3.time.DateFormatUtils;
 
 public class StockManagementServiceImpl extends BaseOpenmrsService implements StockManagementService {
+	
+	// Possessive quantifiers match the same addresses without backtracking, so a long address can't overflow the stack.
+	private static final Pattern EMAIL_PATTERN = Pattern
+	        .compile("^[a-zA-Z0-9_+&*-]+(?:\\.[a-zA-Z0-9_+&*-]+)*+@(?:[a-zA-Z0-9-]+\\.)++[a-zA-Z]{2,7}$");
 	
 	StockManagementDao dao;
 	
@@ -72,33 +180,10 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		this.dao = dao;
 	}
 	
-	@Override
-	public List<LocationTree> getCompleteLocationTree() {
-		return dao.getCompleteLocationTree();
-	}
-	
-	@Override
-	public void deleteLocationTreeNodes(List<LocationTree> nodes) {
-		dao.deleteLocationTreeNodes(nodes);
-	}
-	
-	@Override
-	public void saveLocationTreeNodes(List<LocationTree> nodes) {
-		dao.saveLocationTreeNodes(nodes);
-	}
-	
-	public List<LocationTree> getCompleteLocationTree(Integer atLocationId) {
-		return dao.getCompleteLocationTree(atLocationId);
-	}
-	
 	public List<PartyDTO> getCompletePartyList(Integer atLocationId) {
-		List<LocationTree> locations = getCompleteLocationTree(atLocationId);
-		if (locations == null || locations.isEmpty())
-			return new ArrayList<>();
-		
 		PartySearchFilter partySearchFilter = new PartySearchFilter();
 		partySearchFilter.setIncludeVoided(false);
-		partySearchFilter.setLocationIds(locations.stream().map(p -> p.getChildLocationId()).collect(Collectors.toList()));
+		partySearchFilter.setLocationIds(LocationHierarchyUtil.getSelfAndDescendantIds(atLocationId));
 		return dao.findParty(partySearchFilter).getData();
 	}
 	
@@ -132,9 +217,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public List<PartyDTO> getCompleteStockDispensingLocationPartyList(Integer atLocationId) {
-		List<LocationTree> locations = getCompleteLocationTree(atLocationId);
-		if (locations == null || locations.isEmpty())
-			return new ArrayList<>();
+		List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(atLocationId);
 		LocationService locationService = Context.getLocationService();
 		List<LocationTag> locationTags = new ArrayList<>();
 		LocationTag locationTag = locationService.getLocationTagByName(StockLocationTags.MAIN_PHARMACY_LOCATION_TAG);
@@ -145,13 +228,13 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			locationTags.add(locationTag);
 		
 		final List<Location> stockLocations = locationService.getLocationsHavingAnyTag(locationTags);
-		locations.removeIf(p -> !stockLocations.stream().anyMatch(x -> x.getId().equals(p.getChildLocationId())));
-		if (locations == null || locations.isEmpty())
+		locationIds.removeIf(id -> stockLocations.stream().noneMatch(x -> x.getId().equals(id)));
+		if (locationIds.isEmpty())
 			return new ArrayList<>();
 		
 		PartySearchFilter partySearchFilter = new PartySearchFilter();
 		partySearchFilter.setIncludeVoided(false);
-		partySearchFilter.setLocationIds(locations.stream().map(p -> p.getChildLocationId()).collect(Collectors.toList()));
+		partySearchFilter.setLocationIds(locationIds);
 		return dao.findParty(partySearchFilter).getData();
 	}
 	
@@ -186,11 +269,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public List<StockOperationType> getAllStockOperationTypes() {
-		return dao.getAllStockOperationTypes();
-	}
-	
-	public List<StockOperationTypeLocationScope> getAllStockOperationTypeLocationScopes() {
-		return dao.getAllStockOperationTypeLocationScopes();
+		return Arrays.asList(StockOperationType.values());
 	}
 	
 	public Result<UserRoleScopeDTO> findUserRoleScopes(UserRoleScopeSearchFilter filter) {
@@ -221,8 +300,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		    new UserRoleScopeLocationSearchFilter(userRoleScopes.getData()));
 		
 		List<Location> locations = Context.getLocationService().getAllLocations(true);
-		List<StockOperationType> operationTypes = getAllStockOperationTypes();
-		
 		for (UserRoleScope userRoleScope : userRoleScopes.getData()) {
 			UserRoleScopeDTO userRoleScopeDTO = new UserRoleScopeDTO();
 			userRoleScopeDTO.setId(userRoleScope.getId());
@@ -238,8 +315,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			userRoleScopeDTO.setUserGivenName(userRoleScope.getUser().getGivenName());
 			userRoleScopeDTO.setOperationTypes(mapToUserRoleScopeOperationTypeDTO(userRoleScopeOperationTypes.getData()
 			        .stream().filter(p -> p.getUserRoleScope().getId().equals(userRoleScope.getId()))
-			        .collect(Collectors.toList()),
-			    operationTypes));
+			        .collect(Collectors.toList())));
 			userRoleScopeDTO.setLocations(mapToUserRoleScopeLocationDTO(userRoleScopeLocations.getData().stream()
 			        .filter(p -> p.getUserRoleScope().getId().equals(userRoleScope.getId())).collect(Collectors.toList()),
 			    locations));
@@ -269,18 +345,14 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	private List<UserRoleScopeOperationTypeDTO> mapToUserRoleScopeOperationTypeDTO(
-	        List<UserRoleScopeOperationType> userRoleScopeOperationTypes, List<StockOperationType> operationTypes) {
+	        List<UserRoleScopeOperationType> userRoleScopeOperationTypes) {
 		List<UserRoleScopeOperationTypeDTO> result = new ArrayList<>();
 		for (UserRoleScopeOperationType userRoleScopeOperationType : userRoleScopeOperationTypes) {
-			Optional<StockOperationType> stockOperationType = operationTypes.stream()
-			        .filter(p -> p.getUuid().equals(userRoleScopeOperationType.getStockOperationType().getUuid()))
-			        .findFirst();
-			if (!stockOperationType.isPresent())
-				continue;
+			StockOperationType stockOperationType = userRoleScopeOperationType.getStockOperationType();
 			UserRoleScopeOperationTypeDTO userRoleScopeOperationTypeDTO = new UserRoleScopeOperationTypeDTO();
 			userRoleScopeOperationTypeDTO.setUuid(userRoleScopeOperationType.getUuid());
-			userRoleScopeOperationTypeDTO.setOperationTypeName(stockOperationType.get().getName());
-			userRoleScopeOperationTypeDTO.setOperationTypeUuid(stockOperationType.get().getUuid());
+			userRoleScopeOperationTypeDTO.setOperationTypeName(stockOperationType.getName());
+			userRoleScopeOperationTypeDTO.setOperationType(stockOperationType.getOperationType());
 			userRoleScopeOperationTypeDTO.setUserRoleScopeId(userRoleScopeOperationType.getUserRoleScope().getId());
 			result.add(userRoleScopeOperationTypeDTO);
 		}
@@ -291,16 +363,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		return dao.getStockOperationByUuid(uuid);
 	}
 	
-	public StockOperationType getStockOperationTypeByUuid(String uuid) {
-		return dao.getStockOperationTypeByUuid(uuid);
-	}
-	
 	public StockOperationType getStockOperationTypeByType(String type) {
-		return dao.getStockOperationTypeByType(type);
-	}
-	
-	public StockOperationTypeLocationScope getStockOperationTypeLocationScopeByUuid(String uuid) {
-		return dao.getStockOperationTypeLocationScopeByUuid(uuid);
+		return StockOperationType.fromOperationType(type);
 	}
 	
 	public UserRoleScopeOperationType getUserRoleScopeOperationTypeByUuid(String uuid) {
@@ -715,6 +779,23 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		return dao.getPartyByLocation(location);
 	}
 	
+	@Override
+	public Party getOrCreatePartyByLocation(Location location) {
+		if (location == null) {
+			return null;
+		}
+		Party party = dao.getPartyByLocation(location);
+		return party != null ? party : createParty(location);
+	}
+	
+	private Party createParty(Location location) {
+		Party party = new Party();
+		party.setLocation(location);
+		party.setCreator(Context.getAuthenticatedUser());
+		party.setDateCreated(new Date());
+		return dao.saveParty(party);
+	}
+	
 	public List<Party> getPartyListByLocations(Collection<Location> locations) {
 		return dao.getPartyListByLocations(locations);
 	}
@@ -748,7 +829,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	        StockOperationType stockOperationType, String stockManagementPrivilege) {
 		HashSet<RecordPrivilegeFilter> target = new HashSet<>();
 		List<Location> allLocations = Context.getLocationService().getAllLocations(true);
-		HashMap<String, Integer> operationTypes = new HashMap<>();
 		Set<Role> allRoles = user.getAllRoles();
 		List<PrivilegeScope> privilegeScopes = dao.getFlattenedUserRoleScopesByUser(user, allRoles, location,
 		    stockOperationType);
@@ -775,17 +855,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				if (!scopeLocation.isPresent())
 					continue;
 				recordPrivilegeFilter.setLocationId(scopeLocation.get().getId());
-				if (!operationTypes.containsKey(scope.getOperationTypeUuid())) {
-					StockOperationType stockOperationTypeEntity = getStockOperationTypeByUuid(scope.getOperationTypeUuid());
-					if (stockOperationTypeEntity != null) {
-						recordPrivilegeFilter.setOperationTypeId(stockOperationTypeEntity.getId());
-						operationTypes.putIfAbsent(scope.getOperationTypeUuid(), stockOperationTypeEntity.getId());
-					} else {
-						continue;
-					}
-				} else {
-					recordPrivilegeFilter.setOperationTypeId(operationTypes.get(scope.getOperationTypeUuid()));
-				}
+				recordPrivilegeFilter.setOperationType(scope.getStockOperationType());
 				target.add(recordPrivilegeFilter);
 			}
 		}
@@ -839,6 +909,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public List<PartyDTO> getAllParties() {
+		dao.getLocationsWithoutParty().forEach(this::createParty);
 		List<PartyDTO> partyDTOs = dao.getAllParties();
 		List<Location> locations = Context.getLocationService().getAllLocations();
 		for (PartyDTO partyDTO : partyDTOs) {
@@ -944,29 +1015,24 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		                .collect(Collectors.toList());
 		
 		List<UserRoleScopeOperationType> stockOperationTypesToAdd = new ArrayList<>();
-		List<StockOperationType> allStockOperationTypes = getAllStockOperationTypes();
 		for (UserRoleScopeOperationTypeDTO userRoleScopeOperationTypeDTO : delegate.getOperationTypes() == null
 		        ? Collections.<UserRoleScopeOperationTypeDTO> emptyList()
 		        : delegate.getOperationTypes()) {
-			Optional<StockOperationType> stockOperationType = allStockOperationTypes.stream()
-			        .filter(p -> p.getUuid().equalsIgnoreCase(userRoleScopeOperationTypeDTO.getOperationTypeUuid()))
-			        .findFirst();
-			if (!stockOperationType.isPresent()) {
+			StockOperationType stockOperationType = StockOperationType
+			        .fromOperationType(userRoleScopeOperationTypeDTO.getOperationType());
+			if (stockOperationType == null) {
 				invalidRequest(
 				    Context.getMessageSourceService().getMessage("stockmanagement.userrolescopes.operationtype.invalid"),
-				    userRoleScopeOperationTypeDTO.getOperationTypeUuid());
+				    userRoleScopeOperationTypeDTO.getOperationType());
 			} else {
 				Optional<UserRoleScopeOperationType> exisitingOperationType = userRoleScope
-				        .getUserRoleScopeOperationTypes() != null
-				                ? userRoleScope.getUserRoleScopeOperationTypes().stream()
-				                        .filter(p -> !p.getVoided() && p.getStockOperationType().getUuid()
-				                                .equalsIgnoreCase(userRoleScopeOperationTypeDTO.getOperationTypeUuid()))
-				                        .findAny()
+				        .getUserRoleScopeOperationTypes() != null ? userRoleScope.getUserRoleScopeOperationTypes().stream()
+				                .filter(p -> !p.getVoided() && p.getStockOperationType() == stockOperationType).findAny()
 				                : Optional.<UserRoleScopeOperationType> empty();
 				if (exisitingOperationType.isPresent())
 					continue;
 				UserRoleScopeOperationType userRoleScopeOperationType = new UserRoleScopeOperationType();
-				userRoleScopeOperationType.setStockOperationType(stockOperationType.get());
+				userRoleScopeOperationType.setStockOperationType(stockOperationType);
 				userRoleScopeOperationType.setCreator(Context.getAuthenticatedUser());
 				userRoleScopeOperationType.setDateCreated(new Date());
 				stockOperationTypesToAdd.add(userRoleScopeOperationType);
@@ -979,7 +1045,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		                .filter(
 		                    p -> !p.getVoided() && p.getStockOperationType() != null && delegate.getOperationTypes() != null
 		                            && !delegate.getOperationTypes().stream().anyMatch(
-		                                x -> x.getOperationTypeUuid().equalsIgnoreCase(p.getStockOperationType().getUuid())))
+		                                x -> p.getStockOperationType().getOperationType().equals(x.getOperationType())))
 		                .collect(Collectors.toList());
 		
 		saveUserRoleScope(userRoleScope);
@@ -1182,10 +1248,11 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			stockOperation.setStatus(StockOperationStatus.NEW);
 			stockOperation.setCreator(Context.getAuthenticatedUser());
 			stockOperation.setDateCreated(new Date());
-			stockOperationType = getStockOperationTypeByUuid(dto.getOperationTypeUuid());
+			stockOperationType = dto.getStockOperationType();
 			stockOperation.setStockOperationType(stockOperationType);
 			stockOperation.setLocked(false);
 		}
+		StockOperationTypeProcessor processor = stockOperationType.getProcessor();
 		
 		stockOperation.setApprovalRequired(dto.getApprovalRequired());
 		stockOperation.setOperationDate(dto.getOperationDate());
@@ -1228,8 +1295,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		
 		StockOperationLink stockOperationLink = null;
 		if (isNew) {
-			if (stockOperationType.canBeRelatedToRequisition()
-			        && !StringUtils.isBlank(dto.getRequisitionStockOperationUuid())) {
+			if (processor.canBeRelatedToRequisition() && !StringUtils.isBlank(dto.getRequisitionStockOperationUuid())) {
 				StockOperation parentStockOperation = getStockOperationByUuid(dto.getRequisitionStockOperationUuid());
 				if (parentStockOperation != null) {
 					stockOperationLink = new StockOperationLink();
@@ -1240,7 +1306,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 					throw new StockManagementException(messageSourceService
 					        .getMessage("stockmanagement.stockoperation.requisitionstocksperationnnotfound"));
 				}
-			} else if (StockOperationType.STOCK_ISSUE.equals(stockOperationType.getOperationType())
+			} else if (stockOperationType == StockOperationType.STOCK_ISSUE
 			        && !GlobalProperties.allowStockIssueWithoutRequisition()) {
 				throw new StockManagementException(messageSourceService
 				        .getMessage("stockmanagement.stockoperation.requisitionstocksperationnrequired"));
@@ -1314,7 +1380,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			if (isStockItemNew) {
 				item.setStockItem(stockItem);
 			}
-			if (stockOperationType.requiresBatchUuid()) {
+			if (processor.requiresBatchUuid()) {
 				StockBatch stockBatch = getStockBatchByUuid(itemDto.getStockBatchUuid());
 				if (stockBatch == null) {
 					throw new StockManagementException(String.format(
@@ -1322,7 +1388,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 					    itemDto.getStockBatchUuid()));
 				}
 				item.setStockBatch(stockBatch);
-			} else if (stockOperationType.requiresActualBatchInformation()) {
+			} else if (processor.requiresActualBatchInformation()) {
 				{
 					StockBatch stockBatch = findStockBatch(stockItem, itemDto.getBatchNo(), itemDto.getExpiration());
 					if (stockBatch == null) {
@@ -1350,12 +1416,12 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 						stockBatchMapping.putIfAbsent(item.getUuid(), stockBatch);
 					}
 				}
-				if (stockOperationType.canCapturePurchasePrice()) {
+				if (processor.canCapturePurchasePrice()) {
 					item.setPurchasePrice(itemDto.getPurchasePrice());
 				}
 			}
 			
-			if (isStockItemNew && stockOperationType.getOperationType().equals(StockOperationType.STOCK_ISSUE)) {
+			if (isStockItemNew && stockOperationType == StockOperationType.STOCK_ISSUE) {
 				if (itemDto.getQuantityRequested() != null) {
 					item.setQuantityRequested(itemDto.getQuantityRequested());
 					Optional<StockItemPackagingUOM> stockItemPackagingUOMOptional = preloadStockItemPackagingUOMs.stream()
@@ -1379,7 +1445,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		
 		dao.saveStockOperation(stockOperation);
 		if (isNew) {
-			stockOperation.setOperationNumber(String.format("%1s-%2s", stockOperationType.getAcronym(),
+			stockOperation.setOperationNumber(String.format("%1s-%2s", processor.getAcronym(),
 			    StringUtils.leftPad(Integer.toString(stockOperation.getId()), 4, '0')));
 			dao.saveStockOperation(stockOperation);
 		}
@@ -1456,7 +1522,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			throw new StockManagementException(
 			        messageSourceService.getMessage("stockmanagement.stockoperation.notupdateable"));
 		}
-		if (!stockOperation.getStockOperationType().userCanProcess(Context.getAuthenticatedUser(),
+		if (!stockOperation.getStockOperationType().getProcessor().userCanProcess(Context.getAuthenticatedUser(),
 		    stockOperation.getAtLocation())) {
 			throw new StockManagementException(
 			        messageSourceService.getMessage("stockmanagement.stockoperation.nopermission"));
@@ -1471,9 +1537,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public void submitStockOperation(StockOperationDTO stockOperationDTO) {
-		processStockOperationAction(stockOperationDTO, StockOperationAction.Action.SUBMIT, null,
-		    parameter1 -> new Pair<>(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE,
-		            StockOperationPrivelegeTarget.AtLocation));
+		processStockOperationAction(stockOperationDTO, StockOperationAction.Action.SUBMIT, null, parameter1 -> Pair
+		        .of(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE, StockOperationPrivelegeTarget.AtLocation));
 	}
 	
 	public void dispatchStockOperation(StockOperationDTO stockOperationDTO) {
@@ -1484,7 +1549,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			} else {
 				privelege = Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE;
 			}
-			return new Pair<>(privelege, StockOperationPrivelegeTarget.AtLocation);
+			return Pair.of(privelege, StockOperationPrivelegeTarget.AtLocation);
 		});
 	}
 	
@@ -1494,15 +1559,15 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			return;
 		StockOperation stockOperation = getStockOperationByUuid(stockOperationDTO.getUuid());
 		StockOperationType stockOperationType = stockOperation.getStockOperationType();
+		StockOperationTypeProcessor processor = stockOperationType.getProcessor();
 		MessageSourceService messageSourceService = Context.getMessageSourceService();
-		if (!stockOperationType.requiresDispatchAcknowledgement() || !stockOperation.canReceiveItems()) {
+		if (!processor.requiresDispatchAcknowledgement() || !stockOperation.canReceiveItems()) {
 			throw new StockManagementException(
 			        messageSourceService.getMessage("stockmanagement.stockoperation.cannotreceiveitems"));
 		}
 		
 		if (stockOperation.getDestination() == null || stockOperation.getDestination().getLocation() == null
-		        || !stockOperationType.userCanProcess(Context.getAuthenticatedUser(),
-		            stockOperation.getDestination().getLocation(),
+		        || !processor.userCanProcess(Context.getAuthenticatedUser(), stockOperation.getDestination().getLocation(),
 		            Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_RECEIVEITEMS)) {
 			throw new StockManagementException(
 			        messageSourceService.getMessage("stockmanagement.stockoperation.nopermission"));
@@ -1561,21 +1626,19 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				privelege = UUID.randomUUID().toString();
 				target = StockOperationPrivelegeTarget.AtLocation;
 			}
-			return new Pair<String, StockOperationPrivelegeTarget>(privelege, target);
+			return Pair.of(privelege, target);
 		});
 		
 	}
 	
 	public void approveStockOperation(StockOperationDTO stockOperationDTO) {
-		processStockOperationAction(stockOperationDTO, StockOperationAction.Action.APPROVE, null,
-		    parameter1 -> new Pair<>(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE,
-		            StockOperationPrivelegeTarget.AtLocation));
+		processStockOperationAction(stockOperationDTO, StockOperationAction.Action.APPROVE, null, parameter1 -> Pair
+		        .of(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE, StockOperationPrivelegeTarget.AtLocation));
 	}
 	
 	public void rejectStockOperation(StockOperationDTO stockOperationDTO, String reason) {
-		processStockOperationAction(stockOperationDTO, StockOperationAction.Action.REJECT, reason,
-		    parameter1 -> new Pair<>(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE,
-		            StockOperationPrivelegeTarget.AtLocation));
+		processStockOperationAction(stockOperationDTO, StockOperationAction.Action.REJECT, reason, parameter1 -> Pair
+		        .of(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE, StockOperationPrivelegeTarget.AtLocation));
 	}
 	
 	public void returnStockOperation(StockOperationDTO stockOperationDTO, String reason) {
@@ -1589,7 +1652,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				privelege = Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE;
 				target = StockOperationPrivelegeTarget.AtLocation;
 			}
-			return new Pair<String, StockOperationPrivelegeTarget>(privelege, target);
+			return Pair.of(privelege, target);
 		});
 	}
 	
@@ -1608,12 +1671,13 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				privelege = UUID.randomUUID().toString();
 				target = StockOperationPrivelegeTarget.AtLocation;
 			}
-			return new Pair<String, StockOperationPrivelegeTarget>(privelege, target);
+			return Pair.of(privelege, target);
 		});
 	}
 	
 	private void validateStockInventoryAfterOperation(StockOperation stockOperation, StockOperationType stockOperationType,
 	        MessageSourceService messageSourceService) {
+		StockOperationTypeProcessor processor = stockOperationType.getProcessor();
 		List<StockOperationItem> applicableStockOperationItems = stockOperation.getStockOperationItems().stream()
 		        .filter(p -> !p.getVoided()).collect(Collectors.toList());
 		List<StockItemInventorySearchFilter.ItemGroupFilter> itemsToSearch = applicableStockOperationItems.stream()
@@ -1628,7 +1692,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		
 		StockItemInventorySearchFilter searchFilter = new StockItemInventorySearchFilter();
 		searchFilter.setItemGroupFilters(itemsToSearch);
-		if (stockOperationType.getAllowExpiredBatchNumbers() != null && stockOperationType.getAllowExpiredBatchNumbers()) {
+		if (processor.getAllowExpiredBatchNumbers()) {
 			searchFilter.setRequireNonExpiredStockBatches(false);
 		}
 		List<StockItemInventory> stockItemInventories = dao.getStockItemInventory(searchFilter, null).getData();
@@ -1645,7 +1709,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			        .collect(Collectors.toList());
 			
 			BigDecimal batchEffect = itemGroupItems.stream()
-			        .map(p -> stockOperationType
+			        .map(p -> processor
 			                .getQuantityToApplyAtSource(p.getQuantity().multiply(p.getStockItemPackagingUOM().getFactor())))
 			        .reduce(BigDecimal.ZERO, BigDecimal::add);
 			
@@ -1704,7 +1768,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				errors.add(String.format(
 				    messageSourceService.getMessage("stockmanagement.stockoperation.itembatchbalancenegativeafteroperation"),
 				    stockItemName, stockOperationItem.getStockBatch().getBatchNo(),
-				    NumberFormatUtil.qtyDisplayFormat(displayUnitValue), displayUom));
+				    new DecimalFormat(ModuleConstants.QUANTITY_FORMAT).format(displayUnitValue), displayUom));
 			}
 		}
 		if (!errors.isEmpty()) {
@@ -1739,7 +1803,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			        .collect(Collectors.toList());
 			
 			BigDecimal expectedBalance = itemGroupItems.stream()
-			        .map(p -> stockOperationType
+			        .map(p -> stockOperationType.getProcessor()
 			                .getQuantityToApplyAtSource(p.getQuantity().multiply(p.getStockItemPackagingUOM().getFactor())))
 			        .reduce(BigDecimal.ZERO, BigDecimal::add);
 			
@@ -1826,6 +1890,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		synchronized (STOCK_OPERATION_PROCESSING_LOCK) {
 			MessageSourceService messageSourceService = Context.getMessageSourceService();
 			StockOperation stockOperation = getStockOperationByUuid(stockOperationDTO.getUuid());
+			StockOperationTypeProcessor processor = stockOperation.getStockOperationType().getProcessor();
 			if (action.equals(StockOperationAction.Action.SUBMIT)) {
 				if (!stockOperation.isUpdateable()) {
 					throw new StockManagementException(
@@ -1833,11 +1898,9 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				}
 			} else if (action.equals(StockOperationAction.Action.COMPLETE)) {
 				boolean canComplete = false;
-				if (stockOperation.isUpdateable()
-				        && !stockOperation.getStockOperationType().requiresDispatchAcknowledgement()) {
+				if (stockOperation.isUpdateable() && !processor.requiresDispatchAcknowledgement()) {
 					canComplete = true;
-				} else if (!stockOperation.isUpdateable()
-				        && stockOperation.getStockOperationType().requiresDispatchAcknowledgement()
+				} else if (!stockOperation.isUpdateable() && processor.requiresDispatchAcknowledgement()
 				        && stockOperation.getStatus().equals(StockOperationStatus.DISPATCHED)) {
 					canComplete = true;
 				}
@@ -1847,7 +1910,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				}
 			} else if (action.equals(StockOperationAction.Action.DISPATCH)) {
 				if (!((stockOperation.isUpdateable() || stockOperation.getStatus().equals(StockOperationStatus.SUBMITTED))
-				        && stockOperation.getStockOperationType().requiresDispatchAcknowledgement())) {
+				        && processor.requiresDispatchAcknowledgement())) {
 					throw new StockManagementException(
 					        messageSourceService.getMessage("stockmanagement.stockoperation.notdispatcheable"));
 				}
@@ -1869,7 +1932,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				}
 			} else if (action.equals(StockOperationAction.Action.APPROVE)) {
 				if (!(stockOperation.getStatus().equals(StockOperationStatus.SUBMITTED)
-				        && !stockOperation.getStockOperationType().requiresDispatchAcknowledgement())) {
+				        && !processor.requiresDispatchAcknowledgement())) {
 					throw new StockManagementException(
 					        messageSourceService.getMessage("stockmanagement.stockoperation.approvalactionnotallowed"));
 				}
@@ -1897,17 +1960,17 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				throw new StockManagementException(
 				        messageSourceService.getMessage("stockmanagement.stockoperation.nopermission"));
 			} else {
-				if (requiredPrivilege.getValue2().equals(StockOperationPrivelegeTarget.AtLocation)) {
+				if (requiredPrivilege.getRight().equals(StockOperationPrivelegeTarget.AtLocation)) {
 					location = stockOperation.getAtLocation();
-				} else if (requiredPrivilege.getValue2().equals(StockOperationPrivelegeTarget.Destination)) {
+				} else if (requiredPrivilege.getRight().equals(StockOperationPrivelegeTarget.Destination)) {
 					location = stockOperation.getDestination().getLocation();
-				} else if (requiredPrivilege.getValue2().equals(StockOperationPrivelegeTarget.Source)) {
+				} else if (requiredPrivilege.getRight().equals(StockOperationPrivelegeTarget.Source)) {
 					location = stockOperation.getSource().getLocation();
 				}
 			}
 			
-			if (location == null || !stockOperationType.userCanProcess(Context.getAuthenticatedUser(), location,
-			    requiredPrivilege.getValue1())) {
+			if (location == null
+			        || !processor.userCanProcess(Context.getAuthenticatedUser(), location, requiredPrivilege.getLeft())) {
 				throw new StockManagementException(
 				        messageSourceService.getMessage("stockmanagement.stockoperation.nopermission"));
 			}
@@ -1916,14 +1979,14 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			if (action == StockOperationAction.Action.SUBMIT
 			        || (stockOperation.isUpdateable() && (action.equals(StockOperationAction.Action.COMPLETE)
 			                || action.equals(StockOperationAction.Action.DISPATCH)))) {
-				if (!stockOperationType.isQuantityOptional()) {
-					if (stockOperationType.shouldVerifyNegativeStockAmountsAtSource()
+				if (!processor.isQuantityOptional()) {
+					if (processor.shouldVerifyNegativeStockAmountsAtSource()
 					        && !GlobalProperties.getNegativeStockBalanceAllowed() && stockOperation.getSource() != null
 					        && stockOperation.getSource().getLocation() != null) {
 						validateStockInventoryAfterOperation(stockOperation, stockOperationType, messageSourceService);
 					}
 					
-					if (StockOperationType.STOCKTAKE.equals(stockOperationType.getOperationType())) {
+					if (stockOperationType == StockOperationType.STOCKTAKE) {
 						reservedTransactions = calculateStockIssueAdjustments(stockOperation, stockOperationType,
 						    messageSourceService);
 					}
@@ -1934,31 +1997,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			    reservedTransactions);
 		}
 		
-		boolean notify = false;
-		switch (action) {
-			case SUBMIT:
-				notify = stockOperationType.getNotifySubmitted();
-				break;
-			case APPROVE:
-				notify = stockOperationType.getNotifyApproved();
-				break;
-			case DISPATCH:
-				notify = stockOperationType.getNotifyDispatched();
-				break;
-			case RETURN:
-				notify = stockOperationType.getNotifyReturned();
-				break;
-			case REJECT:
-				notify = stockOperationType.getNotifyRejected();
-				break;
-			case COMPLETE:
-				notify = stockOperationType.getNotifyCompleted();
-				break;
-			case CANCEL:
-				notify = stockOperationType.getNotifyCancelled();
-				break;
-		}
-		if (notify) {
+		if (stockOperationType.getProcessor().notifiesOn(action)) {
 			try {
 				StockOperationNotificationTask stockOperationNotificationTask = new StockOperationNotificationTask(
 				        stockOperationDTO.getUuid(), action, reason, Context.getAuthenticatedUser().getUserId());
@@ -1973,11 +2012,12 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	public void processStockOperationAction(StockOperationAction.Action action, String reason, StockOperation stockOperation,
 	        StockOperationType stockOperationType, MessageSourceService messageSourceService,
 	        List<ReservedTransaction> reservedTransactions) {
+		StockOperationTypeProcessor processor = stockOperationType.getProcessor();
 		if (action.equals(StockOperationAction.Action.SUBMIT)
 		        || (stockOperation.isUpdateable() && (action.equals(StockOperationAction.Action.COMPLETE)
 		                || action.equals(StockOperationAction.Action.DISPATCH)))) {
-			if (!stockOperationType.isQuantityOptional()) {
-				if (StockOperationType.STOCKTAKE.equals(stockOperationType.getOperationType())) {
+			if (!processor.isQuantityOptional()) {
+				if (stockOperationType == StockOperationType.STOCKTAKE) {
 					// reserved transactions
 					for (ReservedTransaction tx : reservedTransactions) {
 						stockOperation.addReservedTransaction(tx);
@@ -2015,9 +2055,9 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				stockOperation.setDispatchedDate(new Date());
 			}
 			
-			stockOperationType.onPending(stockOperation);
+			processor.onPending(stockOperation);
 			if (action == StockOperationAction.Action.COMPLETE) {
-				stockOperationType.onCompleted(stockOperation);
+				processor.onCompleted(stockOperation);
 			}
 		} else if (action == StockOperationAction.Action.DISPATCH) {
 			resetDispatchedQuantities(stockOperation);
@@ -2035,7 +2075,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			stockOperation.setChangedBy(Context.getAuthenticatedUser());
 			stockOperation.setDateChanged(new Date());
 			
-			stockOperationType.onCompleted(stockOperation);
+			processor.onCompleted(stockOperation);
 			
 		} else if (action == StockOperationAction.Action.APPROVE) {
 			stockOperation.setCompletedBy(Context.getAuthenticatedUser());
@@ -2044,7 +2084,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			stockOperation.setChangedBy(Context.getAuthenticatedUser());
 			stockOperation.setDateChanged(new Date());
 			
-			stockOperationType.onCompleted(stockOperation);
+			processor.onCompleted(stockOperation);
 		} else if (action == StockOperationAction.Action.RETURN) {
 			stockOperation.setLocked(false);
 			stockOperation.setReturnedBy(Context.getAuthenticatedUser());
@@ -2054,7 +2094,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			stockOperation.setChangedBy(Context.getAuthenticatedUser());
 			stockOperation.setDateChanged(new Date());
 			
-			stockOperationType.onCancelled(stockOperation);
+			processor.onCancelled(stockOperation);
 		} else if (action == StockOperationAction.Action.REJECT) {
 			stockOperation.setRejectedBy(Context.getAuthenticatedUser());
 			stockOperation.setStatus(StockOperationStatus.REJECTED);
@@ -2063,7 +2103,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			stockOperation.setChangedBy(Context.getAuthenticatedUser());
 			stockOperation.setDateChanged(new Date());
 			
-			stockOperationType.onCancelled(stockOperation);
+			processor.onCancelled(stockOperation);
 		} else if (action == StockOperationAction.Action.CANCEL) {
 			stockOperation.setCancelledBy(Context.getAuthenticatedUser());
 			stockOperation.setStatus(StockOperationStatus.CANCELLED);
@@ -2072,7 +2112,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			stockOperation.setChangedBy(Context.getAuthenticatedUser());
 			stockOperation.setDateChanged(new Date());
 			
-			stockOperationType.onCancelled(stockOperation);
+			processor.onCancelled(stockOperation);
 		}
 		dao.saveStockOperation(stockOperation);
 	}
@@ -2116,7 +2156,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				        messageSourceService.getMessage("stockmanagement.dispenseoperation.locationrequired"));
 			}
 			processingInfo.setLocation(location);
-			processingInfo.setParty(getPartyByLocation(location));
+			processingInfo.setParty(Context.getService(StockManagementService.class).getOrCreatePartyByLocation(location));
 			
 			StockItem stockItem = null;
 			if (!StringUtils.isBlank(dispenseRequest.getStockItemUuid())) {
@@ -2324,10 +2364,10 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 						}
 						
 						errors.add(String.format(
-						    messageSourceService.getMessage(
-						        "stockmanagement.stockoperation.itembatchbalancenegativeafteroperation"),
-						    stockItemName, stockBatch.getBatchNo(), NumberFormatUtil.qtyDisplayFormat(displayUnitValue),
-						    displayUom));
+						    messageSourceService
+						            .getMessage("stockmanagement.stockoperation.itembatchbalancenegativeafteroperation"),
+						    stockItemName, stockBatch.getBatchNo(),
+						    new DecimalFormat(ModuleConstants.QUANTITY_FORMAT).format(displayUnitValue), displayUom));
 					}
 				}
 				if (!errors.isEmpty()) {
@@ -2457,18 +2497,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			if (filter.getTotalBy() != null) {
 				switch (filter.getTotalBy()) {
 					case LocationStockItem:
-						result.setTotals(result.getData().stream()
-						        .collect(Collectors.groupingBy(p -> new Pair<>(p.getPartyId(), p.getStockItemId())))
-						        .entrySet().stream().map(p -> {
-							        StockItemInventory stockItemInventory = new StockItemInventory();
-							        StockItemInventory inventory = p.getValue().get(0);
-							        stockItemInventory.setPartyId(inventory.getPartyId());
-							        stockItemInventory.setLocationUuid(inventory.getLocationUuid());
-							        stockItemInventory.setStockItemId(inventory.getStockItemId());
-							        stockItemInventory.setQuantity(p.getValue().stream().map(x -> x.getQuantity())
-							                .reduce(BigDecimal.ZERO, BigDecimal::add));
-							        return stockItemInventory;
-						        }).collect(Collectors.toList()));
+						result.setTotals(totalByLocationStockItem(result.getData()));
 						break;
 					case LocationStockItemBatchNo:
 						result.setTotals(result.getData());
@@ -2811,10 +2840,10 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				        long count = locations.stream().filter(
 				            x -> x.getParentLocation() != null && x.getParentLocation().getUuid().equals(p.getUuid()))
 				                .count();
-				        return new Pair<String, Long>(p.getName(), count);
-			        }).sorted((p1, p2) -> p2.getValue2().compareTo(p1.getValue2())).findFirst();
+				        return Pair.of(p.getName(), count);
+			        }).sorted((p1, p2) -> p2.getRight().compareTo(p1.getRight())).findFirst();
 			if (topLocation.isPresent()) {
-				healthCenterName = topLocation.get().getValue1();
+				healthCenterName = topLocation.get().getLeft();
 			} else {
 				healthCenterName = "NOT SET";
 			}
@@ -2865,9 +2894,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			dao.deleteParty(party);
 		}
 		
-		// remove the location tree notes related to this location
-		dao.deleteLocationTreeNodes(location.getId());
-		
 		if (locationTags != null) {
 			locationTags.stream().collect(Collectors.toList()).forEach(p -> location.removeTag(p));
 			locationService.saveLocation(location);
@@ -2893,7 +2919,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			return;
 		
 		String emailToNotity = GlobalProperties.getStockOperationNotificationEmail();
-		if (!org.openmrs.module.stockmanagement.api.utils.StringUtils.isValidEmail(emailToNotity)) {
+		if (!isValidEmail(emailToNotity)) {
 			emailToNotity = null;
 		}
 		String roleToNotify = GlobalProperties.getStockOperationNotificationRole();
@@ -3005,7 +3031,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		basicInfo.append(String.format(
 		    "<tr><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'><b>%1$s:</b></td><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'>%2$s</td>",
 		    messageSourceService.getMessage("stockmanagement.stockoperation.notification.operationdate"),
-		    DateUtil.formatDDMMMyyyy(stockOperationDTO.getOperationDate())));
+		    stockOperationDTO.getOperationDate() == null ? null
+		            : DateFormatUtils.format(stockOperationDTO.getOperationDate(), "dd-MMM-yyyy")));
 		basicInfo.append(String.format(
 		    "<tr><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'><b>%1$s:</b></td><td style='padding: 0.2rem 0.5rem; font-size: 95%%;'>%2$s</td>",
 		    messageSourceService.getMessage("stockmanagement.stockoperation.notification.responsibleperson"),
@@ -3218,13 +3245,36 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		dao.saveBatchJob(batchJob);
 	}
 	
+	/**
+	 * Sums the rows per location and stock item, in the order each pair first appears in the rows, so
+	 * the order doesn't depend on how the grouping key hashes.
+	 */
+	private static List<StockItemInventory> totalByLocationStockItem(List<StockItemInventory> rows) {
+		return rows.stream().collect(
+		    Collectors.groupingBy(p -> Pair.of(p.getPartyId(), p.getStockItemId()), LinkedHashMap::new, Collectors.toList()))
+		        .values().stream().map(group -> {
+			        StockItemInventory stockItemInventory = new StockItemInventory();
+			        StockItemInventory inventory = group.get(0);
+			        stockItemInventory.setPartyId(inventory.getPartyId());
+			        stockItemInventory.setLocationUuid(inventory.getLocationUuid());
+			        stockItemInventory.setStockItemId(inventory.getStockItemId());
+			        stockItemInventory
+			                .setQuantity(group.stream().map(x -> x.getQuantity()).reduce(BigDecimal.ZERO, BigDecimal::add));
+			        return stockItemInventory;
+		        }).collect(Collectors.toList());
+	}
+	
+	private static boolean isValidEmail(String email) {
+		return email != null && EMAIL_PATTERN.matcher(email).matches();
+	}
+	
 	public String getUserEmailAddress(User user) {
 		String emailAddress = dao.getUserEmail(user.getId());
-		if (!org.openmrs.module.stockmanagement.api.utils.StringUtils.isValidEmail(emailAddress)) {
+		if (!isValidEmail(emailAddress)) {
 			emailAddress = user.getUserProperty(OpenmrsConstants.USER_PROPERTY_NOTIFICATION_ADDRESS);
-			if (!org.openmrs.module.stockmanagement.api.utils.StringUtils.isValidEmail(emailAddress)) {
+			if (!isValidEmail(emailAddress)) {
 				emailAddress = user.getUsername();
-				if (!org.openmrs.module.stockmanagement.api.utils.StringUtils.isValidEmail(emailAddress)) {
+				if (!isValidEmail(emailAddress)) {
 					return null;
 				}
 			}
@@ -3348,7 +3398,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			
 			StockOperation stockOperation = dao.getStockOperationByUuid(stockOperationDTO.getUuid());
 			StockOperationType stockOperationType = stockOperation.getStockOperationType();
-			if (!stockOperationType.requiresActualBatchInformation()) {
+			if (!stockOperationType.getProcessor().requiresActualBatchInformation()) {
 				invalidRequest("stockmanagement.stockoperation.updatebatchnumbersnotsupported");
 			}
 			
@@ -3380,7 +3430,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 					invalidRequestWithKey("stockmanagement.stockoperation.batchnorequired", index.toString());
 				}
 				
-				if (batchNumber.getExpiration() != null && !batchNumber.getExpiration().after(DateUtil.today())) {
+				if (batchNumber.getExpiration() != null
+				        && !batchNumber.getExpiration().after(OpenmrsUtil.firstSecondOfDay(new Date()))) {
 					invalidRequestWithKey("stockmanagement.stockoperation.expirydateinpast", index.toString());
 				}
 				

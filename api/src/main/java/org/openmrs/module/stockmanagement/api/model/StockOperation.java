@@ -9,10 +9,25 @@
  */
 package org.openmrs.module.stockmanagement.api.model;
 
-import org.openmrs.*;
+import org.openmrs.BaseChangeableOpenmrsData;
+import org.openmrs.Concept;
+import org.openmrs.Location;
+import org.openmrs.User;
 
 import java.io.Serializable;
-import javax.persistence.*;
+import javax.persistence.CascadeType;
+import javax.persistence.Column;
+import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
+import javax.persistence.FetchType;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
+import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
+import javax.persistence.OneToMany;
+import javax.persistence.Table;
 import java.util.Date;
 import java.util.Set;
 
@@ -132,9 +147,8 @@ public class StockOperation extends BaseChangeableOpenmrsData implements Seriali
 	@OneToMany(mappedBy = "stockOperation", cascade = CascadeType.ALL)
 	private Set<ReservedTransaction> reservedTransactions;
 	
-	//bi-directional many-to-one association to StockOperationType
-	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "operation_type_id")
+	@Enumerated(EnumType.STRING)
+	@Column(name = "operation_type", nullable = false, length = 50)
 	private StockOperationType stockOperationType;
 	
 	//bi-directional many-to-one association to StockOperationItem
@@ -406,8 +420,7 @@ public class StockOperation extends BaseChangeableOpenmrsData implements Seriali
 	public ReservedTransaction addReservedTransaction(ReservedTransaction reservedTransaction) {
 		getReservedTransactions().add(reservedTransaction);
 		reservedTransaction.setStockOperation(this);
-		reservedTransaction.setIsAvailable(getStockOperationType().getAvailableWhenReserved() != null
-		        && getStockOperationType().getAvailableWhenReserved());
+		reservedTransaction.setIsAvailable(getStockOperationType().getProcessor().getAvailableWhenReserved());
 		return reservedTransaction;
 	}
 	
