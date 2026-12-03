@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.api.ValidationException;
-import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobType;
 import org.openmrs.module.stockmanagement.api.reporting.Report;
 import org.openmrs.web.test.jupiter.BaseModuleWebContextSensitiveTest;
@@ -32,7 +32,7 @@ public class BatchJobResourceTest extends BaseModuleWebContextSensitiveTest {
 	
 	@Test
 	public void save_shouldRejectABatchJobWithoutABatchJobType() {
-		BatchJobDTO dto = new BatchJobDTO();
+		BatchJob dto = new BatchJob();
 		
 		ValidationException exception = assertThrows(ValidationException.class, () -> resource.save(dto));
 		
@@ -41,7 +41,7 @@ public class BatchJobResourceTest extends BaseModuleWebContextSensitiveTest {
 	
 	@Test
 	public void save_shouldReportMalformedParameterNamesWithAResolvedMessage() {
-		BatchJobDTO dto = new BatchJobDTO();
+		BatchJob dto = new BatchJob();
 		dto.setBatchJobType(BatchJobType.Report);
 		dto.setDescription("Test report");
 		dto.setParameters("param.report=" + Report.getAllReports().get(0).getSystemName() + "\ninvalid=value");

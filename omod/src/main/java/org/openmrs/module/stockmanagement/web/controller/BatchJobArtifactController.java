@@ -22,6 +22,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.openmrs.api.APIAuthenticationException;
+import org.openmrs.module.webservices.rest.web.response.ObjectNotFoundException;
+import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
 
 import javax.servlet.http.HttpServletResponse;
 import java.io.File;
@@ -30,7 +33,7 @@ import org.apache.commons.lang3.time.DateFormatUtils;
 
 @Controller("stockmanagement.BatchJobArtifactController")
 @RequestMapping("/rest/" + RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID + "/batchjobartifact")
-public class BatchJobArtifactController {
+public class BatchJobArtifactController extends BaseRestController {
 	
 	@RequestMapping(method = RequestMethod.GET)
 	public void getArtifact(@RequestParam(value = "id", required = true) String batchJobUuid,
@@ -38,17 +41,13 @@ public class BatchJobArtifactController {
 	        throws IOException {
 		boolean authenticated = Context.isAuthenticated();
 		if (!authenticated) {
-			response.setContentType("text/plain");
-			response.getOutputStream().print(Context.getMessageSourceService().getMessage("stockmanagement.authrequired"));
-			return;
+			throw new APIAuthenticationException(
+			        Context.getMessageSourceService().getMessage("stockmanagement.authrequired"));
 		}
 		StockManagementService stockManagementService = Context.getService(StockManagementService.class);
 		BatchJob batchJob = stockManagementService.getBatchJobByUuid(batchJobUuid);
 		if (batchJob == null) {
-			response.setStatus(404);
-			response.setContentType("text/plain");
-			response.getOutputStream().print("Artifact not found");
-			return;
+			throw new ObjectNotFoundException();
 		}
 		
 		boolean hasAccess = true;
@@ -62,17 +61,13 @@ public class BatchJobArtifactController {
 		}
 		
 		if (!hasAccess) {
-			response.setContentType("text/plain");
-			response.getOutputStream().print(Context.getMessageSourceService().getMessage("stockmanagement.notauthorised"));
-			return;
+			throw new APIAuthenticationException(
+			        Context.getMessageSourceService().getMessage("stockmanagement.notauthorised"));
 		}
 		
 		File pathToResource = new File(FileUtil.getBatchJobFolder(), batchJob.getUuid());
 		if (!pathToResource.exists()) {
-			response.setStatus(404);
-			response.setContentType("text/plain");
-			response.getOutputStream().print("Artifact file not found");
-			return;
+			throw new ObjectNotFoundException();
 		}
 		
 		String contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;

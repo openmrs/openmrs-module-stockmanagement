@@ -166,6 +166,37 @@ public class DaoBase {
 		return createPagingQuery(pagingInfo, dtoClass, query, order, parameters, parametersWithList).list();
 	}
 	
+	@SuppressWarnings({ "unchecked" })
+	protected <T> List<T> executeOffsetQuery(StringBuilder query, String order, Integer startIndex, Integer limit,
+	        IPagingInfo pagingInfo, HashMap<String, Object> parameters, HashMap<String, Collection> parametersWithList) {
+		if (limit != null && pagingInfo != null) {
+			Query countQuery = getSession().createQuery(getCountQuery(query.toString()));
+			bindParameters(countQuery, parameters, parametersWithList);
+			Long count = (Long) countQuery.uniqueResult();
+			pagingInfo.setTotalRecordCount(count == null ? 0 : count);
+		}
+		Query dataQuery = getSession().createQuery(order == null ? query.toString() : query + order);
+		bindParameters(dataQuery, parameters, parametersWithList);
+		if (limit != null) {
+			// startIndex is a row offset, not a page number
+			dataQuery.setFirstResult(startIndex == null ? 0 : startIndex);
+			dataQuery.setMaxResults(limit);
+		}
+		return dataQuery.list();
+	}
+	
+	private void bindParameters(Query query, HashMap<String, Object> parameters,
+	        HashMap<String, Collection> parametersWithList) {
+		if (parameters != null) {
+			for (Map.Entry<String, Object> entry : parameters.entrySet())
+				query.setParameter(entry.getKey(), entry.getValue());
+		}
+		if (parametersWithList != null) {
+			for (Map.Entry<String, Collection> entry : parametersWithList.entrySet())
+				query.setParameterList(entry.getKey(), entry.getValue());
+		}
+	}
+	
 	protected void loadPagingTotal(IPagingInfo pagingInfo, StringBuilder query, HashMap<String, Object> parameters,
 	        HashMap<String, Collection> parametersWithList) {
 		if (pagingInfo != null && pagingInfo.getPageIndex() != null && pagingInfo.getPageSize() != null
