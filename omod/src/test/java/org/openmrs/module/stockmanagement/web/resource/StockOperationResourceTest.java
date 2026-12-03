@@ -54,10 +54,6 @@ public class StockOperationResourceTest {
 		};
 		service = mock(StockManagementService.class);
 		resource.setStockManagementService(service);
-		StockOperationType operationType = new StockOperationType();
-		operationType.setOperationType(StockOperationType.STOCK_ISSUE);
-		operationType.setAllowBatchInfoUpdate(false);
-		when(service.getStockOperationTypeByUuid(any())).thenReturn(operationType);
 	}
 	
 	@Test
@@ -116,8 +112,7 @@ public class StockOperationResourceTest {
 	private static StockOperationDTO operation(StockOperationStatus status) {
 		StockOperationDTO operation = new StockOperationDTO();
 		operation.setUuid("operation-uuid");
-		operation.setOperationTypeUuid("operation-type-uuid");
-		operation.setOperationType(StockOperationType.STOCK_ISSUE);
+		operation.setStockOperationType(StockOperationType.STOCK_ISSUE);
 		operation.setStatus(status);
 		operation.setLocked(true);
 		operation.setVoided(false);
