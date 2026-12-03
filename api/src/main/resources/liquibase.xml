@@ -2664,363 +2664,6 @@
     </preConditions>
     <addForeignKeyConstraint baseColumnNames="stock_source_id" baseTableName="stockmgmt_party" constraintName="stockmgmt_party_stock_source_fk" referencedColumnNames="stock_source_id" referencedTableName="stockmgmt_stock_source" />
   </changeSet>
-  <changeSet id="stockmanagement-1758855877841-225" author="dev">
-    <preConditions onFail="MARK_RAN">
-      <dbms type="mysql" />
-    </preConditions>
-    <comment>
-            Creating trigger stockmgmt_location_after_insert on location table
-        </comment>
-    <sql splitStatements="true" endDelimiter="\$\$"><![CDATA[
-DROP TRIGGER IF EXISTS `stockmgmt_location_after_insert`;
-$$
-CREATE TRIGGER `stockmgmt_location_after_insert` AFTER INSERT ON `location`
-FOR EACH ROW
-BEGIN
-	INSERT INTO stockmgmt_location_tree (parent_location_id, child_location_id, depth, uuid)
-    VALUES (NEW.location_id, NEW.location_id, 0, uuid());
-
-	INSERT INTO stockmgmt_location_tree (parent_location_id, child_location_id, depth, uuid)
-    SELECT x.parent_location_id, NEW.location_id, x.depth + 1, uuid()
-    FROM stockmgmt_location_tree x
-    WHERE x.child_location_id = NEW.parent_location;
-
-    INSERT INTO stockmgmt_party(location_id, creator, date_created, uuid)
-    VALUES(NEW.location_id,NEW.creator, NEW.date_created, uuid());
-END
-$$
-            ]]></sql>
-    <rollback>
-            DROP TRIGGER IF EXISTS `stockmgmt_location_after_insert`;
-        </rollback>
-  </changeSet>
-  <changeSet id="stockmanagement-1758855877841-226" author="dev">
-    <validCheckSum>9:296a77f0141c52a9db4440239df7aa28</validCheckSum>
-    <preConditions onFail="CONTINUE">
-      <dbms type="postgresql" />
-    </preConditions>
-    <comment>
-            Creating trigger stockmgmt_location_after_insert on location table
-        </comment>
-    <sql splitStatements="false"><![CDATA[
-DROP TRIGGER IF EXISTS stockmgmt_location_after_insert ON location;
-
-DROP FUNCTION IF EXISTS stockmgmt_location_after_insert();
-
-CREATE OR REPLACE FUNCTION stockmgmt_location_after_insert()
-    RETURNS trigger
-    LANGUAGE 'plpgsql'
-AS $BODY$
-
-DECLARE
-
-BEGIN
-
-    INSERT INTO stockmgmt_location_tree (parent_location_id, child_location_id, depth, uuid) VALUES (NEW.location_id, NEW.location_id, 0,uuid_generate_v4());
-    INSERT INTO stockmgmt_location_tree (parent_location_id, child_location_id, depth, uuid) SELECT x.parent_location_id, NEW.location_id, x.depth + 1,uuid_generate_v4() FROM stockmgmt_location_tree x WHERE x.child_location_id = NEW.parent_location;
-    INSERT INTO stockmgmt_party(location_id, creator, date_created, uuid) VALUES(NEW.location_id,NEW.creator, NEW.date_created, uuid_generate_v4());
-
-    RETURN NEW;
-
-END;
-
-$BODY$;
-
-CREATE TRIGGER stockmgmt_location_after_insert
-    AFTER INSERT
-    ON location
-    FOR EACH ROW
-    EXECUTE FUNCTION stockmgmt_location_after_insert();
-            ]]></sql>
-    <rollback>
-            DROP TRIGGER IF EXISTS stockmgmt_location_after_insert ON location;
-            DROP FUNCTION IF EXISTS stockmgmt_location_after_insert();
-        </rollback>
-  </changeSet>
-  <changeSet id="stockmanagement-1758855877841-227" author="dev">
-    <preConditions onFail="MARK_RAN">
-      <dbms type="mysql" />
-    </preConditions>
-    <comment>
-            Creating trigger stockmgmt_location_before_update on location table
-        </comment>
-    <sql splitStatements="true" endDelimiter="\$\$"><![CDATA[
-DROP TRIGGER IF EXISTS `stockmgmt_location_before_update`;
-$$
-CREATE TRIGGER `stockmgmt_location_before_update` BEFORE UPDATE ON `location` FOR EACH ROW
-BEGIN
-	IF (NEW.location_id <> OLD.location_id) THEN
-		SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Changing ids is forbidden';
-	END IF;
-    IF (NEW.parent_location IS NOT NULL AND (OLD.parent_location <> NEW.parent_location OR  OLD.parent_location IS NULL)) THEN
-		IF EXISTS(SELECT 1 FROM stockmgmt_location_tree WHERE (parent_location_id = NEW.location_id) AND (child_location_id = NEW.parent_location))=1 THEN
-			SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Update blocked because it would create loop in tree';
-		END IF;
-
-    END IF;
-END
-$$
-            ]]></sql>
-    <rollback>
-            DROP TRIGGER IF EXISTS `stockmgmt_location_before_update`;
-        </rollback>
-  </changeSet>
-  <changeSet id="stockmanagement-1758855877841-228" author="dev">
-    <validCheckSum>9:ab0ab7c6f1b967a0805309d0b929b468</validCheckSum>
-    <preConditions onFail="MARK_RAN">
-      <and>
-        <dbms type="postgresql" />
-      </and>
-    </preConditions>
-    <comment>
-            Creating trigger stockmgmt_location_before_update on location table
-        </comment>
-    <sql splitStatements="false"><![CDATA[
-DROP TRIGGER IF EXISTS stockmgmt_location_before_update ON location;
-
-DROP FUNCTION IF EXISTS stockmgmt_location_before_update();
-
-CREATE OR REPLACE FUNCTION stockmgmt_location_before_update()
-    RETURNS trigger
-    LANGUAGE 'plpgsql'
-AS $BODY$
-
-DECLARE
-
-BEGIN
-
-    IF NEW.location_id <> OLD.location_id THEN
-
-        RAISE EXCEPTION 'Changing ids is forbidden.';
-
-    END IF;
-
-    IF NOT OLD.parent_location IS DISTINCT FROM NEW.parent_location THEN
-
-        RETURN NEW;
-
-    END IF;
-
-    IF NEW.parent_location IS NULL THEN
-
-        RETURN NEW;
-
-    END IF;
-
-    PERFORM 1 FROM stockmgmt_location_tree WHERE ( parent_location_id, child_location_id ) = ( NEW.location_id, NEW.parent_location );
-
-    IF FOUND THEN
-
-        RAISE EXCEPTION 'Update blocked, because it would create loop in tree.';
-
-    END IF;
-
-    RETURN NEW;
-
-END;
-
-$BODY$;
-
-CREATE TRIGGER stockmgmt_location_before_update
-    BEFORE UPDATE
-    ON public.location
-    FOR EACH ROW
-    EXECUTE FUNCTION public.stockmgmt_location_before_update();
-            ]]></sql>
-    <rollback>
-            DROP TRIGGER IF EXISTS stockmgmt_location_before_update ON location;
-            DROP FUNCTION IF EXISTS stockmgmt_location_before_update();
-        </rollback>
-  </changeSet>
-  <changeSet id="stockmanagement-1758855877841-229" author="dev">
-    <preConditions onFail="MARK_RAN">
-      <dbms type="mysql" />
-    </preConditions>
-    <comment>
-            Creating trigger stockmgmt_location_after_update on location table
-        </comment>
-    <sql splitStatements="true" endDelimiter="\$\$"><![CDATA[
-DROP TRIGGER IF EXISTS `stockmgmt_location_after_update`;
-$$
-CREATE TRIGGER `stockmgmt_location_after_update` AFTER UPDATE ON `location`
-FOR EACH ROW
-BEGIN
-	IF  ((OLD.parent_location IS NULL AND NEW.parent_location IS NOT NULL) OR (OLD.parent_location IS NOT NULL AND NEW.parent_location IS NULL) OR (OLD.parent_location IS NOT NULL AND NEW.parent_location IS NOT NULL AND OLD.parent_location <> NEW.parent_location)) THEN
-		IF OLD.parent_location IS NOT NULL THEN
-			DELETE FROM stockmgmt_location_tree WHERE stockmgmt_location_tree_id in (
-				SELECT stockmgmt_location_tree_id FROM (
-				SELECT  distinct  r2.stockmgmt_location_tree_id
-				FROM stockmgmt_location_tree r1
-				JOIN stockmgmt_location_tree r2 on r1.child_location_id = r2.child_location_id
-				WHERE r1.parent_location_id = NEW.location_id AND r2.depth > r1.depth
-                ) ids_to_delete
-			);
-		END IF;
-		IF NEW.parent_location IS NOT NULL THEN
-			INSERT INTO stockmgmt_location_tree (parent_location_id, child_location_id, depth, uuid)
-			SELECT r1.parent_location_id, r2.child_location_id, r1.depth + r2.depth + 1, uuid()
-			FROM stockmgmt_location_tree r1, stockmgmt_location_tree r2
-			WHERE r1.child_location_id = NEW.parent_location AND
-				r2.parent_location_id = NEW.location_id;
-		END IF;
-    END IF;
-END
-$$
-            ]]></sql>
-    <rollback>
-            DROP TRIGGER IF EXISTS `stockmgmt_location_after_update`;
-        </rollback>
-  </changeSet>
-  <changeSet id="stockmanagement-1758855877841-230" author="dev">
-    <preConditions onFail="MARK_RAN">
-      <and>
-        <dbms type="postgresql" />
-      </and>
-    </preConditions>
-    <comment>
-            Creating trigger stockmgmt_location_after_update on location table
-        </comment>
-    <sql splitStatements="false"><![CDATA[
-DROP TRIGGER IF EXISTS stockmgmt_location_after_update ON location;
-
-DROP FUNCTION IF EXISTS stockmgmt_location_after_update();
-
-CREATE OR REPLACE FUNCTION stockmgmt_location_after_update()
-    RETURNS trigger
-    LANGUAGE 'plpgsql'
-AS $BODY$
-
-DECLARE
-
-BEGIN
-
-    IF NOT OLD.parent_location IS DISTINCT FROM NEW.parent_location THEN
-
-        RETURN NEW;
-
-    END IF;
-
-    IF OLD.parent_location IS NOT NULL THEN
-
-        DELETE FROM stockmgmt_location_tree WHERE stockmgmt_location_tree_id in (
-
-            SELECT r2.stockmgmt_location_tree_id FROM stockmgmt_location_tree r1 join stockmgmt_location_tree r2 on r1.child_location_id = r2.child_location_id
-
-            WHERE r1.parent_location_id = NEW.location_id AND r2.depth > r1.depth
-
-        );
-
-    END IF;
-
-    IF NEW.parent_location IS NOT NULL THEN
-
-        INSERT INTO stockmgmt_location_tree (parent_location_id, child_location_id, depth, uuid)
-
-            SELECT r1.parent_location_id, r2.child_location_id, r1.depth + r2.depth + 1, uuid_generate_v4()
-
-        FROM
-
-            stockmgmt_location_tree r1,
-
-            stockmgmt_location_tree r2
-
-        WHERE
-
-            r1.child_location_id = NEW.parent_location AND
-
-            r2.parent_location_id = NEW.location_id;
-
-    END IF;
-
-    RETURN NEW;
-
-END;
-
-$BODY$;
-
-CREATE TRIGGER stockmgmt_location_after_update
-    AFTER UPDATE
-    ON public.location
-    FOR EACH ROW
-    EXECUTE FUNCTION stockmgmt_location_after_update();
-            ]]></sql>
-    <rollback>
-            DROP TRIGGER IF EXISTS stockmgmt_location_after_update ON location;
-            DROP FUNCTION IF EXISTS stockmgmt_location_after_update();
-        </rollback>
-  </changeSet>
-  <changeSet id="stockmanagement-1758855877841-231" author="dev">
-    <preConditions onFail="MARK_RAN">
-      <dbms type="mysql" />
-    </preConditions>
-    <comment>
-            Creating trigger stockmgmt_location_after_delete on location table
-        </comment>
-    <sql splitStatements="true" endDelimiter="\$\$"><![CDATA[
-DROP TRIGGER IF EXISTS `stockmgmt_location_after_delete`;
-$$
-CREATE TRIGGER `stockmgmt_location_after_delete` AFTER DELETE ON `location` FOR EACH ROW
-BEGIN
-	DELETE FROM stockmgmt_location_tree WHERE stockmgmt_location_tree_id in (
-    SELECT stockmgmt_location_tree_id FROM (
-		SELECT  distinct r2.stockmgmt_location_tree_id
-		FROM stockmgmt_location_tree r1
-		JOIN stockmgmt_location_tree r2 on r1.child_location_id = r2.child_location_id
-		WHERE r1.parent_location_id = OLD.location_id) as ids_to_delete);
-
-END
-$$
-            ]]></sql>
-    <rollback>
-            DROP TRIGGER IF EXISTS `stockmgmt_location_after_delete`;
-        </rollback>
-  </changeSet>
-  <changeSet id="stockmanagement-1758855877841-232" author="dev">
-    <preConditions onFail="MARK_RAN">
-      <and>
-        <dbms type="postgresql" />
-      </and>
-    </preConditions>
-    <comment>
-            Creating trigger stockmgmt_location_after_delete on location table
-        </comment>
-    <sql splitStatements="false"><![CDATA[
-DROP TRIGGER IF EXISTS stockmgmt_location_after_delete ON location;
-
-DROP FUNCTION IF EXISTS stockmgmt_location_after_delete();
-
-CREATE OR REPLACE FUNCTION stockmgmt_location_after_delete()
-    RETURNS trigger
-    LANGUAGE 'plpgsql'
-AS $BODY$
-
-DECLARE
-
-BEGIN
-	DELETE FROM stockmgmt_location_tree WHERE stockmgmt_location_tree_id in (
-    SELECT stockmgmt_location_tree_id FROM (
-		SELECT  distinct r2.stockmgmt_location_tree_id
-		FROM stockmgmt_location_tree r1
-		JOIN stockmgmt_location_tree r2 on r1.child_location_id = r2.child_location_id
-		WHERE r1.parent_location_id = OLD.location_id) as ids_to_delete);
-
-    RETURN NEW;
-
-END;
-
-$BODY$;
-
-CREATE TRIGGER stockmgmt_location_after_delete
-    AFTER DELETE
-    ON public.location
-    FOR EACH ROW
-    EXECUTE FUNCTION stockmgmt_location_after_delete();
-            ]]></sql>
-    <rollback>
-            DROP TRIGGER IF EXISTS stockmgmt_location_after_delete ON location;
-            DROP FUNCTION IF EXISTS stockmgmt_location_after_delete();
-        </rollback>
-  </changeSet>
   <changeSet author="dev" id="stockmanagement-1758855877841-272">
     <validCheckSum>9:6e70adff17ac717976ab76946d71c4c2</validCheckSum>
     <preConditions onFail="MARK_RAN">
@@ -4271,5 +3914,64 @@ CREATE TRIGGER stockmgmt_location_after_delete
       <where>property IN ('stockmanagement.enableStockRuleJob', 'stockmanagement.enableStockBatchJob')
         AND (LOWER(property_value) = 'yes' OR property_value = '1')</where>
     </update>
+  </changeSet>
+  <changeSet author="wikumChamith" id="stockmanagement-O3-6315-1" dbms="mysql,mariadb">
+    <comment>
+      Drop the triggers on core's location table, which kept stockmgmt_location_tree up to date and added a party
+      for each new location. They must go before the table they write to
+    </comment>
+    <sql>DROP TRIGGER IF EXISTS stockmgmt_location_after_insert</sql>
+    <sql>DROP TRIGGER IF EXISTS stockmgmt_location_before_update</sql>
+    <sql>DROP TRIGGER IF EXISTS stockmgmt_location_after_update</sql>
+    <sql>DROP TRIGGER IF EXISTS stockmgmt_location_after_delete</sql>
+  </changeSet>
+  <changeSet author="wikumChamith" id="stockmanagement-O3-6315-2" dbms="postgresql">
+    <comment>
+      Drop the triggers on core's location table and their functions, which kept stockmgmt_location_tree up to date
+      and added a party for each new location. They must go before the table they write to
+    </comment>
+    <sql>DROP TRIGGER IF EXISTS stockmgmt_location_after_insert ON location</sql>
+    <sql>DROP TRIGGER IF EXISTS stockmgmt_location_before_update ON location</sql>
+    <sql>DROP TRIGGER IF EXISTS stockmgmt_location_after_update ON location</sql>
+    <sql>DROP TRIGGER IF EXISTS stockmgmt_location_after_delete ON location</sql>
+    <sql>DROP FUNCTION IF EXISTS stockmgmt_location_after_insert()</sql>
+    <sql>DROP FUNCTION IF EXISTS stockmgmt_location_before_update()</sql>
+    <sql>DROP FUNCTION IF EXISTS stockmgmt_location_after_update()</sql>
+    <sql>DROP FUNCTION IF EXISTS stockmgmt_location_after_delete()</sql>
+  </changeSet>
+  <changeSet author="wikumChamith" id="stockmanagement-O3-6315-3">
+    <preConditions onFail="MARK_RAN">
+      <columnExists tableName="stockmgmt_stock_operation" columnName="operation_type_id" />
+    </preConditions>
+    <comment>Drop the old operation type id from stockmgmt_stock_operation, which operation_type replaced</comment>
+    <dropColumn tableName="stockmgmt_stock_operation" columnName="operation_type_id" />
+  </changeSet>
+  <changeSet author="wikumChamith" id="stockmanagement-O3-6315-4">
+    <preConditions onFail="MARK_RAN">
+      <columnExists tableName="stockmgmt_user_role_scope_operation_type" columnName="operation_type_id" />
+    </preConditions>
+    <comment>Drop the old operation type id from stockmgmt_user_role_scope_operation_type, which operation_type replaced</comment>
+    <dropColumn tableName="stockmgmt_user_role_scope_operation_type" columnName="operation_type_id" />
+  </changeSet>
+  <changeSet author="wikumChamith" id="stockmanagement-O3-6315-5">
+    <preConditions onFail="MARK_RAN">
+      <tableExists tableName="stockmgmt_operation_type_location_scope" />
+    </preConditions>
+    <comment>Drop the location tag rules table, whose rules are now global properties</comment>
+    <dropTable tableName="stockmgmt_operation_type_location_scope" />
+  </changeSet>
+  <changeSet author="wikumChamith" id="stockmanagement-O3-6315-6">
+    <preConditions onFail="MARK_RAN">
+      <tableExists tableName="stockmgmt_stock_operation_type" />
+    </preConditions>
+    <comment>Drop the operation type table, which the StockOperationType enum replaced</comment>
+    <dropTable tableName="stockmgmt_stock_operation_type" />
+  </changeSet>
+  <changeSet author="wikumChamith" id="stockmanagement-O3-6315-7">
+    <preConditions onFail="MARK_RAN">
+      <tableExists tableName="stockmgmt_location_tree" />
+    </preConditions>
+    <comment>Drop the location tree table. Location parents and children are read from the location table</comment>
+    <dropTable tableName="stockmgmt_location_tree" />
   </changeSet>
 </databaseChangeLog>
