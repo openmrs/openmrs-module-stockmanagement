@@ -29,7 +29,6 @@ import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
-import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
 import org.openmrs.module.stockmanagement.api.utils.SmtpUtil;
 import org.openmrs.notification.Alert;
 import org.openmrs.notification.Template;
@@ -83,7 +82,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 	}
 	
 	protected void executeInternal() {
-		if (!GlobalProperties.isStockBatchJobEnabled()) {
+		if (!Context.getAdministrationService().getGlobalPropertyValue(ModuleConstants.ENABLE_STOCK_BATCH_JOB,
+		    Boolean.FALSE)) {
 			log.debug("Stock batch job is not enabled under settings");
 			return;
 		}
@@ -91,7 +91,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 		log.debug("Fetching the batch numbers due for notification");
 		StockManagementService stockManagementService = Context.getService(StockManagementService.class);
 		
-		Integer defaultExpNotificationPeriod = GlobalProperties.getStockBatchDefaultExpiryNotificationNoticePeriod();
+		Integer defaultExpNotificationPeriod = Math.max(0, Context.getAdministrationService()
+		        .getGlobalPropertyValue(ModuleConstants.STOCK_BATCH_DEFAULT_EXPIRY_NOTIFICATION_NOTICE_PERIOD, 120));
 		Map<Integer, StockBatchDTO> stockBatchNumbers = stockManagementService
 		        .getExpiringStockBatchesDueForNotification(defaultExpNotificationPeriod).stream()
 		        .collect(Collectors.toMap(StockBatchDTO::getId, p -> p));

@@ -3904,6 +3904,17 @@
       <column name="location_id" />
     </createIndex>
   </changeSet>
+  <changeSet author="avanishkasar" id="stockmanagement-O3-6352-1">
+    <comment>
+      The stock rule and batch jobs now read their enable settings as booleans, which only accept true or false.
+      Set yes and 1 to true, since the old reader treated them as on too
+    </comment>
+    <update tableName="global_property">
+      <column name="property_value" value="true" />
+      <where>property IN ('stockmanagement.enableStockRuleJob', 'stockmanagement.enableStockBatchJob')
+        AND (LOWER(property_value) = 'yes' OR property_value = '1')</where>
+    </update>
+  </changeSet>
   <changeSet author="wikumChamith" id="stockmanagement-O3-6315-1" dbms="mysql,mariadb">
     <comment>
       Drop the triggers on core's location table, which kept stockmgmt_location_tree up to date and added a party

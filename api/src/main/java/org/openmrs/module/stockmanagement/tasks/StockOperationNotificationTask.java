@@ -48,6 +48,7 @@ public class StockOperationNotificationTask implements Runnable {
 			Context.addProxyPrivilege(PrivilegeConstants.GET_ROLES);
 			Context.addProxyPrivilege(PrivilegeConstants.MANAGE_ALERTS);
 			Context.addProxyPrivilege(PrivilegeConstants.GET_LOCATIONS);
+			Context.addProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
 			stockManagementService.sendStockOperationNotification(operationUuid, action, actionReason, actionByUserId);
 		}
 		catch (Exception exception) {

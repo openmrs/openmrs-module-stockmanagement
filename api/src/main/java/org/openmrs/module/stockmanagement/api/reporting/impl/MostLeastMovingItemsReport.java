@@ -25,7 +25,7 @@ import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter
 import org.openmrs.module.stockmanagement.api.dto.reporting.MostLeastMoving;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
-import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
+import org.openmrs.module.stockmanagement.api.utils.PropertiesUtil;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -73,7 +73,7 @@ public class MostLeastMovingItemsReport extends ReportGenerator {
 		Properties parameters = null;
 		
 		try {
-			parameters = GlobalProperties.fromString(batchJob.getParameters());
+			parameters = PropertiesUtil.fromString(batchJob.getParameters());
 		}
 		catch (IOException e) {
 			stockManagementService.failBatchJob(batchJob.getUuid(), "Failed to read parameters");
