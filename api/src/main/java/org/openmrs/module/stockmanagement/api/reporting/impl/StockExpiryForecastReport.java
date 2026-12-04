@@ -29,7 +29,7 @@ import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
 import org.openmrs.module.stockmanagement.api.utils.FileUtil;
-import org.openmrs.module.stockmanagement.api.utils.GlobalProperties;
+import org.openmrs.module.stockmanagement.api.utils.PropertiesUtil;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -94,7 +94,7 @@ public class StockExpiryForecastReport extends ReportGenerator {
 	public void generateReport(BatchJob batchJob, Function<BatchJob, Boolean> shouldStopExecution) {
 		this.batchJob = batchJob;
 		stockManagementService = Context.getService(StockManagementService.class);
-		Integer pageSize = GlobalProperties.GetReportingRecordsPageSize();
+		Integer pageSize = getReportingRecordsPageSize();
 		
 		if (!restoreExecutionState(batchJob, stockManagementService, log)) {
 			return;
@@ -107,7 +107,7 @@ public class StockExpiryForecastReport extends ReportGenerator {
 		Properties parameters = null;
 		
 		try {
-			parameters = GlobalProperties.fromString(batchJob.getParameters());
+			parameters = PropertiesUtil.fromString(batchJob.getParameters());
 		}
 		catch (IOException e) {
 			stockManagementService.failBatchJob(batchJob.getUuid(), "Failed to read parameters");
@@ -115,7 +115,7 @@ public class StockExpiryForecastReport extends ReportGenerator {
 			return;
 		}
 		todaysDate = OpenmrsUtil.firstSecondOfDay(new Date());
-		daysInMonth = GlobalProperties.GetReportingCalculationsNoDaysInMonth();
+		daysInMonth = getReportingCalculationsNoDaysInMonth();
 		startDate = getStartDate(parameters);
 		endDate = getEndDate(parameters);
 		String locationUuid = getLocation(parameters);
