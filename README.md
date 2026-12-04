@@ -86,8 +86,6 @@ A location's party is created the first time it is needed: when the list of part
 
 Each location has at most one party. If two requests create the party of the same new location at the same moment, one of them fails and works when it is repeated. On upgrade, the module merges the parties of any location that has more than one: it keeps the party with the lowest id and moves the stock operations and transactions of the others to it.
 
-Up to 3.x the module created a party for every location when it started, and database triggers on `location` added one for each new location on MySQL and PostgreSQL. The triggers are still installed there and still add the party; the module no longer relies on them.
-
 ### Global properties
 
 The module declares 30 global properties, all prefixed with `stockmanagement.`. [`config.xml`](omod/src/main/resources/config.xml) has the full list with a description of each. These are the ones you are most likely to change:
