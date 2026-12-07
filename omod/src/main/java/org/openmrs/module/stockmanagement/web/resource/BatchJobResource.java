@@ -237,17 +237,17 @@ public class BatchJobResource extends ResourceBase<BatchJob> {
 		d.addProperty("outputArtifactFileExt");
 		d.addProperty("outputArtifactViewable");
 		d.addProperty("owners", Representation.REF);
+		d.addProperty("parameters");
+		d.addProperty("privilegeScope");
+		d.addProperty("executionState");
+		d.addProperty("exitMessage");
+		d.addProperty("cancelReason");
+		d.addProperty("cancelledDate");
+		d.addProperty("expiration");
 		if (rep instanceof DefaultRepresentation) {
 			d.addSelfLink();
 			d.addLink("full", ".?v=" + RestConstants.REPRESENTATION_FULL);
 		} else if (rep instanceof FullRepresentation) {
-			d.addProperty("parameters");
-			d.addProperty("privilegeScope");
-			d.addProperty("executionState");
-			d.addProperty("exitMessage");
-			d.addProperty("cancelReason");
-			d.addProperty("cancelledDate");
-			d.addProperty("expiration");
 			d.addProperty("voided");
 			d.addSelfLink();
 		}
