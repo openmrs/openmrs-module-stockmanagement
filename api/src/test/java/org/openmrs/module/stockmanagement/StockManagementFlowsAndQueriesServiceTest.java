@@ -58,6 +58,7 @@ import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -114,6 +115,9 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	
 	@Autowired
 	private DbSessionFactory sessionFactory;
+	
+	@Autowired
+	private StockSourceDAO stockSourceDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -1887,7 +1891,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		stockSource.setVoided(false);
 		stockSource.setCreator(Context.getAuthenticatedUser());
 		stockSource.setDateCreated(new Date());
-		dao().saveStockSource(stockSource);
+		stockSourceDAO.saveStockSource(stockSource);
 		Party party = new Party();
 		party.setStockSource(stockSource);
 		party.setVoided(false);

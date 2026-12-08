@@ -35,6 +35,7 @@ import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUomReferenceDTO;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
@@ -65,6 +66,9 @@ public class StockItemPackagingUomReferenceResourceTest extends BaseModuleWebCon
 	
 	@Autowired
 	DbSessionFactory sessionFactory;
+	
+	@Autowired
+	private StockSourceDAO stockSourceDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -124,7 +128,7 @@ public class StockItemPackagingUomReferenceResourceTest extends BaseModuleWebCon
 	private StockSource createNonVoidedStockSource() {
 		StockSource stockSource = eu().newStockSource(dao());
 		stockSource.setVoided(false);
-		return dao().saveStockSource(stockSource);
+		return stockSourceDAO.saveStockSource(stockSource);
 	}
 	
 	private StockItemPackagingUOM createNonVoidedPackagingUom() {

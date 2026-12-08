@@ -30,6 +30,7 @@
         </property>
         <property name="target">
             <bean class="org.openmrs.module.stockmanagement.api.impl.StockManagementServiceImpl">
+                <property name="stockSourceDAO" ref="stockmanagement.StockSourceDAO" />
                 <property name="dao">
                     <bean class="${project.parent.groupId}.${project.parent.artifactId}.api.dao.StockManagementDao">
                         <property name="sessionFactory">
@@ -48,6 +49,24 @@
         </property>
     </bean>
 
+    <bean id="stockmanagement.StockSourceDAO"
+            class="org.openmrs.module.stockmanagement.api.db.hibernate.HibernateStockSourceDAO">
+        <constructor-arg ref="sessionFactory" />
+    </bean>
+
+    <bean id="stockmanagement.StockSourceService"
+            class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
+        <property name="transactionManager" ref="transactionManager" />
+        <property name="target">
+            <bean class="org.openmrs.module.stockmanagement.api.impl.StockSourceServiceImpl">
+                <constructor-arg ref="stockmanagement.StockSourceDAO" />
+                <constructor-arg ref="stockmanagement.StockManagementService" />
+            </bean>
+        </property>
+        <property name="preInterceptors" ref="serviceInterceptors" />
+        <property name="transactionAttributeSource" ref="transactionAttributeSource" />
+    </bean>
+
     <!-- Adds StockManagementService to OpenMRS context so it can be accessed
     calling Context.getService(StockManagementService.class) -->
     <bean parent="serviceContext">
@@ -55,6 +74,15 @@
             <list>
                 <value>org.openmrs.module.stockmanagement.api.StockManagementService</value>
                 <ref bean="stockmanagement.StockManagementService" />
+            </list>
+        </property>
+    </bean>
+
+    <bean parent="serviceContext">
+        <property name="moduleService">
+            <list>
+                <value>org.openmrs.module.stockmanagement.api.StockSourceService</value>
+                <ref bean="stockmanagement.StockSourceService" />
             </list>
         </property>
     </bean>

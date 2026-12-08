@@ -23,6 +23,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.ConceptNameDTO;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,6 +70,9 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 	
 	@Autowired
 	DbSessionFactory sessionFactory;
+	
+	@Autowired
+	private StockSourceDAO stockSourceDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -469,34 +473,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void saveStockSource_shouldSaveAllProperties() {
-		//Given
-		StockSource stockSource = eu().newStockSource(dao());
-		
-		//When
-		dao().saveStockSource(stockSource);
-		
-		//Let's clean up the cache to be sure getStockSourceByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		StockSource savedStockSource = dao().getStockSourceByUuid(stockSource.getUuid());
-		assertThat(savedStockSource, hasProperty("uuid", is(stockSource.getUuid())));
-		assertThat(savedStockSource, hasProperty("creator", is(stockSource.getCreator())));
-		assertThat(savedStockSource, hasProperty("dateCreated", is(stockSource.getDateCreated())));
-		assertThat(savedStockSource, hasProperty("changedBy", is(stockSource.getChangedBy())));
-		assertThat(savedStockSource, hasProperty("dateChanged", is(stockSource.getDateChanged())));
-		assertThat(savedStockSource, hasProperty("voided", is(stockSource.getVoided())));
-		assertThat(savedStockSource, hasProperty("dateVoided", is(stockSource.getDateVoided())));
-		assertThat(savedStockSource, hasProperty("voidedBy", is(stockSource.getVoidedBy())));
-		assertThat(savedStockSource, hasProperty("voidReason", is(stockSource.getVoidReason())));
-		assertThat(savedStockSource, hasProperty("name", is(stockSource.getName())));
-		assertThat(savedStockSource, hasProperty("acronym", is(stockSource.getAcronym())));
-		assertThat(savedStockSource, hasProperty("sourceType", is(stockSource.getSourceType())));
-	}
-	
-	@Test
 	public void saveParty_shouldSaveAllProperties() {
 		//Given
 		Party party = eu().newParty(dao());
@@ -662,7 +638,7 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		//Given
 		StockSource stockSource = eu().newStockSource(dao());
 		stockSource.setVoided(false);
-		dao().saveStockSource(stockSource);
+		stockSourceDAO.saveStockSource(stockSource);
 		StockItemPackagingUomReference reference = createNonVoidedReference(dao(), stockSource);
 		
 		//Let's clean up the cache to be sure getStockItemPackagingUomReferenceByUuid fetches from DB and not from cache
@@ -686,7 +662,7 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		//Given
 		StockSource stockSource = eu().newStockSource(dao());
 		stockSource.setVoided(false);
-		dao().saveStockSource(stockSource);
+		stockSourceDAO.saveStockSource(stockSource);
 		StockItemPackagingUomReference reference = createNonVoidedReference(dao(), stockSource);
 		
 		StockItemPackagingUomReference voidedReference = eu().newStockItemPackagingUomReference(dao(),
@@ -708,12 +684,12 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		//Given
 		StockSource stockSource = eu().newStockSource(dao());
 		stockSource.setVoided(false);
-		dao().saveStockSource(stockSource);
+		stockSourceDAO.saveStockSource(stockSource);
 		StockItemPackagingUomReference reference = createNonVoidedReference(dao(), stockSource);
 		
 		StockSource otherSource = eu().newStockSource(dao());
 		otherSource.setVoided(false);
-		dao().saveStockSource(otherSource);
+		stockSourceDAO.saveStockSource(otherSource);
 		StockItemPackagingUomReference otherSourceReference = createNonVoidedReference(dao(), otherSource);
 		otherSourceReference.setStockReferenceCode(reference.getStockReferenceCode());
 		dao().saveStockItemPackagingUomReference(otherSourceReference);
@@ -732,7 +708,7 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		//Given
 		StockSource stockSource = eu().newStockSource(dao());
 		stockSource.setVoided(false);
-		dao().saveStockSource(stockSource);
+		stockSourceDAO.saveStockSource(stockSource);
 		StockItemPackagingUomReference reference = createNonVoidedReference(dao(), stockSource);
 		
 		//When

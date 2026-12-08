@@ -27,6 +27,7 @@ import java.util.Random;
 
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
@@ -312,7 +313,8 @@ public class EntityUtil {
 		stockItem.setConcept(stockItem.getDrug().getConcept());
 		stockItem.setHasExpiration(getRandomBool());
 		StockSource preferredVendor = newStockSource(dao);
-		dao.saveStockSource(preferredVendor);
+		Context.getRegisteredComponent("stockmanagement.StockSourceDAO", StockSourceDAO.class)
+		        .saveStockSource(preferredVendor);
 		stockItem.setPreferredVendor(preferredVendor);
 		stockItem.setPurchasePrice(getRandomBigDecimal());
 		if (associateUoMs) {
@@ -522,7 +524,7 @@ public class EntityUtil {
 		party.setVoidReason(getRandomString(255));
 		party.setLocation(getLocation());
 		StockSource stockSource = newStockSource(dao);
-		dao.saveStockSource(stockSource);
+		Context.getRegisteredComponent("stockmanagement.StockSourceDAO", StockSourceDAO.class).saveStockSource(stockSource);
 		party.setStockSource(stockSource);
 		return party;
 	}

@@ -17,9 +17,9 @@ import org.apache.commons.lang.StringUtils;
 import org.openmrs.Concept;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.dto.Result;
-import org.openmrs.module.stockmanagement.api.dto.StockSourceSearchFilter;
+import org.openmrs.module.stockmanagement.api.StockSourceService;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.StockSourceSearch;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.annotation.Resource;
@@ -29,77 +29,59 @@ import org.openmrs.module.webservices.rest.web.representation.FullRepresentation
 import org.openmrs.module.webservices.rest.web.representation.RefRepresentation;
 import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
-import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
+import org.openmrs.module.webservices.rest.web.resource.impl.NeedsPaging;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
         + "/stocksource", supportedClass = StockSource.class, supportedOpenmrsVersions = { "1.9.*", "1.10.*", "1.11.*",
                 "1.12.*", "2.*" })
 public class StockSourceResource extends ResourceBase<StockSource> {
 	
-	@Override
-	public StockSource getByUniqueId(String uniqueId) {
-		return getStockManagementService().getStockSourceByUuid(uniqueId);
+	private StockSourceService getStockSourceService() {
+		return Context.getService(StockSourceService.class);
 	}
 	
 	@Override
+	public StockSource getByUniqueId(String uniqueId) {
+		return getStockSourceService().getStockSourceByUuid(uniqueId);
+	}
+	
+	/**
+	 * Voids the stock source, and any others whose uuids are listed in the "ids" parameter.
+	 */
+	@Override
 	protected void delete(StockSource delegate, String reason, RequestContext context) throws ResponseException {
-		if (reason != null && reason.length() > 250) {
-			throw new IllegalRequestException("Parameter reason can not exceed 250 characters");
-		}
-		List<String> stockSourcesToDelete = new ArrayList<>();
-		stockSourcesToDelete.add(delegate.getUuid());
-		String ids = context.getParameter("ids");
-		if (ids != null && StringUtils.isNotEmpty(ids)) {
-			for (String id : ids.split(",")) {
-				if (id.isEmpty())
-					continue;
-				if (id.length() > 38) {
-					throw new IllegalRequestException("Id not recognized");
-				}
-				stockSourcesToDelete.add(id);
+		StockSourceService service = getStockSourceService();
+		service.voidStockSource(delegate, reason);
+		for (String uuid : StringUtils.split(StringUtils.defaultString(context.getParameter("ids")), ',')) {
+			StockSource stockSource = service.getStockSourceByUuid(uuid);
+			if (stockSource != null) {
+				service.voidStockSource(stockSource, reason);
 			}
 		}
-		getStockManagementService().voidStockSources(stockSourcesToDelete, reason,
-		    Context.getAuthenticatedUser().getUserId());
 	}
 	
 	@Override
 	protected PageableResult doSearch(RequestContext context) {
-		StockSourceSearchFilter filter = new StockSourceSearchFilter();
-		filter.setIncludeVoided(context.getIncludeAll());
-		filter.setStartIndex(context.getStartIndex());
-		filter.setLimit(context.getLimit());
+		StockSourceSearch.StockSourceSearchBuilder search = StockSourceSearch.builder().query(context.getParameter("q"))
+		        .includeVoided(context.getIncludeAll());
 		
-		String param = context.getParameter("q");
-		if (StringUtils.isNotBlank(param))
-			filter.setTextSearch(param);
-		
-		param = context.getParameter("sourceTypeUuid");
-		if (StringUtils.isNotBlank(param)) {
-			Concept sourceType = Context.getConceptService().getConceptByUuid(param);
+		String sourceTypeUuid = context.getParameter("sourceTypeUuid");
+		if (StringUtils.isNotBlank(sourceTypeUuid)) {
+			Concept sourceType = Context.getConceptService().getConceptByUuid(sourceTypeUuid);
 			if (sourceType == null) {
 				return emptyResult(context);
 			}
-			filter.setSourceType(sourceType);
+			search.sourceType(sourceType);
 		}
-		Result<StockSource> result = getStockManagementService().findStockSources(filter);
-		result.getData().sort(Comparator.comparing(p -> p.getName().toLowerCase()));
-		return toAlreadyPaged(result, context);
+		return new NeedsPaging<>(getStockSourceService().getStockSources(search.build()), context);
 	}
 	
 	@Override
 	protected PageableResult doGetAll(RequestContext context) throws ResponseException {
-		StockSourceSearchFilter filter = new StockSourceSearchFilter();
-		filter.setIncludeVoided(context.getIncludeAll());
-		Result<StockSource> result = getStockManagementService().findStockSources(filter);
-		result.getData().sort(Comparator.comparing(p -> p.getName().toLowerCase()));
-		return toAlreadyPaged(result, context);
+		StockSourceSearch search = StockSourceSearch.builder().includeVoided(context.getIncludeAll()).build();
+		return toAlreadyPaged(getStockSourceService().getStockSources(search), context);
 	}
 	
 	@Override
@@ -109,7 +91,7 @@ public class StockSourceResource extends ResourceBase<StockSource> {
 	
 	@Override
 	public StockSource save(StockSource delegate) {
-		return getStockManagementService().saveStockSource(delegate);
+		return getStockSourceService().saveStockSource(delegate);
 	}
 	
 	@Override
