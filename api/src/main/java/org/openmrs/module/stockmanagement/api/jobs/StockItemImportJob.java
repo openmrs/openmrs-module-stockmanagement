@@ -703,6 +703,7 @@ public class StockItemImportJob {
 								stockSources.put(acronymNomalized, stockSource);
 							}
 						}
+						stockSource = stockSources.getOrDefault(cacheKey, stockSource);
 					}
 				}
 				
