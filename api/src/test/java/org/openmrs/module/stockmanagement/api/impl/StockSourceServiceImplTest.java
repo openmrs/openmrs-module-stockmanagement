@@ -11,8 +11,11 @@ package org.openmrs.module.stockmanagement.api.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Test;
+import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.StockSourceService;
@@ -48,6 +51,14 @@ public class StockSourceServiceImplTest extends BaseModuleContextSensitiveTest {
 		assertEquals(party, stockManagementService.getPartyByStockSource(stockSource));
 		assertEquals(1, stockManagementService.findParty(null, true).stream()
 		        .filter(p -> stockSource.equals(p.getStockSource())).count());
+	}
+	
+	@Test
+	public void voidStockSource_shouldRejectAReasonThatIsTooLong() {
+		StockSource stockSource = stockSourceService.saveStockSource(newStockSource());
+		
+		assertThrows(ValidationException.class,
+		    () -> stockSourceService.voidStockSource(stockSource, StringUtils.repeat("a", 256)));
 	}
 	
 	private StockSource newStockSource() {
