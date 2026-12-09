@@ -56,6 +56,7 @@ public class StockSourceResourceTest extends BaseModuleWebContextSensitiveTest {
 	public void search_shouldFilterByTextAndSourceType() {
 		save("Medical Stores", 3);
 		save("Medical Donor", 5089);
+		save("Central Depot", 5089);
 		MockHttpServletRequest request = new MockHttpServletRequest();
 		request.setParameter("q", "medical");
 		request.setParameter("sourceTypeUuid", Context.getConceptService().getConcept(5089).getUuid());
