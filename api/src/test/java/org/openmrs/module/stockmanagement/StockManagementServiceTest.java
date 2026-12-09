@@ -94,6 +94,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -1003,6 +1004,32 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		assertEquals(stockItem.getPurchasePrice().compareTo(BigDecimal.valueOf(13)), 0);
 		assertEquals(stockItem.getPurchasePriceConceptId(), (Integer) 20);
 		
+	}
+	
+	@Test
+	public void importStockItems_shouldPreferAVendorWhoseNameMatchesExactly() throws Exception {
+		saveStockSource("Acme Supplies", "ACS");
+		saveStockSource("Acme", "ACM");
+		Path path = Files.createTempFile("stock-items", ".csv");
+		Files.write(path, Collections.singletonList("2,456,yes,7,6,20,20,1,TEST 2,,Acme,50,20,13,20,ACM-001"));
+		
+		StockItemImportJob importJob = new StockItemImportJob(path, false);
+		importJob.execute();
+		
+		ImportResult importResult = (ImportResult) importJob.getResult();
+		assertTrue(String.join(", ", importResult.getErrors()), importResult.getSuccess());
+		StockItemSearchFilter filter = new StockItemSearchFilter();
+		filter.setIncludeVoided(true);
+		StockItemDTO stockItem = dao().findStockItems(filter).getData().stream().filter(p -> p.getDrugId().equals(2))
+		        .findFirst().get();
+		assertEquals("Acme", stockItem.getPreferredVendorName());
+	}
+	
+	private void saveStockSource(String name, String acronym) {
+		StockSource stockSource = eu().newStockSource(dao());
+		stockSource.setName(name);
+		stockSource.setAcronym(acronym);
+		stockSourceDAO.saveStockSource(stockSource);
 	}
 	
 	private void deleteAllStockItems() {
