@@ -50,9 +50,9 @@ public class HibernateStockSourceDAO implements StockSourceDAO {
 		
 		List<Predicate> predicates = new ArrayList<>();
 		if (StringUtils.isNotBlank(search.getQuery())) {
-			String prefix = StringUtils.remove(search.getQuery(), '%').toLowerCase() + "%";
-			predicates
-			        .add(cb.or(cb.like(cb.lower(root.get("name")), prefix), cb.like(cb.lower(root.get("acronym")), prefix)));
+			String prefix = search.getQuery().toLowerCase().replaceAll("[!%_]", "!$0") + "%";
+			predicates.add(cb.or(cb.like(cb.lower(root.get("name")), prefix, '!'),
+			    cb.like(cb.lower(root.get("acronym")), prefix, '!')));
 		}
 		if (search.getSourceType() != null) {
 			predicates.add(cb.equal(root.get("sourceType"), search.getSourceType()));

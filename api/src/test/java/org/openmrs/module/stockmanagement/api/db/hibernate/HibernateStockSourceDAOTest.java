@@ -51,8 +51,10 @@ public class HibernateStockSourceDAOTest extends BaseModuleContextSensitiveTest 
 	}
 	
 	@Test
-	public void getStockSources_shouldNotTreatAPercentSignAsAWildcard() {
+	public void getStockSources_shouldNotTreatWildcardCharactersAsWildcards() {
 		assertEquals(Collections.emptyList(), namesFor(StockSourceSearch.builder().query("%Stores")));
+		assertEquals(Collections.emptyList(), namesFor(StockSourceSearch.builder().query("%")));
+		assertEquals(Collections.emptyList(), namesFor(StockSourceSearch.builder().query("M_dical")));
 	}
 	
 	@Test
