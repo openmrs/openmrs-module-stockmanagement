@@ -13,6 +13,7 @@ import java.util.List;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.openmrs.api.context.Context;
 import org.openmrs.api.impl.BaseOpenmrsService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.StockSourceService;
@@ -61,6 +62,6 @@ public class StockSourceServiceImpl extends BaseOpenmrsService implements StockS
 	
 	@Override
 	public StockSource voidStockSource(@NonNull StockSource stockSource, String reason) {
-		return dao.saveStockSource(stockSource);
+		return Context.getService(StockSourceService.class).saveStockSource(stockSource);
 	}
 }
