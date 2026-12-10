@@ -77,7 +77,7 @@ public class StockItemTransactionResource extends ResourceBase<StockItemTransact
 		
 		param = context.getParameter("partyUuid");
 		if (StringUtils.isNotBlank(param)) {
-			Party party = getStockManagementService().getPartyByUuid(param);
+			Party party = getPartyService().getPartyByUuid(param);
 			if (party == null) {
 				return emptyResult(context);
 			}

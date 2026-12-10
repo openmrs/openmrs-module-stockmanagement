@@ -22,7 +22,6 @@ import org.openmrs.Location;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
-import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
@@ -194,7 +193,7 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 				if (location == null) {
 					return emptyResult(context);
 				}
-				Party party = getStockManagementService().getPartyByLocation(location);
+				Party party = getPartyService().getPartyByLocation(location);
 				if (party == null) {
 					return emptyResult(context);
 				}
@@ -207,9 +206,8 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 						return emptyResult(context);
 					}
 					
-					List<PartyDTO> partyList = getStockManagementService()
-					        .getCompleteStockDispensingLocationPartyList(location.getLocationId());
-					partyIds = partyList.stream().map(p -> p.getId()).collect(Collectors.toList());
+					List<Party> partyList = getPartyService().getDispensingLocationParties(location);
+					partyIds = partyList.stream().map(Party::getId).collect(Collectors.toList());
 					
 					boolean includeDefaultMainPharmacy = true;
 					String dispenseAtLocation = context.getParameter("dispenseAtLocation");
@@ -218,9 +216,9 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 						includeDefaultMainPharmacy = false;
 					}
 					if (includeDefaultMainPharmacy) {
-						List<PartyDTO> mainPharmacies = getStockManagementService().getMainPharmacyPartyList();
+						List<Party> mainPharmacies = getPartyService().getMainPharmacyParties();
 						if (!mainPharmacies.isEmpty()) {
-							partyIds.addAll(mainPharmacies.stream().map(p -> p.getId()).collect(Collectors.toList()));
+							partyIds.addAll(mainPharmacies.stream().map(Party::getId).collect(Collectors.toList()));
 						}
 					}
 					partyIds = partyIds.stream().distinct().collect(Collectors.toList());
@@ -242,7 +240,7 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 								if (location == null) {
 									return emptyResult(context);
 								}
-								Party party = getStockManagementService().getPartyByLocation(emptyBatchlocation);
+								Party party = getPartyService().getPartyByLocation(emptyBatchlocation);
 								if (party == null) {
 									return emptyResult(context);
 								}
@@ -258,7 +256,7 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 			if (partyIds != null) {
 				unRestrictedPartyIds = partyIds;
 			} else if (partyUuid != null) {
-				Party party = getStockManagementService().getPartyByUuid(partyUuid);
+				Party party = getPartyService().getPartyByUuid(partyUuid);
 				if (party == null) {
 					return emptyResult(context);
 				}

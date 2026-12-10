@@ -16,6 +16,7 @@ import org.apache.commons.logging.LogFactory;
 import org.openmrs.Concept;
 import org.openmrs.Location;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.StockSourceService;
 import org.openmrs.module.stockmanagement.api.dto.Result;
@@ -100,13 +101,14 @@ public abstract class StockOperationLineItemReport extends ReportGenerator {
 				setLocationFilter(filter, location, childLocations);
 			}
 			
+			PartyService partyService = Context.getService(PartyService.class);
 			if (!StringUtils.isBlank(stockSourceUuid)) {
 				StockSource stockSource = Context.getService(StockSourceService.class).getStockSourceByUuid(stockSourceUuid);
 				if (stockSource == null) {
 					stockManagementService.failBatchJob(batchJob.getUuid(), "Report source parameter not found");
 					return;
 				}
-				Party party = stockManagementService.getPartyByStockSource(stockSource);
+				Party party = partyService.getPartyByStockSource(stockSource);
 				if (party == null) {
 					stockManagementService.failBatchJob(batchJob.getUuid(),
 					    "Party related to report source parameter not found");
@@ -122,7 +124,7 @@ public abstract class StockOperationLineItemReport extends ReportGenerator {
 					stockManagementService.failBatchJob(batchJob.getUuid(), "Report destination parameter not found");
 					return;
 				}
-				Party party = stockManagementService.getPartyByStockSource(stockSourceDestination);
+				Party party = partyService.getPartyByStockSource(stockSourceDestination);
 				if (party == null) {
 					stockManagementService.failBatchJob(batchJob.getUuid(),
 					    "Party related to report destination parameter not found");

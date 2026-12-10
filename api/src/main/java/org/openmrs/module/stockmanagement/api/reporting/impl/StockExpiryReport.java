@@ -101,14 +101,7 @@ public class StockExpiryReport extends ReportGenerator {
 				}
 				filter.setAtLocationId(location.getLocationId());
 				filter.setChildLocations(childLocations);
-				Integer partyId = stockManagementService.getOrCreatePartyByLocation(location).getId();
-				if (childLocations != null && childLocations) {
-					partyIds = stockManagementService.getCompletePartyList(location.getLocationId()).stream()
-					        .map(p -> p.getId()).collect(Collectors.toList());
-				} else {
-					partyIds = new ArrayList<>();
-					partyIds.add(partyId);
-				}
+				partyIds = resolveLocationPartyIds(location, childLocations);
 			}
 			
 			if (!StringUtils.isBlank(stockItemCategoryUuid)) {

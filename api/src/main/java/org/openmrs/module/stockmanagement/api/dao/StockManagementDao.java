@@ -34,14 +34,14 @@ import org.openmrs.api.APIException;
 import org.openmrs.api.ConceptNameType;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSession;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
+import org.openmrs.module.stockmanagement.api.db.hibernate.HibernatePartyDAO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobOwnerDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.ConceptNameDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
-import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
@@ -99,6 +99,7 @@ import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
 import org.openmrs.module.stockmanagement.api.utils.ConceptNameLocaleUtil;
 import org.openmrs.module.stockmanagement.api.utils.LocationHierarchyUtil;
 import org.openmrs.util.LocaleUtility;
@@ -126,6 +127,19 @@ import org.openmrs.util.OpenmrsUtil;
 
 @SuppressWarnings({ "unchecked" })
 public class StockManagementDao extends DaoBase {
+	
+	private PartyDAO partyDAO;
+	
+	public void setPartyDAO(PartyDAO partyDAO) {
+		this.partyDAO = partyDAO;
+	}
+	
+	private PartyDAO getPartyDAO() {
+		if (partyDAO == null && sessionFactory != null) {
+			partyDAO = new HibernatePartyDAO(sessionFactory.getHibernateSessionFactory());
+		}
+		return partyDAO;
+	}
 	
 	public void deleteLocation(Integer locationId) {
 		
@@ -763,12 +777,10 @@ public class StockManagementDao extends DaoBase {
 			String q = filter.getSearchText().replaceAll("%", "");
 			if (q.length() == 0)
 				return new Result<>(new ArrayList<>(), 0);
-			PartySearchFilter partySearchFilter = new PartySearchFilter();
-			partySearchFilter.setSearchText(q);
-			Result<PartyDTO> partyList = findParty(partySearchFilter);
+			List<Party> partyList = getPartyDAO().getParties(PartySearch.builder().query(q).limit(30).build());
 			List<Integer> partyIds = null;
-			if (!partyList.getData().isEmpty()) {
-				partyIds = partyList.getData().stream().map(p -> p.getId()).limit(30).collect(Collectors.toList());
+			if (!partyList.isEmpty()) {
+				partyIds = partyList.stream().map(Party::getId).collect(Collectors.toList());
 			}
 			q = q + "%";
 			if (partyIds != null && partyIds.size() > 0) {
@@ -793,23 +805,20 @@ public class StockManagementDao extends DaoBase {
 		}
 		
 		if (recordPrivilegeFilters != null) {
-			PartySearchFilter partySearchFilter = new PartySearchFilter();
-			partySearchFilter.setIncludeVoided(true);
-			partySearchFilter.setLocationIds(
-			    recordPrivilegeFilters.stream().map(p -> p.getLocationId()).collect(Collectors.toList()));
-			List<PartyDTO> partyDTOs = findParty(partySearchFilter).getData().stream().collect(Collectors.toList());
-			if (partyDTOs.isEmpty()) {
+			List<Party> parties = findPartiesForRecordPrivileges(recordPrivilegeFilters);
+			if (parties.isEmpty()) {
 				return new Result<>(new ArrayList<>(), 0);
 			}
 			
 			int paramIndex = 0;
 			StringBuilder recordPrivileges = new StringBuilder();
-			for (PartyDTO party : partyDTOs) {
+			for (Party party : parties) {
+				Integer partyLocationId = party.getLocation() != null ? party.getLocation().getLocationId() : null;
 				appendORFilter(recordPrivileges, String.format(
 				    " (dest.id = :rpfl%1$s OR sorce.id = :rpfl%1$s ) AND so.stockOperationType in (:rpft%1$s)", paramIndex));
 				parameterList.putIfAbsent("rpfl" + Integer.toString(paramIndex), party.getId());
 				parameterWithList.putIfAbsent("rpft" + Integer.toString(paramIndex),
-				    recordPrivilegeFilters.stream().filter(p -> p.getLocationId().equals(party.getLocationId()))
+				    recordPrivilegeFilters.stream().filter(p -> p.getLocationId().equals(partyLocationId))
 				            .map(p -> p.getOperationType()).collect(Collectors.toList()));
 				paramIndex++;
 			}
@@ -849,64 +858,13 @@ public class StockManagementDao extends DaoBase {
 		return result;
 	}
 	
-	public Result<PartyDTO> findParty(PartySearchFilter filter) {
-		HashMap<String, Object> parameterList = new HashMap<>();
-		HashMap<String, Collection> parameterWithList = new HashMap<>();
-		StringBuilder hqlQuery = new StringBuilder(
-		        "select p.id as id, p.uuid as uuid,\n" + "coalesce(l.name, s.name) as name,\n" + "s.acronym as acronym,\n"
-		                + "l.uuid as locationUuid, l.locationId as locationId,\n"
-		                + "s.uuid as stockSourceUuid, s.id as stockSourceId,\n" + "p.voided as voided\n"
-		                + "from stockmanagement.Party p left join\n" + "\t p.location l left join p.stockSource s");
-		
-		StringBuilder hqlFilter = new StringBuilder();
-		
-		if (filter.getPartyIds() != null && !filter.getPartyIds().isEmpty()) {
-			appendFilter(hqlFilter, "p.id in (:pids)");
-			parameterWithList.putIfAbsent("pids", filter.getPartyIds());
+	private List<Party> findPartiesForRecordPrivileges(HashSet<RecordPrivilegeFilter> recordPrivilegeFilters) {
+		List<Integer> locationIds = recordPrivilegeFilters.stream().map(RecordPrivilegeFilter::getLocationId).distinct()
+		        .collect(Collectors.toList());
+		if (locationIds.isEmpty()) {
+			return Collections.emptyList();
 		}
-		
-		if (filter.getPartyUuids() != null && !filter.getPartyUuids().isEmpty()) {
-			appendFilter(hqlFilter, "p.uuid in (:puuids)");
-			parameterWithList.putIfAbsent("puuids", filter.getPartyUuids());
-		}
-		
-		if (filter.getLocationIds() != null && !filter.getLocationIds().isEmpty()) {
-			appendFilter(hqlFilter, "l.id in (:lids)");
-			parameterWithList.putIfAbsent("lids", filter.getLocationIds());
-		}
-		
-		if (filter.getLocationUuids() != null && !filter.getLocationUuids().isEmpty()) {
-			appendFilter(hqlFilter, "l.uuid in (:luuids)");
-			parameterWithList.putIfAbsent("luuids", filter.getLocationUuids());
-		}
-		
-		if (StringUtils.isNotBlank(filter.getSearchText())) {
-			String q = filter.getSearchText().replaceAll("%", "");
-			if (q.length() == 0)
-				return new Result<>(new ArrayList<>(), 0);
-			q = "%" + q + "%";
-			appendFilter(hqlFilter, "lower(l.name) like lower(:name) or lower(s.name) like lower(:name)");
-			parameterList.putIfAbsent("name", q);
-		}
-		
-		if (filter.getIncludeVoided() == null || !filter.getIncludeVoided()) {
-			appendFilter(hqlFilter, "p.voided = :vdd");
-			parameterList.putIfAbsent("vdd", false);
-		}
-		
-		if (hqlFilter.length() > 0) {
-			hqlQuery.append(" where ");
-			hqlQuery.append(hqlFilter);
-		}
-		
-		Result<PartyDTO> result = new Result<>();
-		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
-			result.setPageSize(filter.getLimit());
-		}
-		result.setData(
-		    executeQuery(PartyDTO.class, hqlQuery, result, " order by name asc", parameterList, parameterWithList));
-		return result;
+		return getPartyDAO().getParties(PartySearch.builder().locationIds(locationIds).includeVoided(true).build());
 	}
 	
 	public Map<String, String> getLocationNamesByUuid(List<String> locationUuids) {
@@ -1008,77 +966,6 @@ public class StockManagementDao extends DaoBase {
 		query.setInteger("voidedBy", voidedBy);
 		query.setString("reason", reason);
 		query.executeUpdate();
-	}
-	
-	public Party getPartyByUuid(String uuid) {
-		return (Party) getSession().createCriteria(Party.class).add(Restrictions.eq("uuid", uuid)).uniqueResult();
-	}
-	
-	public Party getPartyById(Integer id) {
-		return (Party) getSession().createCriteria(Party.class).add(Restrictions.eq("id", id)).uniqueResult();
-	}
-	
-	public Party getPartyByStockSource(StockSource stockSource) {
-		if (stockSource == null)
-			return null;
-		Criteria criteria = getSession().createCriteria(Party.class);
-		criteria.add(Restrictions.eq("stockSource", stockSource));
-		return (Party) criteria.uniqueResult();
-	}
-	
-	public void deleteParty(Party party) {
-		DbSession session = getSession();
-		Query query = session.createQuery("DELETE stockmanagement.Party WHERE id = :id");
-		query.setParameter("id", party.getId());
-		query.executeUpdate();
-	}
-	
-	public Party getPartyByLocation(Location location) {
-		if (location == null)
-			return null;
-		Criteria criteria = getSession().createCriteria(Party.class);
-		criteria.add(Restrictions.eq("location", location));
-		return (Party) criteria.uniqueResult();
-	}
-	
-	public List<Location> getLocationsWithoutParty() {
-		return getSession().createQuery(
-		    "SELECT l FROM Location l WHERE NOT EXISTS (SELECT p.id FROM stockmanagement.Party p WHERE p.location = l)")
-		        .list();
-	}
-	
-	public List<Party> getPartyListByLocations(Collection<Location> locations) {
-		if (locations == null || locations.isEmpty())
-			return new ArrayList<>();
-		Criteria criteria = getSession().createCriteria(Party.class);
-		criteria.add(Restrictions.in("location", locations));
-		return criteria.list();
-	}
-	
-	public Party saveParty(Party party) {
-		getSession().saveOrUpdate(party);
-		return party;
-	}
-	
-	public List<Party> findParty(Boolean hasLocation, Boolean hasStockSource) {
-		Criteria criteria = getSession().createCriteria(Party.class);
-		if (hasLocation != null) {
-			if (hasLocation.booleanValue()) {
-				criteria.add(Restrictions.isNotNull("location"));
-			} else {
-				criteria.add(Restrictions.isNull("location"));
-			}
-		}
-		
-		if (hasStockSource != null) {
-			if (hasStockSource.booleanValue()) {
-				criteria.add(Restrictions.isNotNull("stockSource"));
-			} else {
-				criteria.add(Restrictions.isNull("stockSource"));
-			}
-		}
-		
-		return criteria.list();
 	}
 	
 	public List<Integer> getActiveUsersAssignedForScope(Integer locationId, List<String> roles) {
@@ -1250,29 +1137,6 @@ public class StockManagementDao extends DaoBase {
 			}
 		}
 		return new ArrayList<>(result);
-	}
-	
-	public List<PartyDTO> getAllParties() {
-		StringBuilder hqlQuery = new StringBuilder(
-		        "SELECT p.uuid as uuid, l.uuid as locationUuid, ss.uuid as stockSourceUuid,"
-		                + " coalesce(l.name, ss.name) as name, ss.acronym as acronym\n"
-		                + " FROM stockmanagement.Party p left join\n" + "   p.location l left join\n"
-		                + "   p.stockSource ss");
-		Query query = getSession().createQuery(hqlQuery.toString());
-		query = query.setResultTransformer(new AliasToBeanResultTransformer(PartyDTO.class));
-		return query.list();
-	}
-	
-	public Map<Integer, String> getPartyNames(List<Integer> partyIds) {
-		if (partyIds == null || partyIds.isEmpty())
-			return new HashMap<>();
-		StringBuilder hqlQuery = new StringBuilder("SELECT distinct p.id as id," + " coalesce(l.name, ss.name) as name\n"
-		        + " FROM stockmanagement.Party p left join\n" + " p.location l left join\n" + " p.stockSource ss"
-		        + " where p.id in (:pids)");
-		Query query = getSession().createQuery(hqlQuery.toString());
-		query.setParameterList("pids", partyIds);
-		query = query.setResultTransformer(new AliasToBeanResultTransformer(PartyDTO.class));
-		return (Map<Integer, String>) query.list().stream().collect(Collectors.toMap(PartyDTO::getId, PartyDTO::getName));
 	}
 	
 	public Result<StockItemPackagingUOMDTO> findStockItemPackagingUOMs(StockItemPackagingUOMSearchFilter filter) {
@@ -1843,45 +1707,6 @@ public class StockManagementDao extends DaoBase {
 		return ((Number) criteria.uniqueResult()).longValue();
 	}
 	
-	public Map<Integer, Integer> getLocationPartyIds(Collection<Integer> locationIds) {
-		if (locationIds == null || locationIds.isEmpty())
-			return new HashMap<>();
-		Criteria criteria = getSession().createCriteria(Party.class)
-		        .add(Restrictions.in("location.locationId", locationIds));
-		Projection projection1 = Projections.property("location.locationId");
-		Projection projection2 = Projections.property("id");
-		ProjectionList pList = Projections.projectionList();
-		pList.add(projection1);
-		pList.add(projection2);
-		criteria.setProjection(pList);
-		List result = criteria.list();
-		HashMap<Integer, Integer> ids = new HashMap<>();
-		for (Object object : result) {
-			Object[] row = (Object[]) object;
-			ids.put(((Number) row[0]).intValue(), ((Number) row[1]).intValue());
-		}
-		return ids;
-	}
-	
-	public Map<String, Integer> getPartyIds(Collection<String> uuids) {
-		if (uuids == null || uuids.isEmpty())
-			return new HashMap<>();
-		Criteria criteria = getSession().createCriteria(Party.class).add(Restrictions.in("uuid", uuids));
-		Projection projection1 = Projections.property("id");
-		Projection projection2 = Projections.property("uuid");
-		ProjectionList pList = Projections.projectionList();
-		pList.add(projection2);
-		pList.add(projection1);
-		criteria.setProjection(pList);
-		List result = criteria.list();
-		HashMap<String, Integer> ids = new HashMap<>();
-		for (Object object : result) {
-			Object[] row = (Object[]) object;
-			ids.put((String) row[0], ((Number) row[1]).intValue());
-		}
-		return ids;
-	}
-	
 	public Map<String, Integer> getStockItemIds(Collection<String> uuids) {
 		if (uuids == null || uuids.isEmpty())
 			return new HashMap<>();
@@ -1983,7 +1808,7 @@ public class StockManagementDao extends DaoBase {
 			return;
 		int startIndex = 0;
 		boolean hasMoreUpdatesToDo = true;
-		Map<Integer, Integer> locationPartyIds = getLocationPartyIds(
+		Map<Integer, Integer> locationPartyIds = getPartyDAO().getLocationPartyIds(
 		    stockRuleCurrentQuantities.stream().map(p -> p.getLocationId()).distinct().collect(Collectors.toList()));
 		do {
 			StringBuilder hqlQuery = new StringBuilder("SELECT sit.party.id as partyId, sit.stockItem.id as stockItemId,"
@@ -2178,7 +2003,8 @@ public class StockManagementDao extends DaoBase {
 		        : filter.getItemGroupFilters().stream().filter(p -> p.getStockItemUuid() != null)
 		                .map(p -> p.getStockItemUuid()).distinct().collect(Collectors.toList());
 		
-		Map<String, Integer> partyIds = partyIdsToFetch.isEmpty() ? new HashMap<>() : getPartyIds(partyIdsToFetch);
+		Map<String, Integer> partyIds = partyIdsToFetch.isEmpty() ? new HashMap<>()
+		        : getPartyDAO().getPartyIds(partyIdsToFetch);
 		Map<String, Integer> stockItemIds = stockItemIdsToFetch.isEmpty() ? new HashMap<>()
 		        : getStockItemIds(stockItemIdsToFetch);
 		StringBuilder itemGroupFilters = new StringBuilder();
@@ -2401,7 +2227,8 @@ public class StockManagementDao extends DaoBase {
 		        : filter.getItemGroupFilters().stream().filter(p -> p.getStockItemUuid() != null)
 		                .map(p -> p.getStockItemUuid()).distinct().collect(Collectors.toList());
 		
-		Map<String, Integer> partyIds = partyIdsToFetch.isEmpty() ? new HashMap<>() : getPartyIds(partyIdsToFetch);
+		Map<String, Integer> partyIds = partyIdsToFetch.isEmpty() ? new HashMap<>()
+		        : getPartyDAO().getPartyIds(partyIdsToFetch);
 		Map<String, Integer> stockItemIds = stockItemIdsToFetch.isEmpty() ? new HashMap<>()
 		        : getStockItemIds(stockItemIdsToFetch);
 		StringBuilder itemGroupFilters = new StringBuilder();
@@ -2803,17 +2630,17 @@ public class StockManagementDao extends DaoBase {
 		}
 		
 		if (!result.getData().isEmpty()) {
-			PartySearchFilter partySearchFilter = new PartySearchFilter();
-			partySearchFilter.setIncludeVoided(true);
-			partySearchFilter
-			        .setPartyIds(result.getData().stream().map(p -> p.getPartyId()).distinct().collect(Collectors.toList()));
-			Map<Integer, List<PartyDTO>> partyDTOs = findParty(partySearchFilter).getData().stream()
-			        .collect(Collectors.groupingBy(PartyDTO::getId));
+			List<Integer> resultPartyIds = result.getData().stream().map(StockItemInventory::getPartyId).distinct()
+			        .collect(Collectors.toList());
+			Map<Integer, List<Party>> partiesById = resultPartyIds.isEmpty() ? Collections.emptyMap()
+			        : getPartyDAO().getParties(PartySearch.builder().partyIds(resultPartyIds).includeVoided(true).build())
+			                .stream().collect(Collectors.groupingBy(Party::getId));
 			for (StockItemInventory stockItemInventory : result.getData()) {
-				if (partyDTOs.containsKey(stockItemInventory.getPartyId())) {
-					stockItemInventory
-					        .setLocationUuid(partyDTOs.get(stockItemInventory.getPartyId()).get(0).getLocationUuid());
-					stockItemInventory.setPartyUuid(partyDTOs.get(stockItemInventory.getPartyId()).get(0).getUuid());
+				List<Party> matched = partiesById.get(stockItemInventory.getPartyId());
+				if (matched != null && !matched.isEmpty()) {
+					Party party = matched.get(0);
+					stockItemInventory.setLocationUuid(party.getLocation() != null ? party.getLocation().getUuid() : null);
+					stockItemInventory.setPartyUuid(party.getUuid());
 				}
 			}
 			
@@ -2904,11 +2731,7 @@ public class StockManagementDao extends DaoBase {
 		
 		List<Integer> toRestrictedPartyIds = null;
 		if (recordPrivilegeFilters != null) {
-			PartySearchFilter partySearchFilter = new PartySearchFilter();
-			partySearchFilter.setIncludeVoided(true);
-			partySearchFilter.setLocationIds(
-			    recordPrivilegeFilters.stream().map(p -> p.getLocationId()).distinct().collect(Collectors.toList()));
-			toRestrictedPartyIds = findParty(partySearchFilter).getData().stream().map(p -> p.getId())
+			toRestrictedPartyIds = findPartiesForRecordPrivileges(recordPrivilegeFilters).stream().map(Party::getId)
 			        .collect(Collectors.toList());
 		}
 		final List<Integer> restrictedPartyIds = toRestrictedPartyIds;
@@ -2920,7 +2743,8 @@ public class StockManagementDao extends DaoBase {
 		        : filter.getItemGroupFilters().stream().filter(p -> p.getStockItemUuid() != null)
 		                .map(p -> p.getStockItemUuid()).distinct().collect(Collectors.toList());
 		
-		Map<String, Integer> partyIds = partyIdsToFetch.isEmpty() ? new HashMap<>() : getPartyIds(partyIdsToFetch);
+		Map<String, Integer> partyIds = partyIdsToFetch.isEmpty() ? new HashMap<>()
+		        : getPartyDAO().getPartyIds(partyIdsToFetch);
 		Map<String, Integer> stockItemIds = stockItemIdsToFetch.isEmpty() ? new HashMap<>()
 		        : getStockItemIds(stockItemIdsToFetch);
 		StringBuilder itemGroupFilters = new StringBuilder();
@@ -3212,14 +3036,9 @@ public class StockManagementDao extends DaoBase {
 			parameterList.putIfAbsent("partyId", filter.getPartyId());
 		}
 		
-		List<PartyDTO> partyNames = null;
 		if (recordPrivilegeFilters != null) {
-			PartySearchFilter partySearchFilter = new PartySearchFilter();
-			partySearchFilter.setIncludeVoided(true);
-			partySearchFilter.setLocationIds(
-			    recordPrivilegeFilters.stream().map(p -> p.getLocationId()).distinct().collect(Collectors.toList()));
-			partyNames = findParty(partySearchFilter).getData().stream().collect(Collectors.toList());
-			List<Integer> partyIds = partyNames.stream().map(p -> p.getId()).collect(Collectors.toList());
+			List<Integer> partyIds = findPartiesForRecordPrivileges(recordPrivilegeFilters).stream().map(Party::getId)
+			        .collect(Collectors.toList());
 			if (partyIds.isEmpty()) {
 				return new Result<>(new ArrayList<>(), 0);
 			}
@@ -3279,15 +3098,11 @@ public class StockManagementDao extends DaoBase {
 			List<ConceptNameDTO> conceptNameDTOs = conceptIds.isEmpty() ? new ArrayList<>()
 			        : getConceptNamesByConceptIds(conceptIds);
 			
-			PartySearchFilter partySearchFilter = new PartySearchFilter();
-			partySearchFilter.setIncludeVoided(true);
 			List<Integer> namePartyIds = result.getData().stream()
 			        .map(p -> Arrays.asList(p.getPartyId(), p.getOperationSourcePartyId(),
 			            p.getOperationDestinationPartyId()))
 			        .flatMap(Collection::stream).filter(p -> p != null).distinct().collect(Collectors.toList());
-			partySearchFilter.setPartyIds(namePartyIds);
-			Map<Integer, List<PartyDTO>> partyNameMap = findParty(partySearchFilter).getData().stream()
-			        .collect(Collectors.groupingBy(PartyDTO::getId));
+			Map<Integer, String> partyNameMap = getPartyDAO().getPartyNames(namePartyIds);
 			
 			for (StockItemTransactionDTO stockItemTransactionDTO : result.getData()) {
 				
@@ -3306,25 +3121,23 @@ public class StockManagementDao extends DaoBase {
 				}
 				
 				if (stockItemTransactionDTO.getPartyId() != null) {
-					List<PartyDTO> party = partyNameMap.getOrDefault(stockItemTransactionDTO.getPartyId(), null);
-					if (party != null) {
-						stockItemTransactionDTO.setPartyName(party.get(0).getName());
+					String partyName = partyNameMap.get(stockItemTransactionDTO.getPartyId());
+					if (partyName != null) {
+						stockItemTransactionDTO.setPartyName(partyName);
 					}
 				}
 				
 				if (stockItemTransactionDTO.getOperationSourcePartyId() != null) {
-					List<PartyDTO> party = partyNameMap.getOrDefault(stockItemTransactionDTO.getOperationSourcePartyId(),
-					    null);
-					if (party != null) {
-						stockItemTransactionDTO.setOperationSourcePartyName(party.get(0).getName());
+					String partyName = partyNameMap.get(stockItemTransactionDTO.getOperationSourcePartyId());
+					if (partyName != null) {
+						stockItemTransactionDTO.setOperationSourcePartyName(partyName);
 					}
 				}
 				
 				if (stockItemTransactionDTO.getOperationDestinationPartyId() != null) {
-					List<PartyDTO> party = partyNameMap
-					        .getOrDefault(stockItemTransactionDTO.getOperationDestinationPartyId(), null);
-					if (party != null) {
-						stockItemTransactionDTO.setOperationDestinationPartyName(party.get(0).getName());
+					String partyName = partyNameMap.get(stockItemTransactionDTO.getOperationDestinationPartyId());
+					if (partyName != null) {
+						stockItemTransactionDTO.setOperationDestinationPartyName(partyName);
 					}
 				}
 			}
@@ -3406,6 +3219,11 @@ public class StockManagementDao extends DaoBase {
 		        .addOrder(Order.desc("voided")).setMaxResults(1).uniqueResult();
 	}
 	
+	private List<Integer> resolvePartyLocationIds(PartySearch search) {
+		return getPartyDAO().getParties(search).stream().filter(p -> p.getLocation() != null)
+		        .map(p -> p.getLocation().getLocationId()).collect(Collectors.toList());
+	}
+	
 	public List<OrderItem> getOrderItemsByOrder(Integer... orderIds) {
 		List<Integer> params = Arrays.asList(orderIds);
 		return getSession().createCriteria(OrderItem.class).add(Restrictions.in("order.orderId", params)).list();
@@ -3464,21 +3282,17 @@ public class StockManagementDao extends DaoBase {
 			createdFromLocationIds.addAll(filter.getCreatedFromLocationIds());
 		}
 		if (filter.getCreatedFromLocationUuids() != null && !filter.getCreatedFromLocationUuids().isEmpty()) {
-			PartySearchFilter partySearchFilter = new PartySearchFilter();
-			partySearchFilter.setLocationUuids(filter.getCreatedFromLocationUuids());
 			createdFromLocationIds = createdFromLocationIds == null ? new ArrayList<>() : createdFromLocationIds;
-			List<Integer> data = findParty(partySearchFilter).getData().stream().map(p -> p.getLocationId())
-			        .collect(Collectors.toList());
+			List<Integer> data = resolvePartyLocationIds(
+			    PartySearch.builder().locationUuids(filter.getCreatedFromLocationUuids()).build());
 			if (data.isEmpty())
 				return new Result<>(new ArrayList<>(), 0);
 			createdFromLocationIds.addAll(data);
 		}
 		if (filter.getCreatedFromPartyUuids() != null && !filter.getCreatedFromPartyUuids().isEmpty()) {
-			PartySearchFilter partySearchFilter = new PartySearchFilter();
-			partySearchFilter.setPartyUuids(filter.getCreatedFromPartyUuids());
 			createdFromLocationIds = createdFromLocationIds == null ? new ArrayList<>() : createdFromLocationIds;
-			List<Integer> data = findParty(partySearchFilter).getData().stream().map(p -> p.getLocationId())
-			        .collect(Collectors.toList());
+			List<Integer> data = resolvePartyLocationIds(
+			    PartySearch.builder().partyUuids(filter.getCreatedFromPartyUuids()).build());
 			if (data.isEmpty())
 				return new Result<>(new ArrayList<>(), 0);
 			createdFromLocationIds.addAll(data);
@@ -3507,21 +3321,17 @@ public class StockManagementDao extends DaoBase {
 			fulfillmentLocationIds.addAll(filter.getFulfilmentLocationIds());
 		}
 		if (filter.getFulfilmentLocationUuids() != null && !filter.getFulfilmentLocationUuids().isEmpty()) {
-			PartySearchFilter partySearchFilter = new PartySearchFilter();
-			partySearchFilter.setLocationUuids(filter.getFulfilmentLocationUuids());
 			fulfillmentLocationIds = fulfillmentLocationIds == null ? new ArrayList<>() : fulfillmentLocationIds;
-			List<Integer> data = findParty(partySearchFilter).getData().stream().map(p -> p.getLocationId())
-			        .collect(Collectors.toList());
+			List<Integer> data = resolvePartyLocationIds(
+			    PartySearch.builder().locationUuids(filter.getFulfilmentLocationUuids()).build());
 			if (data.isEmpty())
 				return new Result<>(new ArrayList<>(), 0);
 			fulfillmentLocationIds.addAll(data);
 		}
 		if (filter.getFulfilmentPartyUuids() != null && !filter.getFulfilmentPartyUuids().isEmpty()) {
-			PartySearchFilter partySearchFilter = new PartySearchFilter();
-			partySearchFilter.setPartyUuids(filter.getFulfilmentPartyUuids());
 			fulfillmentLocationIds = fulfillmentLocationIds == null ? new ArrayList<>() : fulfillmentLocationIds;
-			List<Integer> data = findParty(partySearchFilter).getData().stream().map(p -> p.getLocationId())
-			        .collect(Collectors.toList());
+			List<Integer> data = resolvePartyLocationIds(
+			    PartySearch.builder().partyUuids(filter.getFulfilmentPartyUuids()).build());
 			if (data.isEmpty())
 				return new Result<>(new ArrayList<>(), 0);
 			fulfillmentLocationIds.addAll(data);
@@ -3686,15 +3496,14 @@ public class StockManagementDao extends DaoBase {
 			        : getConceptNamesByConceptIds(conceptNamesToFetch).stream()
 			                .collect(Collectors.groupingBy(ConceptNameDTO::getConceptId));
 			
-			PartySearchFilter partySearchFilter = new PartySearchFilter();
-			partySearchFilter.setIncludeVoided(true);
 			List<Integer> nameLocationIds = result.getData().stream()
 			        .map(p -> Arrays.asList(p.getCreatedFrom(), p.getFulfilmentLocationId())).flatMap(Collection::stream)
 			        .filter(p -> p != null).distinct().collect(Collectors.toList());
-			partySearchFilter.setLocationIds(nameLocationIds);
-			Map<Integer, List<PartyDTO>> partyNameMap = nameLocationIds.isEmpty() ? null
-			        : findParty(partySearchFilter).getData().stream()
-			                .collect(Collectors.groupingBy(PartyDTO::getLocationId));
+			Map<Integer, List<Party>> partyNameMap = nameLocationIds.isEmpty() ? null
+			        : getPartyDAO()
+			                .getParties(PartySearch.builder().locationIds(nameLocationIds).includeVoided(true).build())
+			                .stream().filter(p -> p.getLocation() != null)
+			                .collect(Collectors.groupingBy(p -> p.getLocation().getLocationId()));
 			Map<Integer, Object[]> quantities = getOrderQuantities(
 			    result.getData().stream().map(p -> p.getOrderId()).collect(Collectors.toList()));
 			for (OrderItemDTO orderItemDTO : result.getData()) {
@@ -3712,16 +3521,16 @@ public class StockManagementDao extends DaoBase {
 				}
 				if (partyNameMap != null) {
 					if (orderItemDTO.getCreatedFrom() != null) {
-						List<PartyDTO> party = partyNameMap.getOrDefault(orderItemDTO.getCreatedFrom(), null);
+						List<Party> party = partyNameMap.getOrDefault(orderItemDTO.getCreatedFrom(), null);
 						if (party != null) {
-							orderItemDTO.setCreatedFromName(party.get(0).getName());
+							orderItemDTO.setCreatedFromName(party.get(0).getLocation().getName());
 							orderItemDTO.setCreatedFromPartyUuid(party.get(0).getUuid());
 						}
 					}
 					if (orderItemDTO.getFulfilmentLocationId() != null) {
-						List<PartyDTO> party = partyNameMap.getOrDefault(orderItemDTO.getFulfilmentLocationId(), null);
+						List<Party> party = partyNameMap.getOrDefault(orderItemDTO.getFulfilmentLocationId(), null);
 						if (party != null) {
-							orderItemDTO.setFulfilmentLocationName(party.get(0).getName());
+							orderItemDTO.setFulfilmentLocationName(party.get(0).getLocation().getName());
 							orderItemDTO.setFulfilmentPartyUuid(party.get(0).getUuid());
 						}
 					}
@@ -4408,13 +4217,13 @@ public class StockManagementDao extends DaoBase {
 		if (filter.getSourcePartyId() != null) {
 			boolean filterSet = false;
 			if (filter.getSourcePartyChildLocations() != null && filter.getSourcePartyChildLocations()) {
-				Party party = getPartyById(filter.getSourcePartyId());
+				Party party = getPartyDAO().getParty(filter.getSourcePartyId());
 				if (party == null) {
 					return new Result<>(new ArrayList<>(), 0);
 				}
 				if (party.getLocation() != null) {
 					List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(party.getLocation());
-					Map<Integer, Integer> partLocationIds = getLocationPartyIds(locationIds);
+					Map<Integer, Integer> partLocationIds = getPartyDAO().getLocationPartyIds(locationIds);
 					if (!partLocationIds.isEmpty()) {
 						appendFilter(hqlFilter, "so.source.id in (:sourcePartyIds)");
 						parameterWithList.putIfAbsent("sourcePartyIds", partLocationIds.values());
@@ -4431,13 +4240,13 @@ public class StockManagementDao extends DaoBase {
 		if (filter.getDestinationPartyId() != null) {
 			boolean filterSet = false;
 			if (filter.getDestinationPartyChildLocations() != null && filter.getDestinationPartyChildLocations()) {
-				Party party = getPartyById(filter.getDestinationPartyId());
+				Party party = getPartyDAO().getParty(filter.getDestinationPartyId());
 				if (party == null) {
 					return new Result<>(new ArrayList<>(), 0);
 				}
 				if (party.getLocation() != null) {
 					List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(party.getLocation());
-					Map<Integer, Integer> partLocationIds = getLocationPartyIds(locationIds);
+					Map<Integer, Integer> partLocationIds = getPartyDAO().getLocationPartyIds(locationIds);
 					if (!partLocationIds.isEmpty()) {
 						appendFilter(hqlFilter, "so.destination.id in (:destinationPartyIds)");
 						parameterWithList.putIfAbsent("destinationPartyIds", partLocationIds.values());
@@ -4784,7 +4593,7 @@ public class StockManagementDao extends DaoBase {
 			}
 			if (filter.getChildLocations() != null && filter.getChildLocations()) {
 				List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(location);
-				Map<Integer, Integer> partLocationIds = getLocationPartyIds(locationIds);
+				Map<Integer, Integer> partLocationIds = getPartyDAO().getLocationPartyIds(locationIds);
 				if (!partLocationIds.isEmpty()) {
 					appendFilter(hqlFilter, "sit.party.id in (:partyIds)");
 					parameterWithList.putIfAbsent("partyIds", partLocationIds.values());
@@ -4793,7 +4602,7 @@ public class StockManagementDao extends DaoBase {
 			}
 			if (!filterSet) {
 				// a location that has not been used for stock yet has no party, so it has no transactions either
-				Party party = getPartyByLocation(location);
+				Party party = getPartyDAO().getPartyByLocation(location);
 				if (party == null) {
 					return new Result<>(new ArrayList<>(), 0);
 				}

@@ -26,9 +26,11 @@ import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.EntityUtil;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
@@ -85,7 +87,12 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
 	
+	@Autowired
+	private PartyDAO partyDAO;
+	
 	private StockManagementService stockManagementService;
+	
+	private PartyService partyService;
 	
 	private StockOperationResource stockOperationResource;
 	
@@ -129,6 +136,7 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 		executeDataSet(EntityUtil.STOCK_MANAGEMENT_DATA_SET);
 		
 		stockManagementService = Context.getService(StockManagementService.class);
+		partyService = Context.getService(PartyService.class);
 		stockOperationResource = new StockOperationResource();
 		stockOperationActionResource = new StockOperationActionResource();
 		
@@ -149,9 +157,9 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 		grandchildLocation.setParentLocation(childLocation);
 		grandchildLocation = locationService.saveLocation(grandchildLocation);
 		
-		parentParty = stockManagementService.getOrCreatePartyByLocation(parentLocation);
-		childParty = stockManagementService.getOrCreatePartyByLocation(childLocation);
-		grandchildParty = stockManagementService.getOrCreatePartyByLocation(grandchildLocation);
+		parentParty = partyService.getOrCreatePartyByLocation(parentLocation);
+		childParty = partyService.getOrCreatePartyByLocation(childLocation);
+		grandchildParty = partyService.getOrCreatePartyByLocation(grandchildLocation);
 		
 		assertNotNull(parentParty, "Parent party must exist");
 		assertNotNull(childParty, "Child party must exist");
@@ -804,7 +812,7 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 		party.setVoided(false);
 		party.setCreator(Context.getAuthenticatedUser());
 		party.setDateCreated(new Date());
-		dao().saveParty(party);
+		partyDAO.saveParty(party);
 		return party;
 	}
 	
