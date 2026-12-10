@@ -17,6 +17,7 @@ import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.StockOperationTypeProcessor;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import java.util.function.BiConsumer;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationAction;
 import org.openmrs.module.stockmanagement.api.model.LocationType;
@@ -47,8 +48,12 @@ public abstract class StockOperationTypeProcessorBase implements StockOperationT
 	
 	@Override
 	public boolean userCanProcess(User user, Location location, String privilege) {
-		return Context.getService(StockManagementService.class).userHasStockManagementPrivilege(
-		    Context.getAuthenticatedUser(), location, this.stockOperationType, privilege);
+		User authenticatedUser = Context.getAuthenticatedUser();
+		UserRoleScopeService userRoleScopeService = Context.getService(UserRoleScopeService.class);
+		if (user != null && authenticatedUser != null && !user.equals(authenticatedUser)) {
+			return userRoleScopeService.userHasStockManagementPrivilege(user, location, this.stockOperationType, privilege);
+		}
+		return userRoleScopeService.currentUserHasStockManagementPrivilege(location, this.stockOperationType, privilege);
 	}
 	
 	@Override

@@ -35,9 +35,9 @@ import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.StockOperationTypeProcessor;
 import org.openmrs.module.stockmanagement.api.StockOperationPrivelegeTarget;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
-import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
@@ -47,10 +47,8 @@ import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
-import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
@@ -76,12 +74,6 @@ import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleNotificationUser;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.UserPersonNameDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.PrescriptionLineFilter;
@@ -116,9 +108,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockRule;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.module.stockmanagement.tasks.StockOperationNotificationTask;
@@ -163,6 +152,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	
 	private StockSourceDAO stockSourceDAO;
 	
+	private UserRoleScopeService userRoleScopeService;
+	
 	private Log log = LogFactory.getLog(this.getClass());
 	
 	private static final UUID STOCK_OPERATION_PROCESSING_LOCK = UUID.randomUUID();
@@ -184,6 +175,14 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	
 	public void setStockSourceDAO(StockSourceDAO stockSourceDAO) {
 		this.stockSourceDAO = stockSourceDAO;
+	}
+	
+	public void setUserRoleScopeService(UserRoleScopeService userRoleScopeService) {
+		this.userRoleScopeService = userRoleScopeService;
+	}
+	
+	private UserRoleScopeService getUserRoleScopeService() {
+		return userRoleScopeService != null ? userRoleScopeService : Context.getService(UserRoleScopeService.class);
 	}
 	
 	public List<PartyDTO> getCompletePartyList(Integer atLocationId) {
@@ -265,104 +264,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		return dao.findParty(partySearchFilter).getData();
 	}
 	
-	public Result<UserRoleScopeLocation> findUserRoleScopeLocations(UserRoleScopeLocationSearchFilter filter) {
-		return dao.findUserRoleScopeLocations(filter);
-	}
-	
-	public Result<UserRoleScopeOperationType> findUserRoleScopeOperationTypeFilters(
-	        UserRoleScopeOperationTypeSearchFilter filter) {
-		return dao.findUserRoleScopeOperationTypeFilters(filter);
-	}
-	
 	public List<StockOperationType> getAllStockOperationTypes() {
 		return Arrays.asList(StockOperationType.values());
-	}
-	
-	public Result<UserRoleScopeDTO> findUserRoleScopes(UserRoleScopeSearchFilter filter) {
-		Result<UserRoleScopeDTO> result = new Result<>(new ArrayList<>(), (long) 0);
-		result.setPageIndex(filter.getStartIndex());
-		result.setPageSize(filter.getLimit());
-		if (filter != null && StringUtils.isNotEmpty(filter.getName())) {
-			List<User> users = Context.getUserService().getUsers(filter.getName(), new ArrayList<>(), true);
-			if (users.isEmpty())
-				return result;
-			if (filter.getUsers() == null || filter.getUsers().isEmpty()) {
-				filter.setUsers(users);
-			} else {
-				filter.getUsers().removeIf(p -> !users.stream().anyMatch(x -> x.getUserId().equals(p.getUserId())));
-				if (filter.getUsers().isEmpty())
-					return result;
-			}
-		}
-		
-		Result<UserRoleScope> userRoleScopes = dao.findUserRoleScopes(filter);
-		userRoleScopes.copyPagingInfoTo(result);
-		if (userRoleScopes.getData().isEmpty())
-			return result;
-		
-		Result<UserRoleScopeOperationType> userRoleScopeOperationTypes = findUserRoleScopeOperationTypeFilters(
-		    new UserRoleScopeOperationTypeSearchFilter(userRoleScopes.getData()));
-		Result<UserRoleScopeLocation> userRoleScopeLocations = findUserRoleScopeLocations(
-		    new UserRoleScopeLocationSearchFilter(userRoleScopes.getData()));
-		
-		List<Location> locations = Context.getLocationService().getAllLocations(true);
-		for (UserRoleScope userRoleScope : userRoleScopes.getData()) {
-			UserRoleScopeDTO userRoleScopeDTO = new UserRoleScopeDTO();
-			userRoleScopeDTO.setId(userRoleScope.getId());
-			userRoleScopeDTO.setActiveFrom(userRoleScope.getActiveFrom());
-			userRoleScopeDTO.setActiveTo(userRoleScope.getActiveTo());
-			userRoleScopeDTO.setEnabled(userRoleScope.getEnabled());
-			userRoleScopeDTO.setPermanent(userRoleScope.getPermanent());
-			userRoleScopeDTO.setUserUuid(userRoleScope.getUser().getUuid());
-			userRoleScopeDTO.setRole(userRoleScope.getRole().getRole());
-			userRoleScopeDTO.setUserName(userRoleScope.getUser().getUsername());
-			userRoleScopeDTO.setUuid(userRoleScope.getUuid());
-			userRoleScopeDTO.setUserFamilyName(userRoleScope.getUser().getFamilyName());
-			userRoleScopeDTO.setUserGivenName(userRoleScope.getUser().getGivenName());
-			userRoleScopeDTO.setOperationTypes(mapToUserRoleScopeOperationTypeDTO(userRoleScopeOperationTypes.getData()
-			        .stream().filter(p -> p.getUserRoleScope().getId().equals(userRoleScope.getId()))
-			        .collect(Collectors.toList())));
-			userRoleScopeDTO.setLocations(mapToUserRoleScopeLocationDTO(userRoleScopeLocations.getData().stream()
-			        .filter(p -> p.getUserRoleScope().getId().equals(userRoleScope.getId())).collect(Collectors.toList()),
-			    locations));
-			result.getData().add(userRoleScopeDTO);
-			
-		}
-		return result;
-	}
-	
-	private List<UserRoleScopeLocationDTO> mapToUserRoleScopeLocationDTO(List<UserRoleScopeLocation> userRoleScopeLocations,
-	        List<Location> locations) {
-		List<UserRoleScopeLocationDTO> result = new ArrayList<>();
-		for (UserRoleScopeLocation userRoleScopeLocation : userRoleScopeLocations) {
-			Optional<Location> location = locations.stream()
-			        .filter(p -> p.getId().equals(userRoleScopeLocation.getLocation().getId())).findFirst();
-			if (!location.isPresent())
-				continue;
-			UserRoleScopeLocationDTO userRoleScopeLocationDTO = new UserRoleScopeLocationDTO();
-			userRoleScopeLocationDTO.setUuid(userRoleScopeLocation.getUuid());
-			userRoleScopeLocationDTO.setEnableDescendants(userRoleScopeLocation.getEnableDescendants());
-			userRoleScopeLocationDTO.setLocationName(location.get().getName());
-			userRoleScopeLocationDTO.setLocationUuid(location.get().getUuid());
-			userRoleScopeLocationDTO.setUserRoleScopeId(userRoleScopeLocation.getUserRoleScope().getId());
-			result.add(userRoleScopeLocationDTO);
-		}
-		return result;
-	}
-	
-	private List<UserRoleScopeOperationTypeDTO> mapToUserRoleScopeOperationTypeDTO(
-	        List<UserRoleScopeOperationType> userRoleScopeOperationTypes) {
-		List<UserRoleScopeOperationTypeDTO> result = new ArrayList<>();
-		for (UserRoleScopeOperationType userRoleScopeOperationType : userRoleScopeOperationTypes) {
-			StockOperationType stockOperationType = userRoleScopeOperationType.getStockOperationType();
-			UserRoleScopeOperationTypeDTO userRoleScopeOperationTypeDTO = new UserRoleScopeOperationTypeDTO();
-			userRoleScopeOperationTypeDTO.setUuid(userRoleScopeOperationType.getUuid());
-			userRoleScopeOperationTypeDTO.setOperationTypeName(stockOperationType.getName());
-			userRoleScopeOperationTypeDTO.setOperationType(stockOperationType.getOperationType());
-			userRoleScopeOperationTypeDTO.setUserRoleScopeId(userRoleScopeOperationType.getUserRoleScope().getId());
-			result.add(userRoleScopeOperationTypeDTO);
-		}
-		return result;
 	}
 	
 	public StockOperation getStockOperationByUuid(String uuid) {
@@ -371,53 +274,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	
 	public StockOperationType getStockOperationTypeByType(String type) {
 		return StockOperationType.fromOperationType(type);
-	}
-	
-	public UserRoleScopeOperationType getUserRoleScopeOperationTypeByUuid(String uuid) {
-		return dao.getUserRoleScopeOperationTypeByUuid(uuid);
-	}
-	
-	public void voidUserRoleScopes(List<String> userRoleScopeIds, String reason) {
-		dao.voidUserRoleScopes(userRoleScopeIds, reason, Context.getAuthenticatedUser().getUserId());
-	}
-	
-	@Override
-	public UserRoleScope getUserRoleScopeByUuid(String uuid) {
-		return dao.getUserRoleScopeByUuid(uuid);
-	}
-	
-	@Override
-	public UserRoleScope saveUserRoleScope(UserRoleScope userRoleScope) {
-		if (userRoleScope.getId() != null && userRoleScope.getId() > 0) {
-			userRoleScope.setChangedBy(Context.getAuthenticatedUser());
-			userRoleScope.setDateChanged(new Date());
-		}
-		return dao.saveUserRoleScope(userRoleScope);
-	}
-	
-	public UserRoleScopeLocation saveUserRoleScopeLocation(UserRoleScopeLocation userRoleScopeLocation) {
-		if (userRoleScopeLocation.getId() != null && userRoleScopeLocation.getId() > 0) {
-			userRoleScopeLocation.setChangedBy(Context.getAuthenticatedUser());
-			userRoleScopeLocation.setDateChanged(new Date());
-		}
-		return dao.saveUserRoleScopeLocation(userRoleScopeLocation);
-	}
-	
-	public UserRoleScopeOperationType saveUserRoleScopeOperationType(UserRoleScopeOperationType userRoleScopeOperationType) {
-		if (userRoleScopeOperationType.getId() != null && userRoleScopeOperationType.getId() > 0) {
-			userRoleScopeOperationType.setChangedBy(Context.getAuthenticatedUser());
-			userRoleScopeOperationType.setDateChanged(new Date());
-		}
-		return dao.saveUserRoleScopeOperationType(userRoleScopeOperationType);
-	}
-	
-	public void voidUserRoleScopeLocations(List<String> userRoleScopeLocationIds, String reason, int voidedBy) {
-		dao.voidUserRoleScopeLocations(userRoleScopeLocationIds, reason, voidedBy);
-	}
-	
-	public void voidUserRoleScopeOperationTypes(List<String> userRoleScopeOperationTypeIds, String reason, int voidedBy) {
-		dao.voidUserRoleScopeOperationTypes(userRoleScopeOperationTypeIds, reason, voidedBy);
-		
 	}
 	
 	public Result<StockItem> findStockItemEntities(StockItemSearchFilter filter) {
@@ -632,8 +488,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public Result<StockOperationDTO> findStockOperations(StockOperationSearchFilter filter) {
-		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getRecordPrivilegeFilters(Context.getAuthenticatedUser(),
-		    null, null, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS);
+		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService()
+		        .getCurrentUserRecordPrivilegeFilters(null, null, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS);
 		if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 			return new Result<>(new ArrayList<>(), 0);
 		
@@ -797,94 +653,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		return dao.getPartyByUuid(uuid);
 	}
 	
-	public boolean userHasStockManagementPrivilege(User user, Location location, StockOperationType stockOperationType,
-	        String stockManagementPrivilege) {
-		return !getPrivilegeScopes(user, location, stockOperationType, stockManagementPrivilege).isEmpty();
-	}
-	
-	public HashSet<RecordPrivilegeFilter> getRecordPrivilegeFilters(User user, Location location,
-	        StockOperationType stockOperationType, String stockManagementPrivilege) {
-		HashSet<RecordPrivilegeFilter> target = new HashSet<>();
-		List<Location> allLocations = Context.getLocationService().getAllLocations(true);
-		Set<Role> allRoles = user.getAllRoles();
-		List<PrivilegeScope> privilegeScopes = dao.getFlattenedUserRoleScopesByUser(user, allRoles, location,
-		    stockOperationType);
-		Map<String, List<PrivilegeScope>> roleGroups = privilegeScopes.stream()
-		        .collect(Collectors.groupingBy(PrivilegeScope::getRole));
-		for (Map.Entry<String, List<PrivilegeScope>> entry : roleGroups.entrySet()) {
-			Optional<Role> role = allRoles.stream().filter(p -> p.getRole().equals(entry.getKey())).findFirst();
-			if (!role.isPresent()) {
-				continue;
-			}
-			boolean hasPrivilege = Stream
-			        .concat(role.get().getPrivileges().stream(),
-			            role.get().getAllParentRoles().stream().map(p -> p.getPrivileges()).flatMap(Collection::stream))
-			        .map(p -> p.getPrivilege()).filter(p -> (stockManagementPrivilege == null
-			                || p.equals(stockManagementPrivilege) && Privileges.ALL.contains(p)))
-			        .count() > 0;
-			if (!hasPrivilege)
-				continue;
-			
-			for (PrivilegeScope scope : entry.getValue()) {
-				RecordPrivilegeFilter recordPrivilegeFilter = new RecordPrivilegeFilter();
-				Optional<Location> scopeLocation = allLocations.stream()
-				        .filter(p -> p.getUuid().equals(scope.getLocationUuid())).findFirst();
-				if (!scopeLocation.isPresent())
-					continue;
-				recordPrivilegeFilter.setLocationId(scopeLocation.get().getId());
-				recordPrivilegeFilter.setOperationType(scope.getStockOperationType());
-				target.add(recordPrivilegeFilter);
-			}
-		}
-		return target;
-	}
-	
-	public HashSet<PrivilegeScope> getPrivilegeScopes(User user, Location location, StockOperationType stockOperationType,
-	        String stockManagementPrivilege) {
-		return getPrivilegeScopes(user, location, stockOperationType,
-		    stockManagementPrivilege == null ? null : Arrays.asList(stockManagementPrivilege));
-	}
-	
-	public HashSet<PrivilegeScope> getPrivilegeScopes(User user, Location location, StockOperationType stockOperationType,
-	        List<String> stockManagementPrivileges) {
-		HashSet<PrivilegeScope> target = new HashSet<>();
-		Set<Role> allRoles = user.getAllRoles();
-		List<PrivilegeScope> privilegeScopes = dao.getFlattenedUserRoleScopesByUser(user, allRoles, location,
-		    stockOperationType);
-		Map<String, List<PrivilegeScope>> roleGroups = privilegeScopes.stream()
-		        .collect(Collectors.groupingBy(PrivilegeScope::getRole));
-		for (Map.Entry<String, List<PrivilegeScope>> entry : roleGroups.entrySet()) {
-			Optional<Role> role = allRoles.stream().filter(p -> p.getRole().equals(entry.getKey())).findFirst();
-			if (!role.isPresent()) {
-				continue;
-			}
-			List<String> allRolePrivileges = Stream
-			        .concat(role.get().getPrivileges().stream(),
-			            role.get().getAllParentRoles().stream().map(p -> p.getPrivileges()).flatMap(Collection::stream))
-			        .map(p -> p.getPrivilege())
-			        .filter(p -> (stockManagementPrivileges == null
-			                || stockManagementPrivileges.contains(p) && Privileges.ALL.contains(p)))
-			        .distinct().collect(Collectors.toList());
-			
-			for (PrivilegeScope scope : entry.getValue()) {
-				for (String privilege : allRolePrivileges) {
-					PrivilegeScope newScope = scope.clone();
-					scope.setRole(null);
-					newScope.setPrivilege(privilege);
-					target.add(newScope);
-				}
-			}
-		}
-		return target;
-	}
-	
-	public SessionInfo getCurrentUserSessionInfo() {
-		SessionInfo sessionInfo = new SessionInfo();
-		User currentUser = Context.getAuthenticatedUser();
-		sessionInfo.setPrivileges(getPrivilegeScopes(currentUser, null, null, (String) null));
-		return sessionInfo;
-	}
-	
 	public List<PartyDTO> getAllParties() {
 		dao.getLocationsWithoutParty().forEach(this::createParty);
 		List<PartyDTO> partyDTOs = dao.getAllParties();
@@ -906,147 +674,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	
 	private void invalidRequest(String message, String... args) {
 		throw new StockManagementException(String.format(message, args));
-	}
-	
-	public UserRoleScope saveUserRoleScope(UserRoleScopeDTO delegate) {
-		UserRoleScope userRoleScope = null;
-		if (StringUtils.isNotBlank(delegate.getUuid())) {
-			userRoleScope = getUserRoleScopeByUuid(delegate.getUuid());
-			if (userRoleScope == null)
-				throw new APIException("User role scope " + delegate.getUuid() + " not found");
-			if (userRoleScope.getUser().getUuid().equalsIgnoreCase(Context.getAuthenticatedUser().getUuid())) {
-				invalidRequest("stockmanagement.userrolescopes.userUuid.selfupdate");
-			}
-		} else {
-			userRoleScope = new UserRoleScope();
-			User user = Context.getUserService().getUserByUuid(delegate.getUserUuid());
-			if (user == null) {
-				invalidRequest("stockmanagement.userrolescopes.user.notfound");
-			}
-			userRoleScope.setUser(user);
-			if (userRoleScope.getUser().getUuid().equalsIgnoreCase(Context.getAuthenticatedUser().getUuid())) {
-				invalidRequest("stockmanagement.userrolescopes.userUuid.selfupdate");
-			}
-		}
-		Role role = Context.getUserService().getRole(delegate.getRole());
-		if (role == null) {
-			invalidRequest("stockmanagement.userrolescopes.role.notfound");
-		}
-		
-		userRoleScope.setCreator(Context.getAuthenticatedUser());
-		userRoleScope.setDateCreated(new Date());
-		userRoleScope.setRole(role);
-		// UserRoleScope.setPermanent/setEnabled unbox to primitives and NPE on null; a scope saved
-		// through the REST API may omit them, so default safely (fail closed on enabled)
-		userRoleScope.setPermanent(Boolean.TRUE.equals(delegate.getPermanent()));
-		userRoleScope.setActiveFrom(delegate.getActiveFrom());
-		userRoleScope.setActiveTo(delegate.getActiveTo());
-		userRoleScope.setEnabled(Boolean.TRUE.equals(delegate.getEnabled()));
-		
-		LocationService locationService = Context.getLocationService();
-		List<UserRoleScopeLocation> locationsToAdd = new ArrayList<>();
-		// null lists on the delegate are treated as "no changes requested" rather than NPEs
-		for (UserRoleScopeLocationDTO userRoleScopeLocationDTO : delegate.getLocations() == null
-		        ? Collections.<UserRoleScopeLocationDTO> emptyList()
-		        : delegate.getLocations()) {
-			Location location = locationService.getLocationByUuid(userRoleScopeLocationDTO.getLocationUuid());
-			if (location == null) {
-				invalidRequest("stockmanagement.userrolescopes.location.invalid", userRoleScopeLocationDTO.getUuid());
-			} else {
-				Optional<UserRoleScopeLocation> exisitingUserRoleScope = userRoleScope.getUserRoleScopeLocations() != null
-				        ? userRoleScope.getUserRoleScopeLocations().stream()
-				                .filter(p -> !p.getVoided() && p.getLocation() != null
-				                        && p.getLocation().getUuid()
-				                                .equalsIgnoreCase(userRoleScopeLocationDTO.getLocationUuid()))
-				                .findAny()
-				        : Optional.<UserRoleScopeLocation> empty();
-				if (exisitingUserRoleScope.isPresent()) {
-					if ((userRoleScopeLocationDTO.getEnableDescendants() == null
-					        && exisitingUserRoleScope.get().getEnableDescendants())
-					        || (userRoleScopeLocationDTO.getEnableDescendants() != null
-					                && exisitingUserRoleScope.get().getEnableDescendants() != userRoleScopeLocationDTO
-					                        .getEnableDescendants().booleanValue())) {
-						exisitingUserRoleScope.get()
-						        .setEnableDescendants(userRoleScopeLocationDTO.getEnableDescendants() == null ? false
-						                : userRoleScopeLocationDTO.getEnableDescendants());
-						saveUserRoleScopeLocation(exisitingUserRoleScope.get());
-					}
-					continue;
-				}
-				UserRoleScopeLocation userRoleScopeLocation = new UserRoleScopeLocation();
-				userRoleScopeLocation.setLocation(location);
-				// setEnableDescendants takes a primitive and would NPE on a null DTO value
-				userRoleScopeLocation
-				        .setEnableDescendants(Boolean.TRUE.equals(userRoleScopeLocationDTO.getEnableDescendants()));
-				userRoleScopeLocation.setCreator(Context.getAuthenticatedUser());
-				userRoleScopeLocation.setDateCreated(new Date());
-				locationsToAdd.add(userRoleScopeLocation);
-			}
-		}
-		
-		List<UserRoleScopeLocation> locationsToRemove = userRoleScope.getUserRoleScopeLocations() == null ? new ArrayList<>()
-		        : userRoleScope.getUserRoleScopeLocations().stream()
-		                .filter(p -> !p.getVoided() && p.getLocation() != null && delegate.getLocations() != null
-		                        && !delegate.getLocations().stream()
-		                                .anyMatch(x -> x.getLocationUuid().equalsIgnoreCase(p.getLocation().getUuid())))
-		                .collect(Collectors.toList());
-		
-		List<UserRoleScopeOperationType> stockOperationTypesToAdd = new ArrayList<>();
-		for (UserRoleScopeOperationTypeDTO userRoleScopeOperationTypeDTO : delegate.getOperationTypes() == null
-		        ? Collections.<UserRoleScopeOperationTypeDTO> emptyList()
-		        : delegate.getOperationTypes()) {
-			StockOperationType stockOperationType = StockOperationType
-			        .fromOperationType(userRoleScopeOperationTypeDTO.getOperationType());
-			if (stockOperationType == null) {
-				invalidRequest(
-				    Context.getMessageSourceService().getMessage("stockmanagement.userrolescopes.operationtype.invalid"),
-				    userRoleScopeOperationTypeDTO.getOperationType());
-			} else {
-				Optional<UserRoleScopeOperationType> exisitingOperationType = userRoleScope
-				        .getUserRoleScopeOperationTypes() != null ? userRoleScope.getUserRoleScopeOperationTypes().stream()
-				                .filter(p -> !p.getVoided() && p.getStockOperationType() == stockOperationType).findAny()
-				                : Optional.<UserRoleScopeOperationType> empty();
-				if (exisitingOperationType.isPresent())
-					continue;
-				UserRoleScopeOperationType userRoleScopeOperationType = new UserRoleScopeOperationType();
-				userRoleScopeOperationType.setStockOperationType(stockOperationType);
-				userRoleScopeOperationType.setCreator(Context.getAuthenticatedUser());
-				userRoleScopeOperationType.setDateCreated(new Date());
-				stockOperationTypesToAdd.add(userRoleScopeOperationType);
-			}
-		}
-		
-		List<UserRoleScopeOperationType> stockOperationTypesToRemove = userRoleScope.getUserRoleScopeOperationTypes() == null
-		        ? new ArrayList<>()
-		        : userRoleScope.getUserRoleScopeOperationTypes().stream()
-		                .filter(
-		                    p -> !p.getVoided() && p.getStockOperationType() != null && delegate.getOperationTypes() != null
-		                            && !delegate.getOperationTypes().stream().anyMatch(
-		                                x -> p.getStockOperationType().getOperationType().equals(x.getOperationType())))
-		                .collect(Collectors.toList());
-		
-		saveUserRoleScope(userRoleScope);
-		
-		if (!locationsToRemove.isEmpty())
-			voidUserRoleScopeLocations(locationsToRemove.stream().map(p -> p.getUuid()).collect(Collectors.toList()), null,
-			    Context.getAuthenticatedUser().getUserId());
-		
-		if (!stockOperationTypesToRemove.isEmpty())
-			voidUserRoleScopeOperationTypes(
-			    stockOperationTypesToRemove.stream().map(p -> p.getUuid()).collect(Collectors.toList()), null,
-			    Context.getAuthenticatedUser().getUserId());
-		
-		for (UserRoleScopeLocation location : locationsToAdd) {
-			location.setUserRoleScope(userRoleScope);
-			saveUserRoleScopeLocation(location);
-		}
-		
-		for (UserRoleScopeOperationType scopeOperationType : stockOperationTypesToAdd) {
-			scopeOperationType.setUserRoleScope(userRoleScope);
-			saveUserRoleScopeOperationType(scopeOperationType);
-		}
-		
-		return userRoleScope;
 	}
 	
 	public Result<StockItemPackagingUOMDTO> findStockItemPackagingUOMs(StockItemPackagingUOMSearchFilter filter) {
@@ -2417,7 +2044,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = null;
 		
 		if (!filter.dispensing()) {
-			recordPrivilegeFilters = getRecordPrivilegeFilters(Context.getAuthenticatedUser(), null, null,
+			recordPrivilegeFilters = getUserRoleScopeService().getCurrentUserRecordPrivilegeFilters(null, null,
 			    Privileges.APP_STOCKMANAGEMENT_STOCKITEMS);
 			if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 				return new StockInventoryResult(new ArrayList<>(), 0);
@@ -2565,8 +2192,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public Result<StockItemTransactionDTO> findStockItemTransactions(StockItemTransactionSearchFilter filter) {
-		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getRecordPrivilegeFilters(Context.getAuthenticatedUser(),
-		    null, null, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS);
+		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService()
+		        .getCurrentUserRecordPrivilegeFilters(null, null, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS);
 		if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 			return new Result<>(new ArrayList<>(), 0);
 		Result<StockItemTransactionDTO> result = dao.findStockItemTransactions(filter, recordPrivilegeFilters);
@@ -2649,8 +2276,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public Result<OrderItemDTO> findOrderItems(OrderItemSearchFilter filter) {
-		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getRecordPrivilegeFilters(Context.getAuthenticatedUser(),
-		    null, null, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE_QTY);
+		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService()
+		        .getCurrentUserRecordPrivilegeFilters(null, null, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE_QTY);
 		if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 			return new Result<>(new ArrayList<>(), 0);
 		return dao.findOrderItems(filter, recordPrivilegeFilters);
@@ -2679,7 +2306,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			if (stockRule == null) {
 				invalidRequest("stockmanagement.stockrule.notexists");
 			}
-			if (!userHasStockManagementPrivilege(Context.getAuthenticatedUser(), stockRule.getLocation(), null,
+			if (!getUserRoleScopeService().currentUserHasStockManagementPrivilege(stockRule.getLocation(), null,
 			    Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)) {
 				invalidRequest("stockmanagement.stockrule.nopermissiontoupdate");
 			}
@@ -2693,8 +2320,9 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			stockRule.setDateCreated(new Date());
 			stockRule.setStockItem(dao.getStockItemByUuid(stockRuleDTO.getStockItemUuid()));
 			stockRule.setLocation(Context.getLocationService().getLocationByUuid(stockRuleDTO.getLocationUuid()));
-			if (stockRule.getLocation() == null || !userHasStockManagementPrivilege(Context.getAuthenticatedUser(),
-			    stockRule.getLocation(), null, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)) {
+			if (stockRule.getLocation() == null
+			        || !getUserRoleScopeService().currentUserHasStockManagementPrivilege(stockRule.getLocation(), null,
+			            Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)) {
 				invalidRequest("stockmanagement.stockrule.nopermissiontoupdate");
 			}
 		}
@@ -2736,8 +2364,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public Result<StockRuleDTO> findStockRules(StockRuleSearchFilter filter) {
-		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getRecordPrivilegeFilters(Context.getAuthenticatedUser(),
-		    null, null, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS);
+		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService()
+		        .getCurrentUserRecordPrivilegeFilters(null, null, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS);
 		if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 			return new Result<>(new ArrayList<>(), 0);
 		return findStockRules(filter, recordPrivilegeFilters);
@@ -2777,10 +2405,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	
 	public List<StockRuleNotificationUser> getDueStockRules(Integer lastStockRuleId, int limit) {
 		return dao.getDueStockRules(lastStockRuleId, limit);
-	}
-	
-	public List<Integer> getActiveUsersAssignedForScope(Integer locationId, List<String> roles) {
-		return dao.getActiveUsersAssignedForScope(locationId, roles);
 	}
 	
 	public void updateStockBatchExpiryNotificationDate(Collection<Integer> stockBatchIds, Date notificationDate) {
@@ -3125,8 +2749,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public Result<BatchJobDTO> findBatchJobs(BatchJobSearchFilter filter) {
-		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getRecordPrivilegeFilters(Context.getAuthenticatedUser(),
-		    null, null, Privileges.APP_STOCKMANAGEMENT_REPORTS);
+		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService()
+		        .getCurrentUserRecordPrivilegeFilters(null, null, Privileges.APP_STOCKMANAGEMENT_REPORTS);
 		if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 			return new Result<>(new ArrayList<>(), 0);
 		return findBatchJobs(filter, recordPrivilegeFilters);
@@ -3393,11 +3017,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				invalidRequest("stockmanagement.stockoperation.updatebatchnumbersdenied");
 			}
 			
-			HashSet<PrivilegeScope> privilegeScopes = getPrivilegeScopes(Context.getAuthenticatedUser(),
-			    stockOperation.getAtLocation(), stockOperationType,
-			    Arrays.asList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-			
-			if (privilegeScopes.isEmpty()) {
+			if (!getUserRoleScopeService().currentUserHasStockManagementPrivilege(stockOperation.getAtLocation(),
+			    stockOperationType, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE)) {
 				invalidRequest("stockmanagement.stockoperation.updatebatchnumbersaccessdenied");
 			}
 			

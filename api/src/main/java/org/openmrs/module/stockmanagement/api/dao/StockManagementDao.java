@@ -42,7 +42,6 @@ import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
@@ -66,9 +65,6 @@ import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleNotificationUser;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.UserPersonNameDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.Fullfillment;
@@ -96,9 +92,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationLink;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockRule;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.module.stockmanagement.api.utils.ConceptNameLocaleUtil;
 import org.openmrs.module.stockmanagement.api.utils.LocationHierarchyUtil;
 import org.openmrs.util.LocaleUtility;
@@ -143,16 +136,6 @@ public class StockManagementDao extends DaoBase {
 		query.executeUpdate();
 	}
 	
-	public UserRoleScopeLocation getUserRoleScopeLocationByUuid(String uuid) {
-		return (UserRoleScopeLocation) getSession().createCriteria(UserRoleScopeLocation.class)
-		        .add(Restrictions.eq("uuid", uuid)).uniqueResult();
-	}
-	
-	public UserRoleScopeLocation saveUserRoleScopeLocation(UserRoleScopeLocation userRoleScopeLocation) {
-		getSession().saveOrUpdate(userRoleScopeLocation);
-		return userRoleScopeLocation;
-	}
-	
 	public StockItemTransaction getStockItemTransactionByUuid(String uuid) {
 		return (StockItemTransaction) getSession().createCriteria(StockItemTransaction.class)
 		        .add(Restrictions.eq("uuid", uuid)).uniqueResult();
@@ -190,26 +173,6 @@ public class StockManagementDao extends DaoBase {
 	public StockItemPackagingUOM saveStockItemPackagingUOM(StockItemPackagingUOM stockItemPackagingUOM) {
 		getSession().saveOrUpdate(stockItemPackagingUOM);
 		return stockItemPackagingUOM;
-	}
-	
-	public UserRoleScopeOperationType getUserRoleScopeOperationTypeByUuid(String uuid) {
-		return (UserRoleScopeOperationType) getSession().createCriteria(UserRoleScopeOperationType.class)
-		        .add(Restrictions.eq("uuid", uuid)).uniqueResult();
-	}
-	
-	public UserRoleScopeOperationType saveUserRoleScopeOperationType(UserRoleScopeOperationType userRoleScopeOperationType) {
-		getSession().saveOrUpdate(userRoleScopeOperationType);
-		return userRoleScopeOperationType;
-	}
-	
-	public UserRoleScope getUserRoleScopeByUuid(String uuid) {
-		return (UserRoleScope) getSession().createCriteria(UserRoleScope.class).add(Restrictions.eq("uuid", uuid))
-		        .uniqueResult();
-	}
-	
-	public UserRoleScope saveUserRoleScope(UserRoleScope userRoleScope) {
-		getSession().saveOrUpdate(userRoleScope);
-		return userRoleScope;
 	}
 	
 	public StockOperationItem getStockOperationItemByUuid(String uuid) {
@@ -254,121 +217,6 @@ public class StockManagementDao extends DaoBase {
 	
 	private boolean isNotNullOrEmpty(String value) {
 		return value != null && !value.isEmpty();
-	}
-	
-	public Result<UserRoleScope> findUserRoleScopes(UserRoleScopeSearchFilter filter) {
-		DbSession dbSession = getSession();
-		Criteria criteria = dbSession.createCriteria(UserRoleScope.class, "urs");
-		if (isNotNullOrEmpty(filter.getUuid())) {
-			criteria.add(Restrictions.eq("urs.uuid", filter.getUuid()));
-		}
-		
-		if (!filter.getIncludeVoided()) {
-			criteria.add(Restrictions.eq("urs.voided", false));
-		}
-		
-		if (filter.getUsers() != null && !filter.getUsers().isEmpty()) {
-			criteria.add(Restrictions.in("urs.user", filter.getUsers()));
-		}
-		
-		if (filter.getLocation() != null) {
-			
-			criteria.createAlias("urs.userRoleScopeLocations", "ursl");
-			criteria.add(Restrictions.eq("ursl.location", filter.getLocation()));
-		}
-		
-		if (filter.getOperationType() != null) {
-			criteria.createAlias("urs.userRoleScopeOperationTypes", "ursot");
-			criteria.add(Restrictions.eq("ursot.stockOperationType", filter.getOperationType()));
-		}
-		
-		Result<UserRoleScope> result = new Result<>();
-		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
-			result.setPageSize(filter.getLimit());
-		}
-		result.setData(executeCriteria(criteria, result, Order.desc("urs.dateCreated")));
-		return result;
-	}
-	
-	public Result<UserRoleScopeLocation> findUserRoleScopeLocations(UserRoleScopeLocationSearchFilter filter) {
-		Criteria criteria = getSession().createCriteria(UserRoleScopeLocation.class);
-		if (isNotNullOrEmpty(filter.getUuid())) {
-			criteria.add(Restrictions.eq("uuid", filter.getUuid()));
-		}
-		
-		if (!filter.getIncludeVoided()) {
-			criteria.add(Restrictions.eq("voided", false));
-		}
-		
-		if (filter.getUserRoleScopes() != null && !filter.getUserRoleScopes().isEmpty()) {
-			criteria.add(Restrictions.in("userRoleScope", filter.getUserRoleScopes()));
-		}
-		
-		Result<UserRoleScopeLocation> result = new Result<>();
-		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
-			result.setPageSize(filter.getLimit());
-		}
-		result.setData(executeCriteria(criteria, result, Order.desc("dateCreated")));
-		return result;
-	}
-	
-	public Result<UserRoleScopeOperationType> findUserRoleScopeOperationTypeFilters(
-	        UserRoleScopeOperationTypeSearchFilter filter) {
-		Criteria criteria = getSession().createCriteria(UserRoleScopeOperationType.class);
-		if (isNotNullOrEmpty(filter.getUuid())) {
-			criteria.add(Restrictions.eq("uuid", filter.getUuid()));
-		}
-		
-		if (!filter.getIncludeVoided()) {
-			criteria.add(Restrictions.eq("voided", false));
-		}
-		
-		if (filter.getUserRoleScopes() != null && !filter.getUserRoleScopes().isEmpty()) {
-			criteria.add(Restrictions.in("userRoleScope", filter.getUserRoleScopes()));
-		}
-		
-		Result<UserRoleScopeOperationType> result = new Result<>();
-		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
-			result.setPageSize(filter.getLimit());
-		}
-		result.setData(executeCriteria(criteria, result, Order.desc("dateCreated")));
-		return result;
-	}
-	
-	public void voidUserRoleScopes(List<String> userRoleScopeIds, String reason, int voidedBy) {
-		DbSession session = getSession();
-		Query query = session.createQuery(
-		    "UPDATE stockmanagement.UserRoleScope SET voided=1, dateVoided=:dateVoided, voidedBy=:voidedBy, voidReason=:reason WHERE uuid in (:uuidList)");
-		query.setParameterList("uuidList", userRoleScopeIds);
-		query.setDate("dateVoided", new Date());
-		query.setInteger("voidedBy", voidedBy);
-		query.setString("reason", reason);
-		query.executeUpdate();
-	}
-	
-	public void voidUserRoleScopeLocations(List<String> userRoleScopeLocationIds, String reason, int voidedBy) {
-		DbSession session = getSession();
-		Query query = session.createQuery(
-		    "UPDATE stockmanagement.UserRoleScopeLocation SET voided=1, dateVoided=:dateVoided, voidedBy=:voidedBy, voidReason=:reason WHERE uuid in (:uuidList)");
-		query.setParameterList("uuidList", userRoleScopeLocationIds);
-		query.setDate("dateVoided", new Date());
-		query.setInteger("voidedBy", voidedBy);
-		query.setString("reason", reason);
-		query.executeUpdate();
-	}
-	
-	public void voidUserRoleScopeOperationTypes(List<String> userRoleScopeOperationTypeIds, String reason, int voidedBy) {
-		DbSession session = getSession();
-		Query query = session.createQuery(
-		    "UPDATE stockmanagement.UserRoleScopeOperationType SET voided=1, dateVoided=:dateVoided, voidedBy=:voidedBy, voidReason=:reason WHERE uuid in (:uuidList)");
-		query.setParameterList("uuidList", userRoleScopeOperationTypeIds);
-		query.setDate("dateVoided", new Date());
-		query.setInteger("voidedBy", voidedBy);
-		query.setString("reason", reason);
-		query.executeUpdate();
 	}
 	
 	public List<Integer> searchStockItemCommonName(String text, Boolean isDrugSearch, boolean includeAll, int maxItems) {
@@ -1079,177 +927,6 @@ public class StockManagementDao extends DaoBase {
 		}
 		
 		return criteria.list();
-	}
-	
-	public List<Integer> getActiveUsersAssignedForScope(Integer locationId, List<String> roles) {
-		if (locationId == null || roles == null || roles.size() == 0)
-			return new ArrayList<>();
-		
-		Location location = Context.getLocationService().getLocation(locationId);
-		if (location == null)
-			return new ArrayList<>();
-		
-		// a scope with descendants enabled covers the location if it is set on the location or any ancestor
-		StringBuilder hqlQuery = new StringBuilder("SELECT DISTINCT urs.user.userId as userId "
-		        + "FROM stockmanagement.UserRoleScope urs join \n" + " urs.userRoleScopeLocations ursl join urs.user u, \n"
-		        + " Location l \n"
-		        + "WHERE urs.role.role in (:roles) AND ursl.enableDescendants = 1 AND ursl.location.id in (:ancestorIds) AND "
-		        + "l.id = :locid AND urs.enabled = 1 AND urs.voided = 0 AND "
-		        + "(urs.permanent = 1 OR (urs.activeFrom <= :from AND urs.activeTo >= :to )) AND "
-		        + "ursl.voided=0 AND u.retired=0 AND l.retired=0 ");
-		
-		Query query = getSession().createQuery(hqlQuery.toString());
-		query.setParameter("locid", locationId);
-		query.setParameterList("ancestorIds", LocationHierarchyUtil.getSelfAndAncestorIds(location));
-		query.setParameterList("roles", roles);
-		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
-		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
-		
-		List<Integer> result = new ArrayList<>();
-		List partialResult = query.list();
-		for (Iterator it = partialResult.iterator(); it.hasNext();) {
-			Object row = it.next();
-			Integer integer = ((Number) row).intValue();
-			result.add(integer);
-		}
-		
-		hqlQuery = new StringBuilder("SELECT DISTINCT urs.user.userId as userId "
-		        + "FROM stockmanagement.UserRoleScope urs join \n"
-		        + "     urs.userRoleScopeLocations ursl join urs.user u join \n" + "     ursl.location l \n"
-		        + "WHERE urs.role.role in (:roles) AND l.locationId = :locid AND ursl.enableDescendants = 0 AND urs.enabled = 1 AND urs.voided = 0 AND "
-		        + "(urs.permanent = 1 OR (urs.activeFrom <= :from AND urs.activeTo >= :to )) and ursl.voided=0 "
-		        + " AND u.retired=0 AND l.retired=0");
-		
-		query = getSession().createQuery(hqlQuery.toString());
-		query.setParameter("locid", locationId);
-		query.setParameterList("roles", roles);
-		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
-		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
-		partialResult = query.list();
-		for (Iterator it = partialResult.iterator(); it.hasNext();) {
-			Object row = it.next();
-			Integer integer = ((Number) row).intValue();
-			result.add(integer);
-		}
-		return result;
-		
-	}
-	
-	public List<PrivilegeScope> getFlattenedUserRoleScopesByUser(User user, Set<Role> roles, Location location,
-	        StockOperationType stockOperationType) {
-		if (user == null || roles.size() == 0)
-			return new ArrayList<>();
-		List<PrivilegeScope> result = getDescendantPrivilegeScopes(user, roles, location, stockOperationType);
-		
-		StringBuilder hqlQuery = new StringBuilder("SELECT DISTINCT urs.role.role as role, l.uuid as locationUuid,"
-		        + " (SELECT p.uuid FROM stockmanagement.Party p WHERE p.location.id = l.id) as partyUuid,"
-		        + " ursot.stockOperationType as stockOperationType, urs.permanent as isPermanent, "
-		        + "urs.activeFrom as activeFrom, urs.activeTo as activeTo\n"
-		        + "FROM stockmanagement.UserRoleScope urs join     \n" + "     urs.userRoleScopeLocations ursl join\n"
-		        + "     urs.userRoleScopeOperationTypes ursot, \n" + "     Location l \n"
-		        + "WHERE ursl.enableDescendants = 0 AND ursl.location.id = l.id AND urs.user = :user AND urs.role in (:roles) AND urs.enabled = 1 AND urs.voided = 0 AND "
-		        + "(urs.permanent = 1 OR (urs.activeFrom <= :from AND urs.activeTo >= :to )) and ursl.voided=0 and ursot.voided=0");
-		
-		HashMap<String, Object> parameterList = new HashMap<>();
-		if (location != null) {
-			appendFilter(hqlQuery, "ursl.location = :location");
-			parameterList.putIfAbsent("location", location);
-		}
-		
-		if (stockOperationType != null) {
-			appendFilter(hqlQuery, "ursot.stockOperationType = :stockOperationType");
-			parameterList.putIfAbsent("stockOperationType", stockOperationType);
-		}
-		
-		Query query = getSession().createQuery(hqlQuery.toString());
-		query.setParameter("user", user);
-		query.setParameterList("roles", roles);
-		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
-		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
-		for (Map.Entry<String, Object> entry : parameterList.entrySet())
-			query.setParameter(entry.getKey(), entry.getValue());
-		
-		query = query.setResultTransformer(new AliasToBeanResultTransformer(PrivilegeScope.class));
-		result.addAll(query.list());
-		return result;
-	}
-	
-	/**
-	 * Expands the user's scopes that have descendants enabled into one {@link PrivilegeScope} per party
-	 * at the scope location or any of its descendants. When {@code location} is given, a scope set on
-	 * that location yields all of its descendants, while a scope set on an ancestor yields only
-	 * {@code location} itself.
-	 */
-	private List<PrivilegeScope> getDescendantPrivilegeScopes(User user, Set<Role> roles, Location location,
-	        StockOperationType stockOperationType) {
-		StringBuilder hqlQuery = new StringBuilder("SELECT DISTINCT urs.role.role, ursl.location, "
-		        + "ursot.stockOperationType, urs.permanent, urs.activeFrom, urs.activeTo\n"
-		        + "FROM stockmanagement.UserRoleScope urs join urs.userRoleScopeLocations ursl join "
-		        + "urs.userRoleScopeOperationTypes ursot\n"
-		        + "WHERE ursl.enableDescendants = 1 AND urs.user = :user AND urs.role in (:roles) AND urs.enabled = 1 AND "
-		        + "urs.voided = 0 AND (urs.permanent = 1 OR (urs.activeFrom <= :from AND urs.activeTo >= :to )) and "
-		        + "ursl.voided=0 and ursot.voided=0");
-		if (stockOperationType != null) {
-			appendFilter(hqlQuery, "ursot.stockOperationType = :stockOperationType");
-		}
-		
-		Query query = getSession().createQuery(hqlQuery.toString());
-		query.setParameter("user", user);
-		query.setParameterList("roles", roles);
-		query.setParameter("from", OpenmrsUtil.firstSecondOfDay(new Date()));
-		query.setParameter("to", OpenmrsUtil.firstSecondOfDay(new Date()));
-		if (stockOperationType != null) {
-			query.setParameter("stockOperationType", stockOperationType);
-		}
-		List<Object[]> scopeRows = query.list();
-		if (scopeRows.isEmpty()) {
-			return new ArrayList<>();
-		}
-		
-		List<Integer> locationAncestorIds = location == null ? null : LocationHierarchyUtil.getSelfAndAncestorIds(location);
-		Map<Location, List<Integer>> coveredLocationIds = new HashMap<>();
-		for (Object[] row : scopeRows) {
-			coveredLocationIds.computeIfAbsent((Location) row[1], scopeLocation -> {
-				if (location == null || scopeLocation.equals(location)) {
-					return LocationHierarchyUtil.getSelfAndDescendantIds(scopeLocation);
-				}
-				return locationAncestorIds.contains(scopeLocation.getLocationId())
-				        ? Collections.singletonList(location.getLocationId())
-				        : Collections.emptyList();
-			});
-		}
-		
-		Set<Integer> allLocationIds = coveredLocationIds.values().stream().flatMap(List::stream).collect(Collectors.toSet());
-		Map<Integer, List<String[]>> uuidsByLocationId = new HashMap<>();
-		if (!allLocationIds.isEmpty()) {
-			// a location that has not been used for stock yet has no party, and the scope still covers it
-			Query locationQuery = getSession().createQuery("SELECT l.locationId, l.uuid, "
-			        + "(SELECT p.uuid FROM stockmanagement.Party p WHERE p.location.id = l.locationId) "
-			        + "FROM Location l WHERE l.locationId in (:ids)");
-			locationQuery.setParameterList("ids", allLocationIds);
-			for (Object[] row : (List<Object[]>) locationQuery.list()) {
-				uuidsByLocationId.computeIfAbsent((Integer) row[0], id -> new ArrayList<>())
-				        .add(new String[] { (String) row[1], (String) row[2] });
-			}
-		}
-		
-		Set<PrivilegeScope> result = new LinkedHashSet<>();
-		for (Object[] row : scopeRows) {
-			for (Integer locationId : coveredLocationIds.get((Location) row[1])) {
-				for (String[] uuids : uuidsByLocationId.getOrDefault(locationId, Collections.emptyList())) {
-					PrivilegeScope privilegeScope = new PrivilegeScope();
-					privilegeScope.setRole((String) row[0]);
-					privilegeScope.setLocationUuid(uuids[0]);
-					privilegeScope.setPartyUuid(uuids[1]);
-					privilegeScope.setStockOperationType((StockOperationType) row[2]);
-					privilegeScope.setIsPermanent(Boolean.TRUE.equals(row[3]));
-					privilegeScope.setActiveFrom((Date) row[4]);
-					privilegeScope.setActiveTo((Date) row[5]);
-					result.add(privilegeScope);
-				}
-			}
-		}
-		return new ArrayList<>(result);
 	}
 	
 	public List<PartyDTO> getAllParties() {

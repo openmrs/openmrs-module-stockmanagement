@@ -25,6 +25,7 @@ import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.Roles;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
@@ -480,10 +481,10 @@ public class StockBatchExpiryJob extends AbstractTask {
 		partyDTOList.forEach(p -> partyLocationDTOMap.putIfAbsent(p.getId(), p));
 		List<Integer> locationsToFetch = new ArrayList<>(mainStoreLocationIds);
 		locationsToFetch.addAll(partyDTOList.stream().map(p -> p.getLocationId()).collect(Collectors.toList()));
+		UserRoleScopeService userRoleScopeService = Context.getService(UserRoleScopeService.class);
 		for (Integer recordToFetch : locationsToFetch) {
 			if (!result.containsKey(recordToFetch)) {
-				List<Integer> usersAssigned = stockManagementService.getActiveUsersAssignedForScope(recordToFetch,
-				    rolesToUse);
+				List<Integer> usersAssigned = userRoleScopeService.getActiveUsersAssignedForScope(recordToFetch, rolesToUse);
 				result.putIfAbsent(recordToFetch, usersAssigned);
 			}
 		}

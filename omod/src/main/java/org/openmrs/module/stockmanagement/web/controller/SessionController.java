@@ -11,7 +11,7 @@ package org.openmrs.module.stockmanagement.web.controller;
 
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
 import org.openmrs.module.stockmanagement.web.resource.PrivilegeScopeResource;
@@ -48,8 +48,8 @@ public class SessionController {
 		boolean authenticated = Context.isAuthenticated();
 		SimpleObject session = new SimpleObject();
 		if (authenticated) {
-			StockManagementService stockManagementService = Context.getService(StockManagementService.class);
-			SessionInfo sessionInfo = stockManagementService.getCurrentUserSessionInfo();
+			UserRoleScopeService userRoleScopeService = Context.getService(UserRoleScopeService.class);
+			SessionInfo sessionInfo = userRoleScopeService.getCurrentUserSessionInfo();
 			session.add("privileges", ConversionUtil.convertToRepresentation(sessionInfo.getPrivileges(),
 			    Representation.DEFAULT, new PrivilegeScopeResource()));
 		}
