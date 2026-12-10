@@ -12,7 +12,6 @@ package org.openmrs.module.stockmanagement.api;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -45,11 +44,6 @@ public class StockSourceServicePrivilegeTest extends BaseModuleContextSensitiveT
 		stockSource.setAcronym("NMS");
 		stockSource.setSourceType(Context.getConceptService().getConcept(3));
 		stockSourceService.saveStockSource(stockSource);
-	}
-	
-	@AfterEach
-	public void logout() {
-		Context.logout();
 	}
 	
 	@Test

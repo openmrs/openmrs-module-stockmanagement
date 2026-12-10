@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.math.BigDecimal;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Drug;
@@ -87,11 +86,6 @@ public class StockSourceLookupPrivilegeTest extends BaseModuleContextSensitiveTe
 		Context.flushSession();
 		
 		loginWithOnly(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE);
-	}
-	
-	@AfterEach
-	public void logout() {
-		Context.logout();
 	}
 	
 	@Test
