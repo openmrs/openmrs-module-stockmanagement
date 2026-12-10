@@ -46,6 +46,7 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
+import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
 import org.openmrs.module.webservices.rest.web.resource.impl.BasePageableResult;
 import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
 import org.openmrs.web.test.jupiter.BaseModuleWebContextSensitiveTest;
@@ -265,7 +266,39 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		RequestContext page0 = contextFor(new MockHttpServletRequest());
 		page0.setStartIndex(0);
 		page0.setLimit(1);
-		assertEquals(1, uuidsIn(resource.doSearch(page0)).size());
+		AlreadyPaged<UserRoleScopeDTO> page0Result = asPaged(resource.doSearch(page0));
+		assertEquals(1, page0Result.getPageOfResults().size());
+		assertEquals(2L, page0Result.getTotalCount());
+		assertTrue(page0Result.hasMoreResults());
+		
+		RequestContext page1 = contextFor(new MockHttpServletRequest());
+		page1.setStartIndex(1);
+		page1.setLimit(1);
+		AlreadyPaged<UserRoleScopeDTO> page1Result = asPaged(resource.doSearch(page1));
+		assertEquals(1, page1Result.getPageOfResults().size());
+		assertEquals(2L, page1Result.getTotalCount());
+		assertFalse(page1Result.hasMoreResults());
+		assertFalse(page0Result.getPageOfResults().get(0).getUuid().equals(page1Result.getPageOfResults().get(0).getUuid()));
+		
+		RequestContext limitOnly = contextFor(new MockHttpServletRequest());
+		limitOnly.setLimit(1);
+		AlreadyPaged<UserRoleScopeDTO> limitOnlyResult = asPaged(resource.doSearch(limitOnly));
+		assertEquals(1, limitOnlyResult.getPageOfResults().size());
+		assertEquals(2L, limitOnlyResult.getTotalCount());
+		assertTrue(limitOnlyResult.hasMoreResults());
+		
+		RequestContext beyondEnd = contextFor(new MockHttpServletRequest());
+		beyondEnd.setStartIndex(5);
+		beyondEnd.setLimit(1);
+		AlreadyPaged<UserRoleScopeDTO> beyondEndResult = asPaged(resource.doSearch(beyondEnd));
+		assertTrue(beyondEndResult.getPageOfResults().isEmpty());
+		assertEquals(2L, beyondEndResult.getTotalCount());
+		assertFalse(beyondEndResult.hasMoreResults());
+	}
+	
+	@SuppressWarnings("unchecked")
+	private AlreadyPaged<UserRoleScopeDTO> asPaged(PageableResult result) {
+		return (AlreadyPaged<UserRoleScopeDTO>) result;
 	}
 	
 	private RequestContext contextFor(MockHttpServletRequest request) {

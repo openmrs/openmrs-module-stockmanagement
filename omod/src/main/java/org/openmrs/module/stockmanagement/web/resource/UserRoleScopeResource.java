@@ -125,14 +125,29 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 		if (q != null)
 			search.query(q);
 		
-		List<UserRoleScope> allMatching = getUserRoleScopeService().getUserRoleScopes(search.build());
-		List<UserRoleScope> paged = applyPage(allMatching, context.getStartIndex(), context.getLimit());
-		List<Location> locations = Context.getLocationService().getAllLocations(true);
+		UserRoleScopeSearch scopeSearch = search.build();
+		UserRoleScopeService service = getUserRoleScopeService();
+		Integer limit = context.getLimit();
+		Integer startIndex = context.getStartIndex();
+		List<UserRoleScope> paged;
+		long totalCount;
+		int page = startIndex == null || startIndex < 0 ? 0 : startIndex;
+		if (limit != null && limit >= 0) {
+			totalCount = service.countUserRoleScopes(scopeSearch);
+			int firstResult = page * limit;
+			paged = limit == 0 || firstResult >= totalCount ? Collections.emptyList()
+			        : service.getUserRoleScopes(scopeSearch, firstResult, limit);
+		} else {
+			paged = service.getUserRoleScopes(scopeSearch);
+			totalCount = paged.size();
+		}
+		List<Location> locations = paged.isEmpty() ? Collections.emptyList()
+		        : Context.getLocationService().getAllLocations(true);
 		List<UserRoleScopeDTO> data = paged.stream().map(scope -> toDTO(scope, locations)).collect(Collectors.toList());
-		Result<UserRoleScopeDTO> result = new Result<>(data, (long) allMatching.size());
-		if (context.getLimit() != null) {
-			result.setPageIndex(context.getStartIndex());
-			result.setPageSize(context.getLimit());
+		Result<UserRoleScopeDTO> result = new Result<>(data, totalCount);
+		if (limit != null && limit >= 0) {
+			result.setPageIndex(page);
+			result.setPageSize(limit);
 		}
 		return toAlreadyPaged(result, context);
 	}
@@ -281,16 +296,6 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 				}
 			}
 		}
-	}
-	
-	private List<UserRoleScope> applyPage(List<UserRoleScope> items, Integer startIndex, Integer limit) {
-		if (limit == null || limit < 0) {
-			return items;
-		}
-		int page = startIndex == null || startIndex < 0 ? 0 : startIndex;
-		int from = Math.min(page * limit, items.size());
-		int to = Math.min(from + limit, items.size());
-		return items.subList(from, to);
 	}
 	
 	private UserRoleScopeDTO toDTO(UserRoleScope userRoleScope, List<Location> locations) {

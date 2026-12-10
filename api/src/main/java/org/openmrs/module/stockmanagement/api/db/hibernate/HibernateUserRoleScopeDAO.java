@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import javax.persistence.criteria.AbstractQuery;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.Join;
@@ -65,11 +66,47 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 	
 	@Override
 	public List<UserRoleScope> getUserRoleScopes(@NonNull UserRoleScopeSearch search) {
+		return getUserRoleScopes(search, null, null);
+	}
+	
+	@Override
+	public List<UserRoleScope> getUserRoleScopes(@NonNull UserRoleScopeSearch search, Integer firstResult,
+	        Integer maxResults) {
+		if (maxResults != null && maxResults <= 0) {
+			return new ArrayList<>();
+		}
 		Session session = sessionFactory.getCurrentSession();
 		CriteriaBuilder cb = session.getCriteriaBuilder();
 		CriteriaQuery<UserRoleScope> query = cb.createQuery(UserRoleScope.class);
 		Root<UserRoleScope> root = query.from(UserRoleScope.class);
 		
+		List<Predicate> predicates = buildPredicates(cb, query, root, search);
+		query.where(predicates.toArray(new Predicate[0])).orderBy(cb.desc(root.get("dateCreated")), cb.desc(root.get("id")));
+		Query<UserRoleScope> hibernateQuery = session.createQuery(query);
+		if (firstResult != null && firstResult > 0) {
+			hibernateQuery.setFirstResult(firstResult);
+		}
+		if (maxResults != null) {
+			hibernateQuery.setMaxResults(maxResults);
+		}
+		return hibernateQuery.getResultList();
+	}
+	
+	@Override
+	public long countUserRoleScopes(@NonNull UserRoleScopeSearch search) {
+		Session session = sessionFactory.getCurrentSession();
+		CriteriaBuilder cb = session.getCriteriaBuilder();
+		CriteriaQuery<Long> query = cb.createQuery(Long.class);
+		Root<UserRoleScope> root = query.from(UserRoleScope.class);
+		
+		List<Predicate> predicates = buildPredicates(cb, query, root, search);
+		query.select(cb.count(root)).where(predicates.toArray(new Predicate[0]));
+		Long count = session.createQuery(query).getSingleResult();
+		return count == null ? 0L : count;
+	}
+	
+	private List<Predicate> buildPredicates(CriteriaBuilder cb, AbstractQuery<?> query, Root<UserRoleScope> root,
+	        UserRoleScopeSearch search) {
 		List<Predicate> predicates = new ArrayList<>();
 		if (StringUtils.isNotBlank(search.getQuery())) {
 			Join<UserRoleScope, User> userJoin = root.join("user");
@@ -112,9 +149,7 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 		if (!search.getIncludeVoided()) {
 			predicates.add(cb.isFalse(root.get("voided")));
 		}
-		
-		query.where(predicates.toArray(new Predicate[0])).orderBy(cb.desc(root.get("dateCreated")), cb.desc(root.get("id")));
-		return session.createQuery(query).getResultList();
+		return predicates;
 	}
 	
 	@Override

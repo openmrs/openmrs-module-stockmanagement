@@ -79,6 +79,8 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		assertAllowed(() -> userRoleScopeService.getUserRoleScope(scope.getId()));
 		assertAllowed(() -> userRoleScopeService.getUserRoleScopeByUuid(scope.getUuid()));
 		assertAllowed(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build()));
+		assertAllowed(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build(), 0, 1));
+		assertAllowed(() -> userRoleScopeService.countUserRoleScopes(UserRoleScopeSearch.builder().build()));
 		assertAllowed(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
 		    Collections.singletonList("Provider")));
 		assertAllowed(() -> userRoleScopeService.userHasStockManagementPrivilege(scopedUser, location,
@@ -110,6 +112,8 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		assertRefused(() -> userRoleScopeService.getUserRoleScope(scope.getId()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopeByUuid(scope.getUuid()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build()));
+		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build(), 0, 1));
+		assertRefused(() -> userRoleScopeService.countUserRoleScopes(UserRoleScopeSearch.builder().build()));
 		assertRefused(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
 		    Collections.singletonList("Provider")));
 		assertRefused(() -> userRoleScopeService.userHasStockManagementPrivilege(scopedUser, location,
@@ -137,6 +141,8 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		assertRefused(() -> userRoleScopeService.getUserRoleScope(scope.getId()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopeByUuid(scope.getUuid()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build()));
+		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build(), 0, 1));
+		assertRefused(() -> userRoleScopeService.countUserRoleScopes(UserRoleScopeSearch.builder().build()));
 		assertRefused(() -> userRoleScopeService.saveUserRoleScope(scope));
 		assertRefused(() -> userRoleScopeService.voidUserRoleScope(scope, "Revoked"));
 		assertRefused(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
@@ -156,6 +162,8 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		assertRefused(() -> userRoleScopeService.getUserRoleScope(scope.getId()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopeByUuid(scope.getUuid()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build()));
+		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build(), 0, 1));
+		assertRefused(() -> userRoleScopeService.countUserRoleScopes(UserRoleScopeSearch.builder().build()));
 		assertRefused(() -> userRoleScopeService.saveUserRoleScope(scope));
 		assertRefused(() -> userRoleScopeService.voidUserRoleScope(scope, "Revoked"));
 		assertRefused(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),

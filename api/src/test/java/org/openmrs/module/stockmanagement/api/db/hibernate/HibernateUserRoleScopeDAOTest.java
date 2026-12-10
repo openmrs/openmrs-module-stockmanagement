@@ -260,6 +260,39 @@ public class HibernateUserRoleScopeDAOTest extends BaseModuleContextSensitiveTes
 		assertEquals(childLocation.getId(), resolved.get(childLocation.getUuid()));
 	}
 	
+	@Test
+	public void getUserRoleScopes_shouldPageAndCountMatchingResultsInDatabase() {
+		UserRoleScope first = dao.saveUserRoleScope(
+		    buildScope(aliceUser, providerRole, parentLocation, true, StockOperationType.RECEIPT, true, true, false));
+		UserRoleScope second = dao.saveUserRoleScope(
+		    buildScope(aliceUser, secondRole, childLocation, false, StockOperationType.ADJUSTMENT, true, true, false));
+		UserRoleScope third = dao.saveUserRoleScope(
+		    buildScope(bobUser, providerRole, parentLocation, false, StockOperationType.STOCK_ISSUE, true, true, false));
+		dao.saveUserRoleScope(
+		    buildScope(bobUser, secondRole, parentLocation, false, StockOperationType.RECEIPT, true, true, true));
+		Context.flushSession();
+		
+		UserRoleScopeSearch activeSearch = UserRoleScopeSearch.builder().build();
+		List<UserRoleScope> allActive = dao.getUserRoleScopes(activeSearch);
+		assertEquals(Arrays.asList(third.getUuid(), second.getUuid(), first.getUuid()),
+		    allActive.stream().map(UserRoleScope::getUuid).collect(Collectors.toList()));
+		assertEquals(3L, dao.countUserRoleScopes(activeSearch));
+		assertEquals(4L, dao.countUserRoleScopes(UserRoleScopeSearch.builder().includeVoided(true).build()));
+		
+		assertEquals(Arrays.asList(third.getUuid(), second.getUuid()),
+		    dao.getUserRoleScopes(activeSearch, 0, 2).stream().map(UserRoleScope::getUuid).collect(Collectors.toList()));
+		assertEquals(Collections.singletonList(first.getUuid()),
+		    dao.getUserRoleScopes(activeSearch, 2, 2).stream().map(UserRoleScope::getUuid).collect(Collectors.toList()));
+		assertEquals(Collections.singletonList(third.getUuid()),
+		    dao.getUserRoleScopes(activeSearch, -1, 1).stream().map(UserRoleScope::getUuid).collect(Collectors.toList()));
+		assertTrue(dao.getUserRoleScopes(activeSearch, 3, 2).isEmpty());
+		assertTrue(dao.getUserRoleScopes(activeSearch, 0, 0).isEmpty());
+		
+		UserRoleScopeSearch aliceQuery = UserRoleScopeSearch.builder().query("Alice Kowalski").build();
+		assertEquals(2L, dao.countUserRoleScopes(aliceQuery));
+		assertEquals(1, dao.getUserRoleScopes(aliceQuery, 1, 1).size());
+	}
+	
 	private List<String> uuidsFor(UserRoleScopeSearch.UserRoleScopeSearchBuilder search) {
 		return dao.getUserRoleScopes(search.build()).stream().map(UserRoleScope::getUuid).collect(Collectors.toList());
 	}

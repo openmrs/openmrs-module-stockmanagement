@@ -30,6 +30,10 @@ public interface UserRoleScopeDAO {
 	
 	List<UserRoleScope> getUserRoleScopes(UserRoleScopeSearch search);
 	
+	List<UserRoleScope> getUserRoleScopes(UserRoleScopeSearch search, Integer firstResult, Integer maxResults);
+	
+	long countUserRoleScopes(UserRoleScopeSearch search);
+	
 	UserRoleScope saveUserRoleScope(UserRoleScope userRoleScope);
 	
 	List<Integer> getActiveUsersAssignedForScope(Integer locationId, List<String> roles);

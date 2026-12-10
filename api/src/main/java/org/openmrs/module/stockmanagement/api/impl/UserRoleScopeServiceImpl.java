@@ -68,6 +68,19 @@ public class UserRoleScopeServiceImpl extends BaseOpenmrsService implements User
 	}
 	
 	@Override
+	@Transactional(readOnly = true)
+	public List<UserRoleScope> getUserRoleScopes(@NonNull UserRoleScopeSearch search, Integer firstResult,
+	        Integer maxResults) {
+		return dao.getUserRoleScopes(search, firstResult, maxResults);
+	}
+	
+	@Override
+	@Transactional(readOnly = true)
+	public long countUserRoleScopes(@NonNull UserRoleScopeSearch search) {
+		return dao.countUserRoleScopes(search);
+	}
+	
+	@Override
 	public UserRoleScope saveUserRoleScope(@NonNull UserRoleScope userRoleScope) {
 		if (!Boolean.TRUE.equals(userRoleScope.getVoided()) && isCurrentUser(userRoleScope.getUser())) {
 			throw new StockManagementException(

@@ -132,6 +132,10 @@ public class UserRoleScopeServiceImplTest extends BaseModuleContextSensitiveTest
 		assertFalse(userRoleScopeService.getUserRoleScope(saved.getId()).getEnabled());
 		assertEquals(1, userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().user(targetUser).build()).get(0)
 		        .getUserRoleScopeLocations().size());
+		UserRoleScopeSearch search = UserRoleScopeSearch.builder().user(targetUser).build();
+		assertEquals(1L, userRoleScopeService.countUserRoleScopes(search));
+		assertEquals(1, userRoleScopeService.getUserRoleScopes(search, 0, 1).size());
+		assertTrue(userRoleScopeService.getUserRoleScopes(search, 1, 1).isEmpty());
 	}
 	
 	@Test

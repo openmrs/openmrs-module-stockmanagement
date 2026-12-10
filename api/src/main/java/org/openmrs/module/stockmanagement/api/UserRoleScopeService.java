@@ -48,6 +48,18 @@ public interface UserRoleScopeService extends OpenmrsService {
 	List<UserRoleScope> getUserRoleScopes(@NonNull UserRoleScopeSearch search);
 	
 	/**
+	 * @return a page of matching user role scopes using a 0-based row offset and maximum row count
+	 */
+	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
+	List<UserRoleScope> getUserRoleScopes(@NonNull UserRoleScopeSearch search, Integer firstResult, Integer maxResults);
+	
+	/**
+	 * @return the total number of user role scopes matching the given search criteria
+	 */
+	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
+	long countUserRoleScopes(@NonNull UserRoleScopeSearch search);
+	
+	/**
 	 * Saves a user role scope and any cascaded location and operation type entries.
 	 */
 	@Authorized(Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE)
