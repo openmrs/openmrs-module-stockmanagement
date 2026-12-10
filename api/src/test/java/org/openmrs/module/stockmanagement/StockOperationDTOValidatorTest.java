@@ -17,6 +17,7 @@ import org.openmrs.LocationTag;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.model.LocationType;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
@@ -50,6 +51,9 @@ public class StockOperationDTOValidatorTest extends BaseModuleContextSensitiveTe
 	
 	@Autowired
 	DbSessionFactory sessionFactory;
+	
+	@Autowired
+	private StockSourceDAO stockSourceDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -114,7 +118,7 @@ public class StockOperationDTOValidatorTest extends BaseModuleContextSensitiveTe
 		// receipts originate from a stock source (source_type Other), not a location
 		org.openmrs.module.stockmanagement.api.model.StockSource stockSource = eu().newStockSource(dao());
 		stockSource.setVoided(false);
-		dao().saveStockSource(stockSource);
+		stockSourceDAO.saveStockSource(stockSource);
 		org.openmrs.module.stockmanagement.api.model.Party sourceParty = new org.openmrs.module.stockmanagement.api.model.Party();
 		sourceParty.setStockSource(stockSource);
 		sourceParty.setCreator(eu().getUser());

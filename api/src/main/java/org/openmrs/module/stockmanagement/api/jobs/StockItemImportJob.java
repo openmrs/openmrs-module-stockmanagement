@@ -22,15 +22,16 @@ import org.openmrs.Drug;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.StockSourceService;
 import org.openmrs.module.stockmanagement.api.dto.ImportResult;
 import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockItemSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockSourceSearchFilter;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.openmrs.module.stockmanagement.api.model.StockItemReference;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.StockSourceSearch;
 
 import java.io.File;
 import java.io.Reader;
@@ -353,6 +354,7 @@ public class StockItemImportJob {
 	@SuppressWarnings({ "unchecked" })
 	private void updateStockItems(Map<Integer, Object[]> stockItems) {
 		StockManagementService stockManagementService = Context.getService(StockManagementService.class);
+		StockSourceService stockSourceService = Context.getService(StockSourceService.class);
 		
 		List<StockItemDTO> stockItemIds = stockManagementService
 		        .getExistingStockItemIds(stockItems.values().stream().map(p -> {
@@ -683,10 +685,9 @@ public class StockItemImportJob {
 				}
 				StockSource stockSource = stockSources.getOrDefault(cacheKey, null);
 				if (stockSource == null) {
-					StockSourceSearchFilter filter = new StockSourceSearchFilter();
-					filter.setIncludeVoided(true);
-					filter.setTextSearch(preferredVendorName);
-					List<StockSource> stockSourcesInDb = stockManagementService.findStockSources(filter).getData();
+					StockSourceSearch search = StockSourceSearch.builder().query(preferredVendorName).includeVoided(true)
+					        .build();
+					List<StockSource> stockSourcesInDb = stockSourceService.getStockSources(search);
 					if (!stockSourcesInDb.isEmpty()) {
 						stockSource = stockSourcesInDb.get(0);
 						for (StockSource stockSourceInDb : stockSourcesInDb) {
@@ -702,6 +703,7 @@ public class StockItemImportJob {
 								stockSources.put(acronymNomalized, stockSource);
 							}
 						}
+						stockSource = stockSources.getOrDefault(cacheKey, stockSource);
 					}
 				}
 				
@@ -730,7 +732,7 @@ public class StockItemImportJob {
 					stockSource.setSourceType(unknownConcept);
 					stockSource.setCreator(Context.getAuthenticatedUser());
 					stockSource.setDateCreated(new Date());
-					stockManagementService.saveStockSource(stockSource);
+					stockSourceService.saveStockSource(stockSource);
 					stockSources.put(cacheKey, stockSource);
 				}
 				

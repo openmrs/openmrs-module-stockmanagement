@@ -32,6 +32,7 @@ import org.openmrs.api.db.hibernate.DbSession;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
@@ -62,7 +63,6 @@ import org.openmrs.module.stockmanagement.api.dto.StockOperationLinkDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockSourceSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
@@ -94,6 +94,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -131,6 +132,9 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	
 	@Autowired
 	DbSessionFactory sessionFactory;
+	
+	@Autowired
+	private StockSourceDAO stockSourceDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -172,6 +176,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	@Before
 	public void setupMocks() {
 		MockitoAnnotations.initMocks(this);
+		stockManagementService.setStockSourceDAO(stockSourceDAO);
 	}
 	
 	@Test
@@ -439,49 +444,6 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		recordPrivilegeFilters.add(recordPrivilegeFilter);
 		result = dao().findStockOperations(filter, recordPrivilegeFilters);
 		assertFalse(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-	}
-	
-	@Test
-	public void findStockSources_shouldFilterOnAllCriteria() {
-		stockManagementService.setDao(dao());
-		StockSource so = eu().newStockSource(dao());
-		so.setVoided(false);
-		daoInstance.saveStockSource(so);
-		StockSourceSearchFilter filter = new StockSourceSearchFilter();
-		filter.setLimit(10);
-		filter.setStartIndex(0);
-		Result<StockSource> result = stockManagementService.findStockSources(filter);
-		assertThat(result.getData().size(), greaterThanOrEqualTo(1));
-		
-		filter = new StockSourceSearchFilter();
-		filter.setTextSearch(so.getName().substring(0, Math.min(3, so.getName().length())));
-		result = stockManagementService.findStockSources(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-		
-		filter = new StockSourceSearchFilter();
-		filter.setTextSearch(so.getName());
-		result = stockManagementService.findStockSources(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-		
-		filter = new StockSourceSearchFilter();
-		filter.setTextSearch(so.getAcronym().substring(0, Math.min(3, so.getAcronym().length())));
-		result = stockManagementService.findStockSources(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-		
-		filter = new StockSourceSearchFilter();
-		filter.setTextSearch(so.getAcronym());
-		result = stockManagementService.findStockSources(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-		
-		filter = new StockSourceSearchFilter();
-		filter.setSourceType(so.getSourceType());
-		result = stockManagementService.findStockSources(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-		
-		filter = new StockSourceSearchFilter();
-		filter.setIncludeVoided(so.getVoided());
-		result = stockManagementService.findStockSources(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
 	}
 	
 	@Test
@@ -1042,6 +1004,32 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		assertEquals(stockItem.getPurchasePrice().compareTo(BigDecimal.valueOf(13)), 0);
 		assertEquals(stockItem.getPurchasePriceConceptId(), (Integer) 20);
 		
+	}
+	
+	@Test
+	public void importStockItems_shouldPreferAVendorWhoseNameMatchesExactly() throws Exception {
+		saveStockSource("Acme Supplies", "ACS");
+		saveStockSource("Acme", "ACM");
+		Path path = Files.createTempFile("stock-items", ".csv");
+		Files.write(path, Collections.singletonList("2,456,yes,7,6,20,20,1,TEST 2,,Acme,50,20,13,20,ACM-001"));
+		
+		StockItemImportJob importJob = new StockItemImportJob(path, false);
+		importJob.execute();
+		
+		ImportResult importResult = (ImportResult) importJob.getResult();
+		assertTrue(String.join(", ", importResult.getErrors()), importResult.getSuccess());
+		StockItemSearchFilter filter = new StockItemSearchFilter();
+		filter.setIncludeVoided(true);
+		StockItemDTO stockItem = dao().findStockItems(filter).getData().stream().filter(p -> p.getDrugId().equals(2))
+		        .findFirst().get();
+		assertEquals("Acme", stockItem.getPreferredVendorName());
+	}
+	
+	private void saveStockSource(String name, String acronym) {
+		StockSource stockSource = eu().newStockSource(dao());
+		stockSource.setName(name);
+		stockSource.setAcronym(acronym);
+		stockSourceDAO.saveStockSource(stockSource);
 	}
 	
 	private void deleteAllStockItems() {
@@ -1786,7 +1774,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	private StockSource createNonVoidedStockSource() {
 		StockSource stockSource = eu().newStockSource(dao());
 		stockSource.setVoided(false);
-		dao().saveStockSource(stockSource);
+		stockSourceDAO.saveStockSource(stockSource);
 		return stockSource;
 	}
 	
@@ -2280,7 +2268,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		
 		StockSource stockSource = createNonVoidedStockSource();
 		stockSource.setVoided(true);
-		dao().saveStockSource(stockSource);
+		stockSourceDAO.saveStockSource(stockSource);
 		Context.flushSession();
 		Context.clearSession();
 		
@@ -2304,7 +2292,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
 		StockSource stockSource = savedReference.getReferenceSource();
 		stockSource.setVoided(true);
-		dao().saveStockSource(stockSource);
+		stockSourceDAO.saveStockSource(stockSource);
 		Context.flushSession();
 		Context.clearSession();
 		

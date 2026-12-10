@@ -51,7 +51,6 @@ import org.openmrs.module.stockmanagement.api.dto.StockRuleCurrentQuantity;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleNotificationUser;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockSourceSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineFilter;
@@ -237,22 +236,6 @@ public interface StockManagementService extends OpenmrsService {
 	@Transactional(readOnly = true)
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)
 	Result<StockOperationLinkDTO> getParentStockOperationLinks(String stockOperationUuid);
-	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKSOURCES)
-	StockSource getStockSourceByUuid(String uuid);
-	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKSOURCES)
-	Result<StockSource> findStockSources(StockSourceSearchFilter filter);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKSOURCES_MUTATE)
-	StockSource saveStockSource(StockSource stockSource);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKSOURCES_MUTATE)
-	void voidStockSources(List<String> stockSourceIds, String reason, int voidedBy);
 	
 	@Transactional(readOnly = true)
 	Party getPartyByStockSource(StockSource stockSource);

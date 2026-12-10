@@ -36,6 +36,7 @@ import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.StockOperationTypeProcessor;
 import org.openmrs.module.stockmanagement.api.StockOperationPrivelegeTarget;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
@@ -74,7 +75,6 @@ import org.openmrs.module.stockmanagement.api.dto.StockRuleCurrentQuantity;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleNotificationUser;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockSourceSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.UserPersonNameDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
@@ -161,6 +161,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	
 	StockManagementDao dao;
 	
+	private StockSourceDAO stockSourceDAO;
+	
 	private Log log = LogFactory.getLog(this.getClass());
 	
 	private static final UUID STOCK_OPERATION_PROCESSING_LOCK = UUID.randomUUID();
@@ -178,6 +180,10 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	 */
 	public void setDao(StockManagementDao dao) {
 		this.dao = dao;
+	}
+	
+	public void setStockSourceDAO(StockSourceDAO stockSourceDAO) {
+		this.stockSourceDAO = stockSourceDAO;
 	}
 	
 	public List<PartyDTO> getCompletePartyList(Integer atLocationId) {
@@ -518,7 +524,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		stockItem.setExpiryNotice(stockItemDTO.getExpiryNotice());
 		
 		if (!StringUtils.isBlank(stockItemDTO.getPreferredVendorUuid())) {
-			StockSource stockSource = getStockSourceByUuid(stockItemDTO.getPreferredVendorUuid());
+			StockSource stockSource = stockSourceDAO.getStockSourceByUuid(stockItemDTO.getPreferredVendorUuid());
 			if (stockSource == null) {
 				invalidRequest("stockmanagement.stockitem.preferredvendornoexist");
 			}
@@ -738,37 +744,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		return result;
 	}
 	
-	public StockSource getStockSourceByUuid(String uuid) {
-		return dao.getStockSourceByUuid(uuid);
-	}
-	
-	public StockSource saveStockSource(StockSource stockSource) {
-		if (stockSource.getId() != null && stockSource.getId() > 0) {
-			stockSource.setChangedBy(Context.getAuthenticatedUser());
-			stockSource.setDateChanged(new Date());
-		}
-		StockSource result = dao.saveStockSource(stockSource);
-		Party party = dao.getPartyByStockSource(result);
-		if (party == null) {
-			party = new Party();
-			party.setStockSource(result);
-			party.setCreator(Context.getAuthenticatedUser());
-			party.setDateCreated(new Date());
-			dao.saveParty(party);
-		}
-		return result;
-	}
-	
 	public Result<StockOperationLinkDTO> findStockOperationLinks(String stockOperationUuid) {
 		return dao.findStockOperationLinks(stockOperationUuid);
-	}
-	
-	public Result<StockSource> findStockSources(StockSourceSearchFilter filter) {
-		return dao.findStockSources(filter);
-	}
-	
-	public void voidStockSources(List<String> stockSourceIds, String reason, int voidedBy) {
-		dao.voidStockSources(stockSourceIds, reason, voidedBy);
 	}
 	
 	public Party getPartyByStockSource(StockSource stockSource) {
@@ -3596,7 +3573,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		}
 		
 		StockSource referenceSource = stockItemPackagingUomReference.getReferenceSource();
-		StockSource storedSource = referenceSource == null ? null : dao.getStockSourceByUuid(referenceSource.getUuid());
+		StockSource storedSource = referenceSource == null ? null
+		        : stockSourceDAO.getStockSourceByUuid(referenceSource.getUuid());
 		if (referenceSource == null || referenceSource.getId() == null || storedSource == null) {
 			throw new APIException("Stock source is required and must exist");
 		}
@@ -3682,7 +3660,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	@Override
 	public List<StockItemPackagingUomReference> getStockItemPackagingUomReferencesBySourceAndCode(String stockSourceUuid,
 	        String stockReferenceCode) {
-		StockSource stockSource = getStockSourceByUuid(stockSourceUuid);
+		StockSource stockSource = stockSourceUuid == null ? null : stockSourceDAO.getStockSourceByUuid(stockSourceUuid);
 		if (stockSource == null) {
 			//a stale source uuid is just an empty result, matching the stale packaging uuid lookup
 			return Collections.emptyList();

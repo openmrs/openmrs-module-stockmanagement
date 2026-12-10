@@ -29,6 +29,7 @@ import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationAction;
@@ -80,6 +81,9 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 	
 	@Autowired
 	private DbSessionFactory sessionFactory;
+	
+	@Autowired
+	private StockSourceDAO stockSourceDAO;
 	
 	private StockManagementService stockManagementService;
 	
@@ -793,7 +797,7 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 		stockSource.setVoided(false);
 		stockSource.setCreator(Context.getAuthenticatedUser());
 		stockSource.setDateCreated(new Date());
-		dao().saveStockSource(stockSource);
+		stockSourceDAO.saveStockSource(stockSource);
 		
 		Party party = new Party();
 		party.setStockSource(stockSource);

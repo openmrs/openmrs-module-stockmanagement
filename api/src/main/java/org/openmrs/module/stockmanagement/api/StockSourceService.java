@@ -1,0 +1,52 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public License,
+ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ * obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+ * the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
+ *
+ * Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+ * graphic logo is a trademark of OpenMRS Inc.
+ */
+package org.openmrs.module.stockmanagement.api;
+
+import java.util.List;
+
+import lombok.NonNull;
+import org.openmrs.annotation.Authorized;
+import org.openmrs.api.OpenmrsService;
+import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.StockSourceSearch;
+
+/**
+ * Manages stock sources, the suppliers and other outside parties that stock is received from or
+ * sent to.
+ */
+public interface StockSourceService extends OpenmrsService {
+	
+	/**
+	 * @return the stock source, or null when the id is null or matches none
+	 */
+	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKSOURCES)
+	StockSource getStockSource(Integer id);
+	
+	/**
+	 * @return the stock source, or null when the uuid is null or matches none
+	 */
+	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKSOURCES)
+	StockSource getStockSourceByUuid(String uuid);
+	
+	/**
+	 * @return the matching stock sources ordered by name
+	 */
+	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKSOURCES)
+	List<StockSource> getStockSources(@NonNull StockSourceSearch search);
+	
+	/**
+	 * Saves a stock source, and gives a new one the party that stock operations refer to it by.
+	 */
+	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKSOURCES_MUTATE)
+	StockSource saveStockSource(@NonNull StockSource stockSource);
+	
+	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKSOURCES_MUTATE)
+	StockSource voidStockSource(@NonNull StockSource stockSource, String reason);
+}

@@ -28,7 +28,7 @@ import javax.persistence.Table;
 /**
  * The persistent class for the stockmgmt_stock_source database table.
  */
-@Entity(name = "stockmanagement.StockSource")
+@Entity
 @Table(name = "stockmgmt_stock_source")
 public class StockSource extends BaseChangeableOpenmrsData implements Serializable {
 	
