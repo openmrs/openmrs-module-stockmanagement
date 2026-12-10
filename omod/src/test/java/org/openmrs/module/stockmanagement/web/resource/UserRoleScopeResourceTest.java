@@ -10,34 +10,39 @@
 package org.openmrs.module.stockmanagement.web.resource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openmrs.Location;
 import org.openmrs.Person;
 import org.openmrs.PersonName;
 import org.openmrs.Privilege;
 import org.openmrs.Role;
 import org.openmrs.User;
+import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
-import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
-import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
-import org.openmrs.api.ValidationException;
+import org.openmrs.module.webservices.rest.SimpleObject;
+import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.web.test.jupiter.BaseModuleWebContextSensitiveTest;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 /**
  * Context-sensitive test proving that a valid user role scope saves through
@@ -46,23 +51,10 @@ import org.springframework.beans.factory.annotation.Autowired;
  */
 public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest {
 	
-	@Autowired
-	DbSessionFactory sessionFactory;
-	
-	private StockManagementDao daoInstance;
-	
 	private UserRoleScopeResource resource = new UserRoleScopeResource();
 	
 	// the user a built scope DTO belongs to; set as a side effect of buildValidScopeDto
 	private User targetUser;
-	
-	private StockManagementDao dao() {
-		if (daoInstance == null) {
-			daoInstance = new StockManagementDao();
-			daoInstance.setSessionFactory(sessionFactory);
-		}
-		return daoInstance;
-	}
 	
 	@BeforeEach
 	public void setup() throws Exception {
@@ -162,5 +154,103 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		catch (ValidationException e) {
 			assertNotNull(e.getMessage());
 		}
+	}
+	
+	@Test
+	public void save_shouldDefaultNullEnableDescendantsAndReplaceRemovedChildren() {
+		UserRoleScopeDTO dto = buildValidScopeDto();
+		dto.getLocations().get(0).setEnableDescendants(null);
+		UserRoleScopeDTO saved = resource.save(dto);
+		assertEquals(false, saved.getLocations().get(0).getEnableDescendants());
+		
+		Location newLocation = new Location();
+		newLocation.setName("Updated Scope Location");
+		newLocation = Context.getLocationService().saveLocation(newLocation);
+		
+		UserRoleScopeLocationDTO updatedLocation = new UserRoleScopeLocationDTO();
+		updatedLocation.setLocationUuid(newLocation.getUuid());
+		updatedLocation.setEnableDescendants(true);
+		saved.setLocations(new ArrayList<>(Collections.singletonList(updatedLocation)));
+		
+		UserRoleScopeOperationTypeDTO updatedOp = new UserRoleScopeOperationTypeDTO();
+		updatedOp.setOperationType(StockOperationType.RECEIPT.getOperationType());
+		saved.setOperationTypes(new ArrayList<>(Collections.singletonList(updatedOp)));
+		
+		UserRoleScopeDTO updated = resource.save(saved);
+		Context.flushSession();
+		Context.clearSession();
+		
+		UserRoleScopeDTO reloaded = resource.getByUniqueId(updated.getUuid());
+		assertEquals(1, reloaded.getLocations().size());
+		assertEquals(newLocation.getUuid(), reloaded.getLocations().get(0).getLocationUuid());
+		assertEquals(true, reloaded.getLocations().get(0).getEnableDescendants());
+		assertEquals(1, reloaded.getOperationTypes().size());
+		assertEquals(StockOperationType.RECEIPT.getOperationType(), reloaded.getOperationTypes().get(0).getOperationType());
+	}
+	
+	@Test
+	public void doSearchAndDelete_shouldFilterPaginateAndVoidSelectedScopes() {
+		UserRoleScopeDTO first = resource.save(buildValidScopeDto());
+		
+		UserRoleScopeDTO secondDto = buildValidScopeDto("scopesecond");
+		secondDto.getOperationTypes().get(0).setOperationType(StockOperationType.RECEIPT.getOperationType());
+		UserRoleScopeDTO second = resource.save(secondDto);
+		Context.flushSession();
+		
+		MockHttpServletRequest searchRequest = new MockHttpServletRequest();
+		searchRequest.setParameter("q", "scopescope");
+		searchRequest.setParameter("operationType", StockOperationType.ADJUSTMENT.getOperationType());
+		RequestContext searchContext = new RequestContext();
+		searchContext.setRequest(searchRequest);
+		searchContext.setStartIndex(0);
+		searchContext.setLimit(10);
+		SimpleObject searchResult = resource.search(searchContext);
+		List<?> results = (List<?>) searchResult.get("results");
+		assertEquals(1, results.size());
+		
+		// Bulk delete both first and second via delegate + ids parameter
+		MockHttpServletRequest deleteRequest = new MockHttpServletRequest();
+		deleteRequest.setParameter("ids", second.getUuid());
+		RequestContext deleteContext = new RequestContext();
+		deleteContext.setRequest(deleteRequest);
+		resource.delete(first, "No longer needed", deleteContext);
+		Context.flushSession();
+		Context.clearSession();
+		
+		assertNull(resource.getByUniqueId(first.getUuid()));
+		assertNull(resource.getByUniqueId(second.getUuid()));
+	}
+	
+	private UserRoleScopeDTO buildValidScopeDto(String username) {
+		targetUser = createScopedUser(username);
+		
+		UserRoleScopeLocationDTO locationDto = new UserRoleScopeLocationDTO();
+		locationDto.setLocationUuid(Context.getLocationService().getLocation(1).getUuid());
+		locationDto.setEnableDescendants(false);
+		
+		UserRoleScopeOperationTypeDTO operationTypeDto = new UserRoleScopeOperationTypeDTO();
+		operationTypeDto.setOperationType(StockOperationType.ADJUSTMENT.getOperationType());
+		
+		UserRoleScopeDTO dto = new UserRoleScopeDTO();
+		dto.setUserUuid(targetUser.getUuid());
+		dto.setRole("Provider");
+		dto.setPermanent(true);
+		dto.setEnabled(true);
+		dto.setLocations(new ArrayList<>(Arrays.asList(locationDto)));
+		dto.setOperationTypes(new ArrayList<>(Arrays.asList(operationTypeDto)));
+		return dto;
+	}
+	
+	private User createScopedUser(String username) {
+		Person person = new Person();
+		person.setGender("F");
+		person.addName(new PersonName("Scope", null, "Target"));
+		person = Context.getPersonService().savePerson(person);
+		
+		User user = new User();
+		user.setPerson(person);
+		user.setUsername(username);
+		user.addRole(Context.getUserService().getRole("Provider"));
+		return Context.getUserService().createUser(user, " ScopeTest123 ");
 	}
 }

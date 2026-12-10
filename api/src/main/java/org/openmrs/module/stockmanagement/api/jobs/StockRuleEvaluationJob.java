@@ -20,6 +20,7 @@ import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleCurrentQuantity;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleNotificationUser;
 import org.openmrs.module.stockmanagement.api.utils.SmtpUtil;
@@ -516,7 +517,7 @@ public class StockRuleEvaluationJob extends AbstractTask {
 			if (recordToFetch.getValue().getRight().isEmpty()) {
 				result.putIfAbsent(recordToFetch.getKey(), null);
 			} else {
-				List<Integer> usersAssigned = stockManagementService.getActiveUsersAssignedForScope(
+				List<Integer> usersAssigned = Context.getService(UserRoleScopeService.class).getActiveUsersAssignedForScope(
 				    recordToFetch.getValue().getLeft(), recordToFetch.getValue().getRight());
 				result.putIfAbsent(recordToFetch.getKey(), usersAssigned.isEmpty() ? null : usersAssigned);
 			}

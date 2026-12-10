@@ -11,26 +11,23 @@ package org.openmrs.module.stockmanagement.web.controller;
 
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.Privileges;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
-import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
 import org.openmrs.module.stockmanagement.web.resource.PrivilegeScopeResource;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.ConversionUtil;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.representation.Representation;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.context.request.WebRequest;
-import org.openmrs.module.webservices.rest.web.representation.CustomRepresentation;
 
-import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Controller that lets a client check the status of their session, and log out. (Authenticating is
@@ -40,18 +37,18 @@ import java.util.Map;
 @RequestMapping("/rest/" + RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID + "/session")
 public class SessionController {
 	
-	private static final Logger log = LoggerFactory.getLogger(SessionController.class);
-	
 	@RequestMapping(method = RequestMethod.GET)
 	@ResponseBody
 	public Object get(WebRequest request) {
 		boolean authenticated = Context.isAuthenticated();
 		SimpleObject session = new SimpleObject();
 		if (authenticated) {
-			StockManagementService stockManagementService = Context.getService(StockManagementService.class);
-			SessionInfo sessionInfo = stockManagementService.getCurrentUserSessionInfo();
-			session.add("privileges", ConversionUtil.convertToRepresentation(sessionInfo.getPrivileges(),
-			    Representation.DEFAULT, new PrivilegeScopeResource()));
+			Collection<PrivilegeScope> privileges = Privileges.ALL.stream().anyMatch(Context::hasPrivilege)
+			        ? Context.getService(UserRoleScopeService.class).getPrivilegeScopes(
+			            Context.getAuthenticatedUser(), null, null, (List<String>) null)
+			        : Collections.emptyList();
+			session.add("privileges",
+			    ConversionUtil.convertToRepresentation(privileges, Representation.DEFAULT, new PrivilegeScopeResource()));
 		}
 		return session;
 	}

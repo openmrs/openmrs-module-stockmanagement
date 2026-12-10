@@ -13,6 +13,7 @@ import org.openmrs.Location;
 import org.openmrs.Role;
 import org.openmrs.User;
 
+import javax.persistence.CascadeType;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.FetchType;
@@ -24,14 +25,14 @@ import javax.persistence.ManyToOne;
 import javax.persistence.OneToMany;
 import javax.persistence.Table;
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
  * The persistent class for the stockmgmt_user_role_scope database table.
  */
-@Entity(name = "stockmanagement.UserRoleScope")
+@Entity
 @Table(name = "stockmgmt_user_role_scope")
 public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData implements Serializable {
 	
@@ -60,10 +61,10 @@ public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData impleme
 	@Column(name = "enabled")
 	private boolean enabled;
 	
-	@OneToMany(mappedBy = "userRoleScope")
+	@OneToMany(mappedBy = "userRoleScope", cascade = CascadeType.ALL)
 	private Set<UserRoleScopeLocation> userRoleScopeLocations;
 	
-	@OneToMany(mappedBy = "userRoleScope")
+	@OneToMany(mappedBy = "userRoleScope", cascade = CascadeType.ALL)
 	private Set<UserRoleScopeOperationType> userRoleScopeOperationTypes;
 	
 	public UserRoleScope() {
@@ -99,7 +100,7 @@ public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData impleme
 	}
 	
 	public void setPermanent(Boolean permanent) {
-		this.permanent = permanent;
+		this.permanent = Boolean.TRUE.equals(permanent);
 	}
 	
 	public Date getActiveFrom() {
@@ -135,6 +136,9 @@ public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData impleme
 	}
 	
 	public UserRoleScopeLocation addUserRoleScopeLocation(UserRoleScopeLocation userRoleScopeLocation) {
+		if (this.userRoleScopeLocations == null) {
+			this.userRoleScopeLocations = new LinkedHashSet<>();
+		}
 		getUserRoleScopeLocations().add(userRoleScopeLocation);
 		userRoleScopeLocation.setUserRoleScope(this);
 		
@@ -142,7 +146,9 @@ public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData impleme
 	}
 	
 	public UserRoleScopeLocation removeUserRoleScopeLocation(UserRoleScopeLocation userRoleScopeLocation) {
-		getUserRoleScopeLocations().remove(userRoleScopeLocation);
+		if (this.userRoleScopeLocations != null) {
+			getUserRoleScopeLocations().remove(userRoleScopeLocation);
+		}
 		userRoleScopeLocation.setUserRoleScope(null);
 		
 		return userRoleScopeLocation;
@@ -157,6 +163,9 @@ public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData impleme
 	}
 	
 	public UserRoleScopeOperationType addUserRoleScopeOperationType(UserRoleScopeOperationType userRoleScopeOperationType) {
+		if (this.userRoleScopeOperationTypes == null) {
+			this.userRoleScopeOperationTypes = new LinkedHashSet<>();
+		}
 		getUserRoleScopeOperationTypes().add(userRoleScopeOperationType);
 		userRoleScopeOperationType.setUserRoleScope(this);
 		
@@ -165,7 +174,9 @@ public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData impleme
 	
 	public UserRoleScopeOperationType removeUserRoleScopeOperationType(
 	        UserRoleScopeOperationType userRoleScopeOperationType) {
-		getUserRoleScopeOperationTypes().remove(userRoleScopeOperationType);
+		if (this.userRoleScopeOperationTypes != null) {
+			getUserRoleScopeOperationTypes().remove(userRoleScopeOperationType);
+		}
 		userRoleScopeOperationType.setUserRoleScope(null);
 		
 		return userRoleScopeOperationType;

@@ -33,6 +33,7 @@ import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
+import org.openmrs.module.stockmanagement.api.db.UserRoleScopeDAO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationItemDTO;
 import org.openmrs.module.stockmanagement.api.model.LocationType;
@@ -61,6 +62,9 @@ public class StockOperationResourceIntegrationTest extends BaseModuleWebContextS
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
+	
+	@Autowired
+	private UserRoleScopeDAO userRoleScopeDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -131,24 +135,23 @@ public class StockOperationResourceIntegrationTest extends BaseModuleWebContextS
 		scope.setVoided(false);
 		scope.setCreator(user);
 		scope.setDateCreated(new Date());
-		dao().saveUserRoleScope(scope);
 		
 		UserRoleScopeLocation scopeLocation = new UserRoleScopeLocation();
-		scopeLocation.setUserRoleScope(scope);
 		scopeLocation.setLocation(location);
 		scopeLocation.setEnableDescendants(false);
 		scopeLocation.setVoided(false);
 		scopeLocation.setCreator(user);
 		scopeLocation.setDateCreated(new Date());
-		dao().saveUserRoleScopeLocation(scopeLocation);
+		scope.addUserRoleScopeLocation(scopeLocation);
 		
 		UserRoleScopeOperationType scopeOperationType = new UserRoleScopeOperationType();
-		scopeOperationType.setUserRoleScope(scope);
 		scopeOperationType.setStockOperationType(operationType);
 		scopeOperationType.setVoided(false);
 		scopeOperationType.setCreator(user);
 		scopeOperationType.setDateCreated(new Date());
-		dao().saveUserRoleScopeOperationType(scopeOperationType);
+		scope.addUserRoleScopeOperationType(scopeOperationType);
+		
+		userRoleScopeDAO.saveUserRoleScope(scope);
 	}
 	
 	/**

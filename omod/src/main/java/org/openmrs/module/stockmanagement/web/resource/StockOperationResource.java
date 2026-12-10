@@ -481,7 +481,7 @@ public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 		Boolean userHasEditPermissions = null;
 		
 		if (canEdit || canApprove) {
-			HashSet<PrivilegeScope> privilegeScopes = getStockManagementService().getPrivilegeScopes(
+			HashSet<PrivilegeScope> privilegeScopes = getUserRoleScopeService().getPrivilegeScopes(
 			    Context.getAuthenticatedUser(),
 			    Context.getLocationService().getLocationByUuid(stockOperationDTO.getAtLocationUuid()),
 			    stockOperationDTO.getStockOperationType(),
@@ -510,14 +510,14 @@ public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 					isRequisitionAndCanIssueStock = false;
 				}
 				if (canReceiveItems) {
-					HashSet<PrivilegeScope> privilegeScopes = getStockManagementService().getPrivilegeScopes(
+					HashSet<PrivilegeScope> privilegeScopes = getUserRoleScopeService().getPrivilegeScopes(
 					    Context.getAuthenticatedUser(), party.getLocation(), stockOperationDTO.getStockOperationType(),
 					    Arrays.asList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_RECEIVEITEMS));
 					canReceiveItems = canReceiveItems && privilegeScopes.stream().anyMatch(
 					    p -> p.getPrivilege().equals(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_RECEIVEITEMS));
 				}
 				if (isRequisitionAndCanIssueStock) {
-					HashSet<PrivilegeScope> privilegeScopes = getStockManagementService().getPrivilegeScopes(
+					HashSet<PrivilegeScope> privilegeScopes = getUserRoleScopeService().getPrivilegeScopes(
 					    Context.getAuthenticatedUser(), party.getLocation(), StockOperationType.STOCK_ISSUE,
 					    Arrays.asList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 					isRequisitionAndCanIssueStock = isRequisitionAndCanIssueStock && privilegeScopes.stream()
@@ -528,7 +528,7 @@ public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 		
 		if (canUpdateBatchInformation) {
 			if (userHasEditPermissions == null) {
-				HashSet<PrivilegeScope> privilegeScopes = getStockManagementService().getPrivilegeScopes(
+				HashSet<PrivilegeScope> privilegeScopes = getUserRoleScopeService().getPrivilegeScopes(
 				    Context.getAuthenticatedUser(),
 				    Context.getLocationService().getLocationByUuid(stockOperationDTO.getAtLocationUuid()),
 				    stockOperationDTO.getStockOperationType(),

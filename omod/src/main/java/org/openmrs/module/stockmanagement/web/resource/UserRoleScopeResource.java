@@ -17,13 +17,21 @@ import io.swagger.models.properties.DateTimeProperty;
 import io.swagger.models.properties.StringProperty;
 import org.apache.commons.lang.StringUtils;
 import org.openmrs.Location;
+import org.openmrs.Role;
+import org.openmrs.User;
+import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.dto.Result;
+import org.openmrs.module.stockmanagement.api.StockManagementException;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
+import org.openmrs.module.stockmanagement.api.search.UserRoleScopeSearch;
 import org.openmrs.module.stockmanagement.api.validator.UserRoleScopeDTOValidator;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -35,6 +43,7 @@ import org.openmrs.module.webservices.rest.web.representation.FullRepresentation
 import org.openmrs.module.webservices.rest.web.representation.RefRepresentation;
 import org.openmrs.module.webservices.rest.web.representation.Representation;
 import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
+import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
 import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
@@ -42,7 +51,10 @@ import org.openmrs.module.webservices.rest.web.response.ResponseException;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
@@ -52,9 +64,11 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 	
 	@Override
 	public UserRoleScopeDTO getByUniqueId(String uniqueId) {
-		Result<UserRoleScopeDTO> result = getStockManagementService()
-		        .findUserRoleScopes(new UserRoleScopeSearchFilter(uniqueId).withIncludeVoided(false));
-		return !result.getData().isEmpty() ? result.getData().get(0) : null;
+		UserRoleScope scope = getUserRoleScopeService().getUserRoleScopeByUuid(uniqueId);
+		if (scope == null || Boolean.TRUE.equals(scope.getVoided())) {
+			return null;
+		}
+		return toDto(scope);
 	}
 	
 	@Override
@@ -62,8 +76,10 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 		if (reason != null && reason.length() > 250) {
 			throw new IllegalRequestException("Parameter reason can not exceed 250 characters");
 		}
-		List<String> userRoleScopesToDelete = new ArrayList<>();
-		userRoleScopesToDelete.add(delegate.getUuid());
+		Set<String> uuidsToDelete = new LinkedHashSet<>();
+		if (delegate != null && StringUtils.isNotBlank(delegate.getUuid())) {
+			uuidsToDelete.add(delegate.getUuid());
+		}
 		String ids = context.getParameter("ids");
 		if (ids != null && StringUtils.isNotEmpty(ids)) {
 			for (String id : ids.split(",")) {
@@ -72,10 +88,16 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 				if (id.length() > 38) {
 					throw new IllegalRequestException("Id not recognized");
 				}
-				userRoleScopesToDelete.add(id);
+				uuidsToDelete.add(id);
 			}
 		}
-		getStockManagementService().voidUserRoleScopes(userRoleScopesToDelete, reason);
+		UserRoleScopeService service = getUserRoleScopeService();
+		for (String uuid : uuidsToDelete) {
+			UserRoleScope scope = service.getUserRoleScopeByUuid(uuid);
+			if (scope != null && !Boolean.TRUE.equals(scope.getVoided())) {
+				service.voidUserRoleScope(scope, reason);
+			}
+		}
 	}
 	
 	@Override
@@ -84,30 +106,34 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 		String locationUuid = nullIfEmpty(context.getRequest().getParameter("locationUuid"));
 		String operationType = nullIfEmpty(context.getRequest().getParameter("operationType"));
 		
-		UserRoleScopeSearchFilter filter = new UserRoleScopeSearchFilter();
+		UserRoleScopeSearch.UserRoleScopeSearchBuilder searchBuilder = UserRoleScopeSearch.builder().query(q)
+		        .includeVoided(context.getIncludeAll()).startIndex(context.getStartIndex()).limit(context.getLimit());
 		
 		if (locationUuid != null) {
 			Location location = Context.getLocationService().getLocationByUuid(locationUuid);
 			if (location == null)
 				return emptyResult(context);
-			filter.setLocation(location);
+			searchBuilder.location(location);
 		}
 		
 		if (operationType != null) {
 			StockOperationType stockOperationType = StockOperationType.fromOperationType(operationType);
 			if (stockOperationType == null)
 				return emptyResult(context);
-			filter.setOperationType(stockOperationType);
+			searchBuilder.operationType(stockOperationType);
 		}
 		
-		if (q != null)
-			filter.setName(q);
-		
-		filter.setLimit(context.getLimit());
-		filter.setStartIndex(context.getStartIndex());
-		
-		Result<UserRoleScopeDTO> result = getStockManagementService().findUserRoleScopes(filter);
-		return toAlreadyPaged(result, context);
+		UserRoleScopeSearch search = searchBuilder.build();
+		UserRoleScopeService service = getUserRoleScopeService();
+		long totalCount = service.getUserRoleScopeCount(search);
+		if (totalCount == 0) {
+			return emptyResult(context);
+		}
+		List<UserRoleScopeDTO> dtos = service.getUserRoleScopes(search).stream().map(this::toDto)
+		        .collect(Collectors.toList());
+		int startIndex = context.getStartIndex() != null && context.getStartIndex() > 0 ? context.getStartIndex() : 0;
+		boolean hasMore = totalCount > (long) startIndex + dtos.size();
+		return new AlreadyPaged<>(context, dtos, hasMore, totalCount);
 	}
 	
 	@Override
@@ -127,8 +153,165 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 		// run it explicitly so a scope without locations or operation types is a 400 instead of
 		// a 201 that grants nothing
 		validateDelegate(new UserRoleScopeDTOValidator(), delegate, "userRoleScopeDTO");
-		UserRoleScope userRoleScope = getStockManagementService().saveUserRoleScope(delegate);
-		return getByUniqueId(userRoleScope.getUuid());
+		UserRoleScope userRoleScope = toEntity(delegate);
+		UserRoleScope saved = getUserRoleScopeService().saveUserRoleScope(userRoleScope);
+		return getByUniqueId(saved.getUuid());
+	}
+	
+	private UserRoleScope toEntity(UserRoleScopeDTO delegate) {
+		UserRoleScope userRoleScope;
+		UserRoleScopeService service = getUserRoleScopeService();
+		if (StringUtils.isNotBlank(delegate.getUuid())) {
+			userRoleScope = service.getUserRoleScopeByUuid(delegate.getUuid());
+			if (userRoleScope == null) {
+				throw new APIException("User role scope " + delegate.getUuid() + " not found");
+			}
+		} else {
+			userRoleScope = new UserRoleScope();
+			User user = Context.getUserService().getUserByUuid(delegate.getUserUuid());
+			if (user == null) {
+				throw new StockManagementException(
+				        Context.getMessageSourceService().getMessage("stockmanagement.userrolescopes.user.notfound"));
+			}
+			userRoleScope.setUser(user);
+		}
+		
+		Role role = Context.getUserService().getRole(delegate.getRole());
+		if (role == null) {
+			throw new StockManagementException(
+			        Context.getMessageSourceService().getMessage("stockmanagement.userrolescopes.role.notfound"));
+		}
+		userRoleScope.setRole(role);
+		userRoleScope.setPermanent(Boolean.TRUE.equals(delegate.getPermanent()));
+		userRoleScope.setActiveFrom(delegate.getActiveFrom());
+		userRoleScope.setActiveTo(delegate.getActiveTo());
+		userRoleScope.setEnabled(Boolean.TRUE.equals(delegate.getEnabled()));
+		
+		if (delegate.getLocations() != null) {
+			syncLocations(userRoleScope, delegate.getLocations());
+		}
+		if (delegate.getOperationTypes() != null) {
+			syncOperationTypes(userRoleScope, delegate.getOperationTypes());
+		}
+		return userRoleScope;
+	}
+	
+	private void syncLocations(UserRoleScope userRoleScope, List<UserRoleScopeLocationDTO> locationDtos) {
+		for (UserRoleScopeLocationDTO locationDto : locationDtos) {
+			Location location = Context.getLocationService().getLocationByUuid(locationDto.getLocationUuid());
+			if (location == null) {
+				throw new StockManagementException(String.format(
+				    Context.getMessageSourceService().getMessage("stockmanagement.userrolescopes.location.invalid"),
+				    locationDto.getUuid()));
+			}
+			Optional<UserRoleScopeLocation> existing = userRoleScope
+			        .getUserRoleScopeLocations() == null
+			                ? Optional.empty()
+			                : userRoleScope.getUserRoleScopeLocations().stream()
+			                        .filter(p -> !Boolean.TRUE.equals(p.getVoided()) && p.getLocation() != null
+			                                && p.getLocation().getUuid().equalsIgnoreCase(locationDto.getLocationUuid()))
+			                        .findAny();
+			if (existing.isPresent()) {
+				existing.get().setEnableDescendants(Boolean.TRUE.equals(locationDto.getEnableDescendants()));
+			} else {
+				UserRoleScopeLocation scopeLocation = new UserRoleScopeLocation();
+				scopeLocation.setLocation(location);
+				scopeLocation.setEnableDescendants(Boolean.TRUE.equals(locationDto.getEnableDescendants()));
+				userRoleScope.addUserRoleScopeLocation(scopeLocation);
+			}
+		}
+		if (userRoleScope.getUserRoleScopeLocations() != null) {
+			for (UserRoleScopeLocation existing : userRoleScope.getUserRoleScopeLocations()) {
+				if (!Boolean.TRUE.equals(existing.getVoided()) && existing.getLocation() != null && locationDtos.stream()
+				        .noneMatch(dto -> dto.getLocationUuid().equalsIgnoreCase(existing.getLocation().getUuid()))) {
+					existing.setVoided(true);
+				}
+			}
+		}
+	}
+	
+	private void syncOperationTypes(UserRoleScope userRoleScope, List<UserRoleScopeOperationTypeDTO> operationTypeDtos) {
+		List<StockOperationType> requestedTypes = new ArrayList<>();
+		for (UserRoleScopeOperationTypeDTO operationTypeDto : operationTypeDtos) {
+			StockOperationType stockOperationType = StockOperationType
+			        .fromOperationType(operationTypeDto.getOperationType());
+			if (stockOperationType == null) {
+				throw new StockManagementException(String.format(
+				    Context.getMessageSourceService().getMessage("stockmanagement.userrolescopes.operationtype.invalid"),
+				    operationTypeDto.getOperationType()));
+			}
+			requestedTypes.add(stockOperationType);
+			boolean alreadyPresent = userRoleScope.getUserRoleScopeOperationTypes() != null
+			        && userRoleScope.getUserRoleScopeOperationTypes().stream().anyMatch(
+			            p -> !Boolean.TRUE.equals(p.getVoided()) && p.getStockOperationType() == stockOperationType);
+			if (!alreadyPresent) {
+				UserRoleScopeOperationType scopeOperationType = new UserRoleScopeOperationType();
+				scopeOperationType.setStockOperationType(stockOperationType);
+				userRoleScope.addUserRoleScopeOperationType(scopeOperationType);
+			}
+		}
+		if (userRoleScope.getUserRoleScopeOperationTypes() != null) {
+			for (UserRoleScopeOperationType existing : userRoleScope.getUserRoleScopeOperationTypes()) {
+				if (!Boolean.TRUE.equals(existing.getVoided()) && existing.getStockOperationType() != null
+				        && !requestedTypes.contains(existing.getStockOperationType())) {
+					existing.setVoided(true);
+				}
+			}
+		}
+	}
+	
+	private UserRoleScopeDTO toDto(UserRoleScope scope) {
+		UserRoleScopeDTO dto = new UserRoleScopeDTO();
+		dto.setId(scope.getId());
+		dto.setUuid(scope.getUuid());
+		dto.setActiveFrom(scope.getActiveFrom());
+		dto.setActiveTo(scope.getActiveTo());
+		dto.setEnabled(scope.getEnabled());
+		dto.setPermanent(scope.getPermanent());
+		if (scope.getUser() != null) {
+			dto.setUserUuid(scope.getUser().getUuid());
+			dto.setUserName(scope.getUser().getUsername());
+			dto.setUserGivenName(scope.getUser().getGivenName());
+			dto.setUserFamilyName(scope.getUser().getFamilyName());
+		}
+		if (scope.getRole() != null) {
+			dto.setRole(scope.getRole().getRole());
+		}
+		List<UserRoleScopeLocationDTO> locationDtos = new ArrayList<>();
+		if (scope.getUserRoleScopeLocations() != null) {
+			for (UserRoleScopeLocation scopeLocation : scope.getUserRoleScopeLocations()) {
+				if (Boolean.TRUE.equals(scopeLocation.getVoided()) || scopeLocation.getLocation() == null) {
+					continue;
+				}
+				UserRoleScopeLocationDTO locationDto = new UserRoleScopeLocationDTO();
+				locationDto.setUuid(scopeLocation.getUuid());
+				locationDto.setEnableDescendants(scopeLocation.getEnableDescendants());
+				locationDto.setLocationName(scopeLocation.getLocation().getName());
+				locationDto.setLocationUuid(scopeLocation.getLocation().getUuid());
+				locationDto.setUserRoleScopeId(scope.getId());
+				locationDtos.add(locationDto);
+			}
+		}
+		dto.setLocations(locationDtos);
+		
+		List<UserRoleScopeOperationTypeDTO> operationTypeDtos = new ArrayList<>();
+		if (scope.getUserRoleScopeOperationTypes() != null) {
+			for (UserRoleScopeOperationType scopeOperationType : scope.getUserRoleScopeOperationTypes()) {
+				if (Boolean.TRUE.equals(scopeOperationType.getVoided())
+				        || scopeOperationType.getStockOperationType() == null) {
+					continue;
+				}
+				StockOperationType stockOperationType = scopeOperationType.getStockOperationType();
+				UserRoleScopeOperationTypeDTO operationTypeDto = new UserRoleScopeOperationTypeDTO();
+				operationTypeDto.setUuid(scopeOperationType.getUuid());
+				operationTypeDto.setOperationTypeName(stockOperationType.getName());
+				operationTypeDto.setOperationType(stockOperationType.getOperationType());
+				operationTypeDto.setUserRoleScopeId(scope.getId());
+				operationTypeDtos.add(operationTypeDto);
+			}
+		}
+		dto.setOperationTypes(operationTypeDtos);
+		return dto;
 	}
 	
 	@Override

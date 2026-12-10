@@ -12,7 +12,9 @@ package org.openmrs.module.stockmanagement.web.controller;
 import org.apache.commons.io.IOUtils;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
+import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.module.webservices.rest.web.RestConstants;
@@ -53,11 +55,12 @@ public class BatchJobArtifactController {
 		
 		boolean hasAccess = true;
 		if (batchJob.getPrivilegeScope() != null) {
-			if (batchJob.getLocationScope() != null) {
-				hasAccess = stockManagementService.userHasStockManagementPrivilege(Context.getAuthenticatedUser(),
-				    batchJob.getLocationScope(), null, batchJob.getPrivilegeScope());
-			} else {
-				hasAccess = Context.hasPrivilege(batchJob.getPrivilegeScope());
+			if (!Context.hasPrivilege(batchJob.getPrivilegeScope())) {
+				hasAccess = false;
+			} else if (batchJob.getLocationScope() != null) {
+				hasAccess = Privileges.ALL.contains(batchJob.getPrivilegeScope())
+				        && Context.getService(UserRoleScopeService.class).userHasStockManagementPrivilege(
+				            Context.getAuthenticatedUser(), batchJob.getLocationScope(), null, batchJob.getPrivilegeScope());
 			}
 		}
 		

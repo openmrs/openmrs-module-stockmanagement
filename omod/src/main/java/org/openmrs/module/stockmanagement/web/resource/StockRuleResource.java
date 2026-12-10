@@ -245,7 +245,7 @@ public class StockRuleResource extends ResourceBase<StockRuleDTO> {
 		SimpleObject simpleObject = new SimpleObject();
 		simpleObject.add("canView", true);
 		
-		HashSet<PrivilegeScope> privilegeScopes = getStockManagementService().getPrivilegeScopes(
+		HashSet<PrivilegeScope> privilegeScopes = getUserRoleScopeService().getPrivilegeScopes(
 		    Context.getAuthenticatedUser(), null, null, Arrays.asList(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE));
 		
 		boolean canEdit = !stockRuleDTO.getVoided()
