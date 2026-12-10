@@ -21,6 +21,8 @@ import org.openmrs.Role;
 import org.openmrs.User;
 import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
+import org.openmrs.api.db.hibernate.DbSession;
+import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
@@ -49,10 +51,12 @@ import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
 
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -154,8 +158,14 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 		// a 201 that grants nothing
 		validateDelegate(new UserRoleScopeDTOValidator(), delegate, "userRoleScopeDTO");
 		UserRoleScope userRoleScope = toEntity(delegate);
-		UserRoleScope saved = getUserRoleScopeService().saveUserRoleScope(userRoleScope);
-		return getByUniqueId(saved.getUuid());
+		try {
+			UserRoleScope saved = getUserRoleScopeService().saveUserRoleScope(userRoleScope);
+			return getByUniqueId(saved.getUuid());
+		}
+		catch (RuntimeException e) {
+			evictIfManaged(userRoleScope);
+			throw e;
+		}
 	}
 	
 	private UserRoleScope toEntity(UserRoleScopeDTO delegate) {
@@ -181,22 +191,32 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 			throw new StockManagementException(
 			        Context.getMessageSourceService().getMessage("stockmanagement.userrolescopes.role.notfound"));
 		}
+		
+		// Resolve all child references before mutating the loaded entity so a rejected update cannot
+		// leave partial dirty changes in the active Hibernate session.
+		List<Map.Entry<Location, Boolean>> resolvedLocations = resolveLocations(delegate.getLocations());
+		List<StockOperationType> resolvedOperationTypes = resolveOperationTypes(delegate.getOperationTypes());
+		
 		userRoleScope.setRole(role);
 		userRoleScope.setPermanent(Boolean.TRUE.equals(delegate.getPermanent()));
 		userRoleScope.setActiveFrom(delegate.getActiveFrom());
 		userRoleScope.setActiveTo(delegate.getActiveTo());
 		userRoleScope.setEnabled(Boolean.TRUE.equals(delegate.getEnabled()));
 		
-		if (delegate.getLocations() != null) {
-			syncLocations(userRoleScope, delegate.getLocations());
+		if (resolvedLocations != null) {
+			applyLocations(userRoleScope, resolvedLocations);
 		}
-		if (delegate.getOperationTypes() != null) {
-			syncOperationTypes(userRoleScope, delegate.getOperationTypes());
+		if (resolvedOperationTypes != null) {
+			applyOperationTypes(userRoleScope, resolvedOperationTypes);
 		}
 		return userRoleScope;
 	}
 	
-	private void syncLocations(UserRoleScope userRoleScope, List<UserRoleScopeLocationDTO> locationDtos) {
+	private List<Map.Entry<Location, Boolean>> resolveLocations(List<UserRoleScopeLocationDTO> locationDtos) {
+		if (locationDtos == null) {
+			return null;
+		}
+		List<Map.Entry<Location, Boolean>> resolved = new ArrayList<>();
 		for (UserRoleScopeLocationDTO locationDto : locationDtos) {
 			Location location = Context.getLocationService().getLocationByUuid(locationDto.getLocationUuid());
 			if (location == null) {
@@ -204,34 +224,16 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 				    Context.getMessageSourceService().getMessage("stockmanagement.userrolescopes.location.invalid"),
 				    locationDto.getUuid()));
 			}
-			Optional<UserRoleScopeLocation> existing = userRoleScope
-			        .getUserRoleScopeLocations() == null
-			                ? Optional.empty()
-			                : userRoleScope.getUserRoleScopeLocations().stream()
-			                        .filter(p -> !Boolean.TRUE.equals(p.getVoided()) && p.getLocation() != null
-			                                && p.getLocation().getUuid().equalsIgnoreCase(locationDto.getLocationUuid()))
-			                        .findAny();
-			if (existing.isPresent()) {
-				existing.get().setEnableDescendants(Boolean.TRUE.equals(locationDto.getEnableDescendants()));
-			} else {
-				UserRoleScopeLocation scopeLocation = new UserRoleScopeLocation();
-				scopeLocation.setLocation(location);
-				scopeLocation.setEnableDescendants(Boolean.TRUE.equals(locationDto.getEnableDescendants()));
-				userRoleScope.addUserRoleScopeLocation(scopeLocation);
-			}
+			resolved.add(new AbstractMap.SimpleEntry<>(location, Boolean.TRUE.equals(locationDto.getEnableDescendants())));
 		}
-		if (userRoleScope.getUserRoleScopeLocations() != null) {
-			for (UserRoleScopeLocation existing : userRoleScope.getUserRoleScopeLocations()) {
-				if (!Boolean.TRUE.equals(existing.getVoided()) && existing.getLocation() != null && locationDtos.stream()
-				        .noneMatch(dto -> dto.getLocationUuid().equalsIgnoreCase(existing.getLocation().getUuid()))) {
-					existing.setVoided(true);
-				}
-			}
-		}
+		return resolved;
 	}
 	
-	private void syncOperationTypes(UserRoleScope userRoleScope, List<UserRoleScopeOperationTypeDTO> operationTypeDtos) {
-		List<StockOperationType> requestedTypes = new ArrayList<>();
+	private List<StockOperationType> resolveOperationTypes(List<UserRoleScopeOperationTypeDTO> operationTypeDtos) {
+		if (operationTypeDtos == null) {
+			return null;
+		}
+		List<StockOperationType> resolved = new ArrayList<>();
 		for (UserRoleScopeOperationTypeDTO operationTypeDto : operationTypeDtos) {
 			StockOperationType stockOperationType = StockOperationType
 			        .fromOperationType(operationTypeDto.getOperationType());
@@ -240,7 +242,41 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 				    Context.getMessageSourceService().getMessage("stockmanagement.userrolescopes.operationtype.invalid"),
 				    operationTypeDto.getOperationType()));
 			}
-			requestedTypes.add(stockOperationType);
+			resolved.add(stockOperationType);
+		}
+		return resolved;
+	}
+	
+	private void applyLocations(UserRoleScope userRoleScope, List<Map.Entry<Location, Boolean>> resolvedLocations) {
+		for (Map.Entry<Location, Boolean> entry : resolvedLocations) {
+			Location location = entry.getKey();
+			boolean enableDescendants = entry.getValue();
+			Optional<UserRoleScopeLocation> existing = userRoleScope.getUserRoleScopeLocations() == null ? Optional.empty()
+			        : userRoleScope.getUserRoleScopeLocations().stream().filter(p -> !Boolean.TRUE.equals(p.getVoided())
+			                && p.getLocation() != null && p.getLocation().getUuid().equalsIgnoreCase(location.getUuid()))
+			                .findAny();
+			if (existing.isPresent()) {
+				existing.get().setEnableDescendants(enableDescendants);
+			} else {
+				UserRoleScopeLocation scopeLocation = new UserRoleScopeLocation();
+				scopeLocation.setLocation(location);
+				scopeLocation.setEnableDescendants(enableDescendants);
+				userRoleScope.addUserRoleScopeLocation(scopeLocation);
+			}
+		}
+		if (userRoleScope.getUserRoleScopeLocations() != null) {
+			for (UserRoleScopeLocation existing : userRoleScope.getUserRoleScopeLocations()) {
+				if (!Boolean.TRUE.equals(existing.getVoided()) && existing.getLocation() != null
+				        && resolvedLocations.stream().noneMatch(
+				            entry -> entry.getKey().getUuid().equalsIgnoreCase(existing.getLocation().getUuid()))) {
+					existing.setVoided(true);
+				}
+			}
+		}
+	}
+	
+	private void applyOperationTypes(UserRoleScope userRoleScope, List<StockOperationType> requestedTypes) {
+		for (StockOperationType stockOperationType : requestedTypes) {
 			boolean alreadyPresent = userRoleScope.getUserRoleScopeOperationTypes() != null
 			        && userRoleScope.getUserRoleScopeOperationTypes().stream().anyMatch(
 			            p -> !Boolean.TRUE.equals(p.getVoided()) && p.getStockOperationType() == stockOperationType);
@@ -257,6 +293,24 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 					existing.setVoided(true);
 				}
 			}
+		}
+	}
+	
+	private void evictIfManaged(UserRoleScope userRoleScope) {
+		if (userRoleScope == null || userRoleScope.getId() == null) {
+			return;
+		}
+		try {
+			List<DbSessionFactory> factories = Context.getRegisteredComponents(DbSessionFactory.class);
+			if (!factories.isEmpty()) {
+				DbSession session = factories.get(0).getCurrentSession();
+				if (session.contains(userRoleScope)) {
+					session.evict(userRoleScope);
+				}
+			}
+		}
+		catch (Exception ignored) {
+			// Context or session may not be open in pure unit tests
 		}
 	}
 	

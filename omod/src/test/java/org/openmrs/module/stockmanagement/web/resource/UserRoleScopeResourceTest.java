@@ -13,16 +13,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.commons.lang.time.DateUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Location;
@@ -35,12 +38,14 @@ import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
+import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
+import org.openmrs.util.PrivilegeConstants;
 import org.openmrs.web.test.jupiter.BaseModuleWebContextSensitiveTest;
 import org.springframework.mock.web.MockHttpServletRequest;
 
@@ -186,6 +191,122 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		assertEquals(true, reloaded.getLocations().get(0).getEnableDescendants());
 		assertEquals(1, reloaded.getOperationTypes().size());
 		assertEquals(StockOperationType.RECEIPT.getOperationType(), reloaded.getOperationTypes().get(0).getOperationType());
+	}
+	
+	@Test
+	public void save_shouldLeaveSavedScopeUnchangedWhenChildUpdateIsRejected() {
+		UserRoleScopeDTO initial = resource.save(buildValidScopeDto());
+		String initialLocationUuid = initial.getLocations().get(0).getLocationUuid();
+		Context.flushSession();
+		Context.clearSession();
+		
+		Location newLocation = new Location();
+		newLocation.setName("Rejected Update Location");
+		newLocation = Context.getLocationService().saveLocation(newLocation);
+		
+		// Case 1: scalar changes + valid replacement location + invalid operation type
+		UserRoleScopeLocationDTO validReplacementLocation = new UserRoleScopeLocationDTO();
+		validReplacementLocation.setLocationUuid(newLocation.getUuid());
+		validReplacementLocation.setEnableDescendants(true);
+		
+		UserRoleScopeOperationTypeDTO invalidOperationType = new UserRoleScopeOperationTypeDTO();
+		invalidOperationType.setOperationType("NOT_A_VALID_OPERATION_TYPE");
+		
+		UserRoleScopeDTO rejectedByOpType = resource.getByUniqueId(initial.getUuid());
+		rejectedByOpType.setEnabled(false);
+		rejectedByOpType.setPermanent(false);
+		rejectedByOpType.setActiveFrom(DateUtils.addDays(new Date(), -1));
+		rejectedByOpType.setActiveTo(DateUtils.addDays(new Date(), 1));
+		rejectedByOpType.setLocations(new ArrayList<>(Collections.singletonList(validReplacementLocation)));
+		rejectedByOpType.setOperationTypes(new ArrayList<>(Collections.singletonList(invalidOperationType)));
+		
+		assertThrows(StockManagementException.class, () -> resource.save(rejectedByOpType));
+		Context.flushSession();
+		Context.clearSession();
+		
+		UserRoleScopeDTO afterFailedOpType = resource.getByUniqueId(initial.getUuid());
+		assertEquals(true, afterFailedOpType.getEnabled());
+		assertEquals(true, afterFailedOpType.getPermanent());
+		assertEquals(1, afterFailedOpType.getLocations().size());
+		assertEquals(initialLocationUuid, afterFailedOpType.getLocations().get(0).getLocationUuid());
+		assertEquals(false, afterFailedOpType.getLocations().get(0).getEnableDescendants());
+		assertEquals(1, afterFailedOpType.getOperationTypes().size());
+		assertEquals(StockOperationType.ADJUSTMENT.getOperationType(),
+		    afterFailedOpType.getOperationTypes().get(0).getOperationType());
+		
+		// Case 2: valid first location followed by invalid second location
+		UserRoleScopeLocationDTO invalidSecondLocation = new UserRoleScopeLocationDTO();
+		invalidSecondLocation.setLocationUuid("non-existent-location-uuid");
+		invalidSecondLocation.setEnableDescendants(false);
+		
+		UserRoleScopeOperationTypeDTO validOperationType = new UserRoleScopeOperationTypeDTO();
+		validOperationType.setOperationType(StockOperationType.RECEIPT.getOperationType());
+		
+		afterFailedOpType.setEnabled(false);
+		afterFailedOpType.setLocations(new ArrayList<>(Arrays.asList(validReplacementLocation, invalidSecondLocation)));
+		afterFailedOpType.setOperationTypes(new ArrayList<>(Collections.singletonList(validOperationType)));
+		
+		assertThrows(StockManagementException.class, () -> resource.save(afterFailedOpType));
+		Context.flushSession();
+		Context.clearSession();
+		
+		UserRoleScopeDTO afterFailedLocation = resource.getByUniqueId(initial.getUuid());
+		assertEquals(true, afterFailedLocation.getEnabled());
+		assertEquals(1, afterFailedLocation.getLocations().size());
+		assertEquals(initialLocationUuid, afterFailedLocation.getLocations().get(0).getLocationUuid());
+		assertEquals(1, afterFailedLocation.getOperationTypes().size());
+		assertEquals(StockOperationType.ADJUSTMENT.getOperationType(),
+		    afterFailedLocation.getOperationTypes().get(0).getOperationType());
+	}
+	
+	@Test
+	public void save_shouldLeaveSavedScopeUnchangedWhenSelfUpdateIsRejected() {
+		UserRoleScopeDTO initial = resource.save(buildValidScopeDto());
+		String initialLocationUuid = initial.getLocations().get(0).getLocationUuid();
+		
+		// Grant targetUser role-scope privileges so they can invoke resource.save on their own scope
+		Role adminRole = Context.getUserService().getRole("User role scope administrator");
+		Privilege getLocations = Context.getUserService().getPrivilege(PrivilegeConstants.GET_LOCATIONS);
+		if (getLocations == null) {
+			getLocations = Context.getUserService()
+			        .savePrivilege(new Privilege(PrivilegeConstants.GET_LOCATIONS, "Get locations"));
+		}
+		adminRole.addPrivilege(getLocations);
+		Context.getUserService().saveRole(adminRole);
+		targetUser.addRole(adminRole);
+		Context.getUserService().saveUser(targetUser);
+		Context.flushSession();
+		Context.clearSession();
+		
+		Location newLocation = new Location();
+		newLocation.setName("Self Update Location");
+		newLocation = Context.getLocationService().saveLocation(newLocation);
+		
+		Context.logout();
+		Context.authenticate(targetUser.getUsername(), " ScopeTest123 ");
+		
+		UserRoleScopeLocationDTO updatedLocation = new UserRoleScopeLocationDTO();
+		updatedLocation.setLocationUuid(newLocation.getUuid());
+		updatedLocation.setEnableDescendants(true);
+		
+		UserRoleScopeDTO selfUpdate = resource.getByUniqueId(initial.getUuid());
+		selfUpdate.setEnabled(false);
+		selfUpdate.setLocations(new ArrayList<>(Collections.singletonList(updatedLocation)));
+		
+		assertThrows(ValidationException.class, () -> resource.save(selfUpdate));
+		
+		// Also verify service-level self-update rejection rolls back / evicts dirty session state even
+		// if userUuid on the DTO was altered to pass DTO validation
+		selfUpdate.setUserUuid("different-user-uuid");
+		assertThrows(StockManagementException.class, () -> resource.save(selfUpdate));
+		Context.flushSession();
+		Context.clearSession();
+		
+		UserRoleScopeDTO reloaded = resource.getByUniqueId(initial.getUuid());
+		assertEquals(true, reloaded.getEnabled());
+		assertEquals(1, reloaded.getLocations().size());
+		assertEquals(initialLocationUuid, reloaded.getLocations().get(0).getLocationUuid());
+		assertEquals(false, reloaded.getLocations().get(0).getEnableDescendants());
 	}
 	
 	@Test
