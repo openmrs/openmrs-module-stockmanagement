@@ -13,6 +13,6 @@ public abstract class PagingInfoBase implements IPagingInfo {
 	
 	public Boolean hasMoreResults() {
 		return getFirstResult() != null && getPageSize() != null && getTotalRecordCount() != null
-		        && (getFirstResult() + getPageSize()) < getTotalRecordCount();
+		        && (long) getFirstResult() + getPageSize() < getTotalRecordCount();
 	}
 }

@@ -31,6 +31,15 @@ public class ResultTest {
 	}
 	
 	@Test
+	public void hasMoreResults_shouldNotOverflowForLargeOffsets() {
+		Result<Object> result = new Result<>();
+		result.setFirstResult(Integer.MAX_VALUE);
+		result.setPageSize(10);
+		result.setTotalRecordCount(5L);
+		assertFalse(result.hasMoreResults());
+	}
+	
+	@Test
 	public void setPageIndex_shouldStillPageByPageNumber() {
 		Result<Object> result = new Result<>();
 		result.setPageIndex(2);
