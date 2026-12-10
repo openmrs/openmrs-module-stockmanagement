@@ -13,6 +13,7 @@ import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.UserContext;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
@@ -30,6 +31,8 @@ public abstract class ResourceBase<T> extends DelegatingCrudResource<T> {
 	
 	private StockManagementService stockManagementService;
 	
+	private UserRoleScopeService userRoleScopeService;
+	
 	protected StockManagementService getStockManagementService() {
 		if (stockManagementService == null) {
 			stockManagementService = Context.getService(StockManagementService.class);
@@ -42,6 +45,20 @@ public abstract class ResourceBase<T> extends DelegatingCrudResource<T> {
 	 */
 	protected void setStockManagementService(StockManagementService stockManagementService) {
 		this.stockManagementService = stockManagementService;
+	}
+	
+	protected UserRoleScopeService getUserRoleScopeService() {
+		if (userRoleScopeService == null) {
+			userRoleScopeService = Context.getService(UserRoleScopeService.class);
+		}
+		return userRoleScopeService;
+	}
+	
+	/**
+	 * Exposes the service for tests; production code resolves it lazily from the context.
+	 */
+	protected void setUserRoleScopeService(UserRoleScopeService userRoleScopeService) {
+		this.userRoleScopeService = userRoleScopeService;
 	}
 	
 	protected void forbidden() {

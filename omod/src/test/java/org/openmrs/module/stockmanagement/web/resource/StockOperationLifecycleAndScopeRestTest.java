@@ -28,6 +28,7 @@ import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
@@ -35,9 +36,6 @@ import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter
 import org.openmrs.module.stockmanagement.api.dto.StockOperationAction;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationItemDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
@@ -45,6 +43,9 @@ import org.openmrs.module.stockmanagement.api.model.StockOperation;
 import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.representation.Representation;
@@ -86,6 +87,8 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 	private StockSourceDAO stockSourceDAO;
 	
 	private StockManagementService stockManagementService;
+	
+	private UserRoleScopeService userRoleScopeService;
 	
 	private StockOperationResource stockOperationResource;
 	
@@ -129,6 +132,7 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 		executeDataSet(EntityUtil.STOCK_MANAGEMENT_DATA_SET);
 		
 		stockManagementService = Context.getService(StockManagementService.class);
+		userRoleScopeService = Context.getService(UserRoleScopeService.class);
 		stockOperationResource = new StockOperationResource();
 		stockOperationActionResource = new StockOperationActionResource();
 		
@@ -743,24 +747,24 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 	
 	private void grantScope(User user, Role role, Location location, boolean enableDescendants,
 	        StockOperationType operationType) {
-		UserRoleScopeDTO dto = new UserRoleScopeDTO();
-		dto.setUserUuid(user.getUuid());
-		dto.setRole(role.getRole());
-		dto.setPermanent(true);
-		dto.setEnabled(true);
+		UserRoleScope scope = new UserRoleScope();
+		scope.setUser(user);
+		scope.setRole(role);
+		scope.setPermanent(true);
+		scope.setEnabled(true);
 		
-		UserRoleScopeLocationDTO locDto = new UserRoleScopeLocationDTO();
-		locDto.setLocationUuid(location.getUuid());
-		locDto.setEnableDescendants(enableDescendants);
-		dto.setLocations(Collections.singletonList(locDto));
+		UserRoleScopeLocation scopeLocation = new UserRoleScopeLocation();
+		scopeLocation.setLocation(location);
+		scopeLocation.setEnableDescendants(enableDescendants);
+		scope.addUserRoleScopeLocation(scopeLocation);
 		
 		if (operationType != null) {
-			UserRoleScopeOperationTypeDTO opDto = new UserRoleScopeOperationTypeDTO();
-			opDto.setOperationType(operationType.getOperationType());
-			dto.setOperationTypes(Collections.singletonList(opDto));
+			UserRoleScopeOperationType scopeOperationType = new UserRoleScopeOperationType();
+			scopeOperationType.setStockOperationType(operationType);
+			scope.addUserRoleScopeOperationType(scopeOperationType);
 		}
 		
-		stockManagementService.saveUserRoleScope(dto);
+		userRoleScopeService.saveUserRoleScope(scope);
 	}
 	
 	private StockItem createStockItem(String name) {
