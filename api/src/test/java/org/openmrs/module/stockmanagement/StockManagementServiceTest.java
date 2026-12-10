@@ -645,6 +645,62 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
+	public void findStockItems_shouldTreatStartIndexAsRowOffset() {
+		stockManagementService.setDao(dao());
+		for (int i = 0; i < 5; i++) {
+			StockItem stockItem = eu().newStockItem(dao(), true);
+			stockItem.setVoided(false);
+			dao().saveStockItem(stockItem);
+		}
+		
+		List<String> allUuids = stockManagementService.findStockItems(new StockItemSearchFilter()).getData().stream()
+		        .map(StockItemDTO::getUuid).collect(Collectors.toList());
+		assertThat(allUuids.size(), greaterThanOrEqualTo(5));
+		
+		StockItemSearchFilter filter = new StockItemSearchFilter();
+		filter.setLimit(2);
+		filter.setStartIndex(2);
+		Result<StockItemDTO> secondPage = stockManagementService.findStockItems(filter);
+		assertEquals(allUuids.subList(2, 4),
+		    secondPage.getData().stream().map(StockItemDTO::getUuid).collect(Collectors.toList()));
+		
+		filter.setStartIndex(1);
+		Result<StockItemDTO> unalignedPage = stockManagementService.findStockItems(filter);
+		assertEquals(allUuids.subList(1, 3),
+		    unalignedPage.getData().stream().map(StockItemDTO::getUuid).collect(Collectors.toList()));
+	}
+	
+	@Test
+	public void findStockItems_shouldReturnEveryRowOnceWhenWalkingPagesByRowOffset() {
+		stockManagementService.setDao(dao());
+		for (int i = 0; i < 5; i++) {
+			StockItem stockItem = eu().newStockItem(dao(), true);
+			stockItem.setVoided(false);
+			dao().saveStockItem(stockItem);
+		}
+		
+		List<String> allUuids = stockManagementService.findStockItems(new StockItemSearchFilter()).getData().stream()
+		        .map(StockItemDTO::getUuid).collect(Collectors.toList());
+		
+		int limit = 2;
+		int startIndex = 0;
+		List<String> walkedUuids = new ArrayList<>();
+		Result<StockItemDTO> page;
+		do {
+			StockItemSearchFilter filter = new StockItemSearchFilter();
+			filter.setLimit(limit);
+			filter.setStartIndex(startIndex);
+			page = stockManagementService.findStockItems(filter);
+			assertEquals((long) allUuids.size(), (long) page.getTotalRecordCount());
+			page.getData().forEach(p -> walkedUuids.add(p.getUuid()));
+			// The REST next link points at startIndex + limit
+			startIndex += limit;
+		} while (page.hasMoreResults());
+		
+		assertEquals(allUuids, walkedUuids);
+	}
+	
+	@Test
 	public void findStockOperationLinks_shouldFilterOnAllCriteria() {
 		stockManagementService.setDao(dao());
 		Result<StockOperationLinkDTO> result = stockManagementService.findStockOperationLinks(UUID.randomUUID().toString());

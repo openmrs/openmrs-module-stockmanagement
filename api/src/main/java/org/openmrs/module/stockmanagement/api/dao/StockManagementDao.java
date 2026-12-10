@@ -284,7 +284,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<UserRoleScope> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		result.setData(executeCriteria(criteria, result, Order.desc("urs.dateCreated")));
@@ -307,7 +307,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<UserRoleScopeLocation> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		result.setData(executeCriteria(criteria, result, Order.desc("dateCreated")));
@@ -331,7 +331,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<UserRoleScopeOperationType> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		result.setData(executeCriteria(criteria, result, Order.desc("dateCreated")));
@@ -516,7 +516,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<StockItemDTO> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		result.setData(
@@ -614,7 +614,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<StockItem> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		result.setData(executeCriteria(criteria, result));
@@ -824,7 +824,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<StockOperationDTO> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		result.setData(executeQuery(StockOperationDTO.class, hqlQuery, result, " order by so.id desc", parameterList,
@@ -901,7 +901,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<PartyDTO> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		result.setData(
@@ -1317,7 +1317,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<StockItemPackagingUOMDTO> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		result.setData(executeQuery(StockItemPackagingUOMDTO.class, hqlQuery, result, " order by sipu.id", parameterList,
@@ -1410,7 +1410,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<StockOperationItemDTO> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		result.setData(executeQuery(StockOperationItemDTO.class, hqlQuery, result, " order by soi.id", parameterList,
@@ -1796,7 +1796,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<StockBatchDTO> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		
@@ -3265,7 +3265,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<StockItemTransactionDTO> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		System.out.println("STOCK: executing query: " + hqlQuery);
@@ -3671,7 +3671,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<OrderItemDTO> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		
@@ -3893,7 +3893,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<StockRuleDTO> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		
@@ -4245,7 +4245,7 @@ public class StockManagementDao extends DaoBase {
 		
 		Result<BatchJobDTO> result = new Result<>();
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
+			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
 		
