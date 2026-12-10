@@ -13,6 +13,7 @@ import com.opencsv.CSVWriter;
 import org.openmrs.Location;
 import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
@@ -24,7 +25,7 @@ public class StockTransferInReport extends StockOperationLineItemReport {
 	
 	@Override
 	protected void setLocationFilter(StockOperationLineItemFilter filter, Location location, Boolean childLocations) {
-		filter.setDestinationPartyId(stockManagementService.getOrCreatePartyByLocation(location).getId());
+		filter.setDestinationPartyId(Context.getService(PartyService.class).getOrCreatePartyByLocation(location).getId());
 		filter.setDestinationPartyChildLocations(childLocations);
 	}
 	

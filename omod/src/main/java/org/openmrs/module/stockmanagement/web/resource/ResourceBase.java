@@ -12,6 +12,7 @@ package org.openmrs.module.stockmanagement.web.resource;
 import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.UserContext;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -30,6 +31,8 @@ public abstract class ResourceBase<T> extends DelegatingCrudResource<T> {
 	
 	private StockManagementService stockManagementService;
 	
+	private PartyService partyService;
+	
 	protected StockManagementService getStockManagementService() {
 		if (stockManagementService == null) {
 			stockManagementService = Context.getService(StockManagementService.class);
@@ -42,6 +45,20 @@ public abstract class ResourceBase<T> extends DelegatingCrudResource<T> {
 	 */
 	protected void setStockManagementService(StockManagementService stockManagementService) {
 		this.stockManagementService = stockManagementService;
+	}
+	
+	protected PartyService getPartyService() {
+		if (partyService == null) {
+			partyService = Context.getService(PartyService.class);
+		}
+		return partyService;
+	}
+	
+	/**
+	 * Exposes the party service for tests; production code resolves it lazily from the context.
+	 */
+	protected void setPartyService(PartyService partyService) {
+		this.partyService = partyService;
 	}
 	
 	protected void forbidden() {

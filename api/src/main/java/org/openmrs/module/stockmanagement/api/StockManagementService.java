@@ -21,8 +21,6 @@ import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
 import org.openmrs.module.stockmanagement.api.dto.ImportResult;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
-import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
@@ -63,7 +61,6 @@ import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineIt
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
-import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
@@ -93,18 +90,6 @@ import java.util.function.Function;
  * moduleApplicationContext.xml on how it is wired up.
  */
 public interface StockManagementService extends OpenmrsService {
-	
-	@Transactional(readOnly = true)
-	List<PartyDTO> getCompletePartyList(Integer atLocationId);
-	
-	@Transactional(readOnly = true)
-	List<PartyDTO> getCompleteStockDispensingLocationPartyList(Integer atLocationId);
-	
-	@Transactional(readOnly = true)
-	List<Location> getMainPharmacyLocations();
-	
-	@Transactional(readOnly = true)
-	List<PartyDTO> getMainPharmacyPartyList();
 	
 	@Transactional(readOnly = true)
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
@@ -236,46 +221,6 @@ public interface StockManagementService extends OpenmrsService {
 	@Transactional(readOnly = true)
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)
 	Result<StockOperationLinkDTO> getParentStockOperationLinks(String stockOperationUuid);
-	
-	@Transactional(readOnly = true)
-	Party getPartyByStockSource(StockSource stockSource);
-	
-	@Transactional(readOnly = true)
-	Party getPartyByLocation(Location location);
-	
-	/**
-	 * Gets the party of a location, creating it the first time the location is used for stock. Use this
-	 * where stock is about to be recorded or reported at the location, and
-	 * {@link #getPartyByLocation(Location)} where a missing party only means there is nothing to find.
-	 * <p>
-	 * The database allows one party per location, so when two requests create the party of the same
-	 * location at the same moment, one of them fails and succeeds when it is sent again.
-	 * 
-	 * @param location the location to get the party of
-	 * @return the party, or null when the location is null
-	 */
-	@Transactional
-	Party getOrCreatePartyByLocation(Location location);
-	
-	@Transactional
-	Party saveParty(Party party);
-	
-	@Transactional(readOnly = true)
-	List<Party> findParty(Boolean hasLocation, Boolean hasStockSource);
-	
-	@Transactional(readOnly = true)
-	Result<PartyDTO> findParty(PartySearchFilter filter);
-	
-	@Transactional(readOnly = true)
-	Party getPartyByUuid(String uuid);
-	
-	/**
-	 * Lists every party. A location that has no party yet gets one first, so that a location added
-	 * while the server is running can be picked for stock straight away.
-	 */
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_PARTY_READ)
-	List<PartyDTO> getAllParties();
 	
 	@Transactional(readOnly = true)
 	SessionInfo getCurrentUserSessionInfo();
@@ -478,8 +423,6 @@ public interface StockManagementService extends OpenmrsService {
 	void runStockRuleEvaluationJob();
 	
 	void runStockBatchExpiryNoticationJob();
-	
-	List<PartyDTO> getAllStockHoldingPartyList();
 	
 	List<StockBatchDTO> getExpiringStockBatchesDueForNotification(Integer defaultExpiryNotificationNoticePeriod);
 	

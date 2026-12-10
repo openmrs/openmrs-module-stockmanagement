@@ -16,6 +16,7 @@ import org.openmrs.LocationTag;
 import org.openmrs.annotation.Handler;
 import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
@@ -58,6 +59,7 @@ public class StockOperationDTOValidator implements Validator {
 		}
 		
 		StockManagementService service = Context.getService(StockManagementService.class);
+		PartyService partyService = Context.getService(PartyService.class);
 		StockOperationDTO object = (StockOperationDTO) target;
 		StockOperation stockOperation = null;
 		if (object.getUuid() != null) {
@@ -104,7 +106,7 @@ public class StockOperationDTOValidator implements Validator {
 				    messageSourceService.getMessage("stockmanagement.stockoperation.sourcerequired"));
 				return;
 			}
-			Party party = service.getPartyByUuid(object.getSourceUuid());
+			Party party = partyService.getPartyByUuid(object.getSourceUuid());
 			if (party == null || party.getVoided()) {
 				errors.rejectValue("sourceUuid",
 				    messageSourceService.getMessage("stockmanagement.stockoperation.sourceinvalid"));
@@ -142,7 +144,7 @@ public class StockOperationDTOValidator implements Validator {
 				    messageSourceService.getMessage("stockmanagement.stockoperation.destinationrequired"));
 				return;
 			}
-			Party party = service.getPartyByUuid(object.getDestinationUuid());
+			Party party = partyService.getPartyByUuid(object.getDestinationUuid());
 			if (party == null || party.getVoided()) {
 				errors.rejectValue("destinationUuid",
 				    messageSourceService.getMessage("stockmanagement.stockoperation.destinationinvalid"));

@@ -30,8 +30,10 @@ import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSession;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
@@ -40,7 +42,6 @@ import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
 import org.openmrs.module.stockmanagement.api.dto.ImportResult;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
@@ -136,6 +137,12 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
 	
+	@Autowired
+	private PartyDAO partyDAO;
+	
+	@Autowired
+	private PartyService partyService;
+	
 	private StockManagementDao daoInstance;
 	
 	private static EntityUtil entityUtil;
@@ -177,6 +184,8 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void setupMocks() {
 		MockitoAnnotations.initMocks(this);
 		stockManagementService.setStockSourceDAO(stockSourceDAO);
+		stockManagementService.setPartyDAO(partyDAO);
+		stockManagementService.setPartyService(partyService);
 	}
 	
 	@Test
@@ -444,12 +453,6 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		recordPrivilegeFilters.add(recordPrivilegeFilter);
 		result = dao().findStockOperations(filter, recordPrivilegeFilters);
 		assertFalse(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-	}
-	
-	@Test
-	public void getAllDTOS_shouldHaveAllLocations() {
-		stockManagementService.setDao(dao());
-		List<PartyDTO> partyDTOs = stockManagementService.getAllParties();
 	}
 	
 	@Test
@@ -735,7 +738,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		otherParty.setLocation(otherLocation);
 		otherParty.setCreator(eu().getUser());
 		otherParty.setDateCreated(new Date());
-		dao().saveParty(otherParty);
+		partyDAO.saveParty(otherParty);
 		
 		RecordPrivilegeFilter denied = new RecordPrivilegeFilter();
 		denied.setLocationId(otherLocation.getLocationId());

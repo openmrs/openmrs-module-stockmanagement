@@ -47,7 +47,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.openmrs.util.OpenmrsUtil;
 
 public class StockExpiryForecastReport extends ReportGenerator {
@@ -145,14 +144,7 @@ public class StockExpiryForecastReport extends ReportGenerator {
 					stockManagementService.failBatchJob(batchJob.getUuid(), "Report location parameter not found");
 					return;
 				}
-				Integer partyId = stockManagementService.getOrCreatePartyByLocation(location).getId();
-				if (childLocations != null && childLocations) {
-					partyIds = stockManagementService.getCompletePartyList(location.getLocationId()).stream()
-					        .map(p -> p.getId()).collect(Collectors.toList());
-				} else {
-					partyIds = new ArrayList<>();
-					partyIds.add(partyId);
-				}
+				partyIds = resolveLocationPartyIds(location, childLocations);
 				inventorySearchFilter.setUnRestrictedPartyIds(partyIds);
 			}
 			

@@ -32,6 +32,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationItemDTO;
@@ -61,6 +62,9 @@ public class StockOperationResourceIntegrationTest extends BaseModuleWebContextS
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
+	
+	@Autowired
+	private PartyDAO partyDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -166,7 +170,7 @@ public class StockOperationResourceIntegrationTest extends BaseModuleWebContextS
 		sourceParty.setStockSource(stockSource);
 		sourceParty.setCreator(eu().getUser());
 		sourceParty.setDateCreated(new Date());
-		dao().saveParty(sourceParty);
+		partyDAO.saveParty(sourceParty);
 		dto.setSourceUuid(sourceParty.getUuid());
 		dto.setDestinationUuid(eu().getParty(dao()).getUuid());
 		

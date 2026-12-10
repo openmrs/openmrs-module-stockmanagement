@@ -31,12 +31,15 @@
         <property name="target">
             <bean class="org.openmrs.module.stockmanagement.api.impl.StockManagementServiceImpl">
                 <property name="stockSourceDAO" ref="stockmanagement.StockSourceDAO" />
+                <property name="partyDAO" ref="stockmanagement.PartyDAO" />
+                <property name="partyService" ref="stockmanagement.PartyService" />
                 <property name="dao">
                     <bean class="${project.parent.groupId}.${project.parent.artifactId}.api.dao.StockManagementDao">
                         <property name="sessionFactory">
                             <ref bean="dbSessionFactory" />
                         </property>
                         <property name="searchSessionFactory" ref="searchSessionFactory"/>
+                        <property name="partyDAO" ref="stockmanagement.PartyDAO" />
                     </bean>
                 </property>
             </bean>
@@ -47,6 +50,23 @@
         <property name="transactionAttributeSource">
             <ref bean="transactionAttributeSource" />
         </property>
+    </bean>
+
+    <bean id="stockmanagement.PartyDAO"
+            class="org.openmrs.module.stockmanagement.api.db.hibernate.HibernatePartyDAO">
+        <constructor-arg ref="sessionFactory" />
+    </bean>
+
+    <bean id="stockmanagement.PartyService"
+            class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
+        <property name="transactionManager" ref="transactionManager" />
+        <property name="target">
+            <bean class="org.openmrs.module.stockmanagement.api.impl.PartyServiceImpl">
+                <constructor-arg ref="stockmanagement.PartyDAO" />
+            </bean>
+        </property>
+        <property name="preInterceptors" ref="serviceInterceptors" />
+        <property name="transactionAttributeSource" ref="transactionAttributeSource" />
     </bean>
 
     <bean id="stockmanagement.StockSourceDAO"
@@ -60,7 +80,7 @@
         <property name="target">
             <bean class="org.openmrs.module.stockmanagement.api.impl.StockSourceServiceImpl">
                 <constructor-arg ref="stockmanagement.StockSourceDAO" />
-                <constructor-arg ref="stockmanagement.StockManagementService" />
+                <constructor-arg ref="stockmanagement.PartyService" />
             </bean>
         </property>
         <property name="preInterceptors" ref="serviceInterceptors" />
@@ -74,6 +94,15 @@
             <list>
                 <value>org.openmrs.module.stockmanagement.api.StockManagementService</value>
                 <ref bean="stockmanagement.StockManagementService" />
+            </list>
+        </property>
+    </bean>
+
+    <bean parent="serviceContext">
+        <property name="moduleService">
+            <list>
+                <value>org.openmrs.module.stockmanagement.api.PartyService</value>
+                <ref bean="stockmanagement.PartyService" />
             </list>
         </property>
     </bean>

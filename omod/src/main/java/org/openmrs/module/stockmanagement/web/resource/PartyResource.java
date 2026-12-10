@@ -13,8 +13,10 @@ import io.swagger.models.Model;
 import io.swagger.models.ModelImpl;
 import io.swagger.models.properties.ArrayProperty;
 import io.swagger.models.properties.StringProperty;
+import org.openmrs.LocationTag;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
+import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.annotation.Resource;
@@ -26,6 +28,9 @@ import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
+
+import java.util.Collections;
+import java.util.stream.Collectors;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
         + "/party", supportedClass = PartyDTO.class, supportedOpenmrsVersions = { "1.9.*", "1.10.*", "1.11.*", "1.12.*",
@@ -49,7 +54,34 @@ public class PartyResource extends ResourceBase<PartyDTO> {
 	
 	@Override
 	protected PageableResult doGetAll(RequestContext context) throws ResponseException {
-		return toAlreadyPaged(getStockManagementService().getAllParties(), context);
+		return toAlreadyPaged(getPartyService().getAllParties().stream().map(this::toPartyDTO).collect(Collectors.toList()),
+		    context);
+	}
+	
+	private PartyDTO toPartyDTO(Party party) {
+		PartyDTO dto = new PartyDTO();
+		dto.setId(party.getId());
+		dto.setUuid(party.getUuid());
+		dto.setVoided(party.getVoided());
+		if (party.getLocation() != null) {
+			dto.setLocationId(party.getLocation().getLocationId());
+			dto.setLocationUuid(party.getLocation().getUuid());
+			dto.setName(party.getLocation().getName());
+			dto.setTags(party.getLocation().getTags() != null
+			        ? party.getLocation().getTags().stream().map(LocationTag::getName).collect(Collectors.toList())
+			        : Collections.emptyList());
+		} else {
+			dto.setTags(Collections.emptyList());
+		}
+		if (party.getStockSource() != null) {
+			dto.setStockSourceId(party.getStockSource().getId());
+			dto.setStockSourceUuid(party.getStockSource().getUuid());
+			if (dto.getName() == null) {
+				dto.setName(party.getStockSource().getName());
+			}
+			dto.setAcronym(party.getStockSource().getAcronym());
+		}
+		return dto;
 	}
 	
 	@Override

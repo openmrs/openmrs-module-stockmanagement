@@ -12,14 +12,17 @@ package org.openmrs.module.stockmanagement.api.reporting;
 import com.opencsv.CSVWriter;
 import org.apache.commons.lang.NotImplementedException;
 import org.apache.commons.logging.Log;
+import org.openmrs.Location;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.Fullfillment;
 import org.openmrs.module.stockmanagement.api.dto.reporting.MostLeastMoving;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
+import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.module.stockmanagement.api.utils.PropertiesUtil;
 
@@ -34,6 +37,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.time.DateUtils;
 
 public abstract class ReportGenerator {
@@ -425,6 +429,17 @@ public abstract class ReportGenerator {
 	
 	protected String emptyIfNull(String value) {
 		return value == null ? "" : value;
+	}
+	
+	protected List<Integer> resolveLocationPartyIds(Location location, Boolean childLocations) {
+		PartyService partyService = Context.getService(PartyService.class);
+		Integer partyId = partyService.getOrCreatePartyByLocation(location).getId();
+		if (Boolean.TRUE.equals(childLocations)) {
+			return partyService.getLocationParties(location).stream().map(Party::getId).collect(Collectors.toList());
+		}
+		List<Integer> partyIds = new ArrayList<>();
+		partyIds.add(partyId);
+		return partyIds;
 	}
 	
 }
