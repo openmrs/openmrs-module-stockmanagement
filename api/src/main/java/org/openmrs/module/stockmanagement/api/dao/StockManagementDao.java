@@ -2706,7 +2706,7 @@ public class StockManagementDao extends DaoBase {
 		StockInventoryResult result = new StockInventoryResult();
 		int firstResult = filter.getStartIndex() == null ? 0 : Math.max(0, filter.getStartIndex());
 		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getLimit() > 0 ? firstResult / filter.getLimit() : 0);
+			result.setFirstResult(firstResult);
 			result.setPageSize(filter.getLimit());
 			List<String> countGroupColumns = new ArrayList<>();
 			if (groupByParty) {
