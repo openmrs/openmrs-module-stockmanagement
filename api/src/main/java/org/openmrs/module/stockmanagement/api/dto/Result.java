@@ -105,7 +105,7 @@ public class Result<T> extends PagingInfoBase implements IPagingInfo {
 	@Override
 	public void copyPagingInfoTo(IPagingInfo pagingInfo) {
 		pagingInfo.setPageSize(getPageSize());
-		pagingInfo.setPageIndex(getPageIndex());
+		pagingInfo.setFirstResult(getFirstResult());
 		pagingInfo.setTotalRecordCount(getTotalRecordCount());
 	}
 	
