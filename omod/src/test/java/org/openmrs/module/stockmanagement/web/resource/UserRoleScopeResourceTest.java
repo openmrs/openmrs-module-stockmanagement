@@ -148,11 +148,15 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		assertNotNull(saved);
 		assertNotNull(saved.getUuid());
 		assertEquals(targetUser.getUuid(), saved.getUserUuid());
+		assertEquals(targetUser.getFamilyName(), saved.getUserFamilyName());
+		assertEquals(targetUser.getGivenName(), saved.getUserGivenName());
 		assertEquals("Provider", saved.getRole());
 		assertNotNull(saved.getLocations());
 		assertEquals(1, saved.getLocations().size());
+		assertEquals(Context.getLocationService().getLocation(1).getName(), saved.getLocations().get(0).getLocationName());
 		assertNotNull(saved.getOperationTypes());
 		assertEquals(1, saved.getOperationTypes().size());
+		assertEquals(StockOperationType.ADJUSTMENT.getName(), saved.getOperationTypes().get(0).getOperationTypeName());
 	}
 	
 	@Test
@@ -206,6 +210,11 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		        .anyMatch(l -> firstLocation.getUuid().equals(l.getLocationUuid()) && l.getEnableDescendants()));
 		assertEquals(1, updated.getOperationTypes().size());
 		assertEquals(StockOperationType.RECEIPT.getOperationType(), updated.getOperationTypes().get(0).getOperationType());
+		
+		updated.setLocations(Collections.singletonList(addedLocation));
+		UserRoleScopeDTO trimmed = resource.save(updated);
+		assertEquals(1, trimmed.getLocations().size());
+		assertEquals(secondLocation.getUuid(), trimmed.getLocations().get(0).getLocationUuid());
 	}
 	
 	@Test

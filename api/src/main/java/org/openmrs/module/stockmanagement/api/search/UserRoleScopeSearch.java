@@ -24,8 +24,8 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 public class UserRoleScopeSearch {
 	
 	/**
-	 * Matches scopes whose user's username or person name starts with each whitespace-separated token,
-	 * ignoring case.
+	 * Matches scopes whose user's username, system ID, or person name starts with each
+	 * whitespace-separated token (treating {@code ", "} as whitespace), ignoring case.
 	 */
 	private String query;
 	

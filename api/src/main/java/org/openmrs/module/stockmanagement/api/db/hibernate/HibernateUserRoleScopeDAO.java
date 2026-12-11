@@ -110,17 +110,21 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 		List<Predicate> predicates = new ArrayList<>();
 		if (StringUtils.isNotBlank(search.getQuery())) {
 			Join<UserRoleScope, User> userJoin = root.join("user");
-			for (String token : search.getQuery().trim().split("\\s+")) {
-				String prefix = token.toLowerCase().replaceAll("[!%_]", "!$0") + "%";
-				Subquery<Integer> pnSub = query.subquery(Integer.class);
-				Root<PersonName> pn = pnSub.from(PersonName.class);
-				pnSub.select(cb.literal(1)).where(cb.equal(pn.get("person"), userJoin.get("person")),
-				    cb.isFalse(pn.get("voided")),
-				    cb.or(cb.like(cb.lower(pn.get("givenName")), prefix, '!'),
-				        cb.like(cb.lower(pn.get("middleName")), prefix, '!'),
-				        cb.like(cb.lower(pn.get("familyName")), prefix, '!'),
-				        cb.like(cb.lower(pn.get("familyName2")), prefix, '!')));
-				predicates.add(cb.or(cb.like(cb.lower(userJoin.get("username")), prefix, '!'), cb.exists(pnSub)));
+			String normalizedQuery = search.getQuery().replace(", ", " ").trim();
+			if (StringUtils.isNotBlank(normalizedQuery)) {
+				for (String token : normalizedQuery.split("\\s+")) {
+					String prefix = token.toLowerCase().replaceAll("[!%_]", "!$0") + "%";
+					Subquery<Integer> pnSub = query.subquery(Integer.class);
+					Root<PersonName> pn = pnSub.from(PersonName.class);
+					pnSub.select(cb.literal(1)).where(cb.equal(pn.get("person"), userJoin.get("person")),
+					    cb.isFalse(pn.get("voided")),
+					    cb.or(cb.like(cb.lower(pn.get("givenName")), prefix, '!'),
+					        cb.like(cb.lower(pn.get("middleName")), prefix, '!'),
+					        cb.like(cb.lower(pn.get("familyName")), prefix, '!'),
+					        cb.like(cb.lower(pn.get("familyName2")), prefix, '!')));
+					predicates.add(cb.or(cb.like(cb.lower(userJoin.get("username")), prefix, '!'),
+					    cb.like(cb.lower(userJoin.get("systemId")), prefix, '!'), cb.exists(pnSub)));
+				}
 			}
 		}
 		if (search.getUser() != null) {
