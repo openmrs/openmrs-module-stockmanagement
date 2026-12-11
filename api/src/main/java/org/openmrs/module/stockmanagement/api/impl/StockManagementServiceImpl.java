@@ -138,7 +138,6 @@ import java.util.Vector;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.openmrs.util.OpenmrsUtil;
 import org.apache.commons.lang3.time.DateFormatUtils;
 
@@ -182,7 +181,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	private UserRoleScopeService getUserRoleScopeService() {
-		return userRoleScopeService != null ? userRoleScopeService : Context.getService(UserRoleScopeService.class);
+		return userRoleScopeService;
 	}
 	
 	public List<PartyDTO> getCompletePartyList(Integer atLocationId) {

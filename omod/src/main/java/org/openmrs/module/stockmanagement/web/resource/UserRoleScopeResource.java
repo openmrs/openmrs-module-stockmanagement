@@ -16,6 +16,7 @@ import io.swagger.models.properties.BooleanProperty;
 import io.swagger.models.properties.DateTimeProperty;
 import io.swagger.models.properties.StringProperty;
 import org.apache.commons.lang.StringUtils;
+import org.openmrs.BaseChangeableOpenmrsData;
 import org.openmrs.Location;
 import org.openmrs.Role;
 import org.openmrs.User;
@@ -53,11 +54,12 @@ import org.openmrs.module.webservices.rest.web.response.ResponseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Date;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
         + "/userrolescope", supportedClass = UserRoleScopeDTO.class, supportedOpenmrsVersions = { "1.9.*", "1.10.*",
@@ -226,7 +228,7 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 			if (location == null) {
 				throw new StockManagementException(String.format(
 				    Context.getMessageSourceService().getMessage("stockmanagement.userrolescopes.location.invalid"),
-				    locationDto.getUuid()));
+				    locationDto.getLocationUuid()));
 			}
 			Optional<UserRoleScopeLocation> existing = userRoleScope.getUserRoleScopeLocations().stream()
 			        .filter(p -> !Boolean.TRUE.equals(p.getVoided()) && p.getLocation() != null
@@ -246,14 +248,10 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 			}
 		}
 		if (locationDtos != null) {
-			User voidedBy = Context.getAuthenticatedUser();
-			Date now = new Date();
 			for (UserRoleScopeLocation existing : userRoleScope.getUserRoleScopeLocations()) {
 				if (!Boolean.TRUE.equals(existing.getVoided()) && existing.getLocation() != null && locationDtos.stream()
 				        .noneMatch(x -> x.getLocationUuid().equalsIgnoreCase(existing.getLocation().getUuid()))) {
 					existing.setVoided(true);
-					existing.setVoidedBy(voidedBy);
-					existing.setDateVoided(now);
 				}
 			}
 		}
@@ -284,15 +282,11 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 			}
 		}
 		if (operationTypeDtos != null) {
-			User voidedBy = Context.getAuthenticatedUser();
-			Date now = new Date();
 			for (UserRoleScopeOperationType existing : userRoleScope.getUserRoleScopeOperationTypes()) {
 				if (!Boolean.TRUE.equals(existing.getVoided()) && existing.getStockOperationType() != null
 				        && operationTypeDtos.stream().noneMatch(
 				            x -> existing.getStockOperationType().getOperationType().equals(x.getOperationType()))) {
 					existing.setVoided(true);
-					existing.setVoidedBy(voidedBy);
-					existing.setDateVoided(now);
 				}
 			}
 		}
@@ -318,17 +312,14 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 	
 	private List<UserRoleScopeLocationDTO> mapToLocationDTOs(UserRoleScope userRoleScope, List<Location> locations) {
 		List<UserRoleScopeLocationDTO> result = new ArrayList<>();
-		if (userRoleScope.getUserRoleScopeLocations() == null) {
-			return result;
-		}
-		for (UserRoleScopeLocation scopeLocation : userRoleScope.getUserRoleScopeLocations()) {
-			if (Boolean.TRUE.equals(scopeLocation.getVoided()) || scopeLocation.getLocation() == null) {
-				continue;
+		activeSortedByNewest(userRoleScope.getUserRoleScopeLocations()).forEach(scopeLocation -> {
+			if (scopeLocation.getLocation() == null) {
+				return;
 			}
 			Optional<Location> location = locations.stream()
 			        .filter(p -> p.getId().equals(scopeLocation.getLocation().getId())).findFirst();
 			if (!location.isPresent()) {
-				continue;
+				return;
 			}
 			UserRoleScopeLocationDTO locationDto = new UserRoleScopeLocationDTO();
 			locationDto.setUuid(scopeLocation.getUuid());
@@ -337,28 +328,34 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 			locationDto.setLocationUuid(location.get().getUuid());
 			locationDto.setUserRoleScopeId(userRoleScope.getId());
 			result.add(locationDto);
-		}
+		});
 		return result;
 	}
 	
 	private List<UserRoleScopeOperationTypeDTO> mapToOperationTypeDTOs(UserRoleScope userRoleScope) {
 		List<UserRoleScopeOperationTypeDTO> result = new ArrayList<>();
-		if (userRoleScope.getUserRoleScopeOperationTypes() == null) {
-			return result;
-		}
-		for (UserRoleScopeOperationType scopeOpType : userRoleScope.getUserRoleScopeOperationTypes()) {
-			if (Boolean.TRUE.equals(scopeOpType.getVoided()) || scopeOpType.getStockOperationType() == null) {
-				continue;
-			}
+		activeSortedByNewest(userRoleScope.getUserRoleScopeOperationTypes()).forEach(scopeOpType -> {
 			StockOperationType stockOperationType = scopeOpType.getStockOperationType();
+			if (stockOperationType == null) {
+				return;
+			}
 			UserRoleScopeOperationTypeDTO opDto = new UserRoleScopeOperationTypeDTO();
 			opDto.setUuid(scopeOpType.getUuid());
 			opDto.setOperationTypeName(stockOperationType.getName());
 			opDto.setOperationType(stockOperationType.getOperationType());
 			opDto.setUserRoleScopeId(userRoleScope.getId());
 			result.add(opDto);
-		}
+		});
 		return result;
+	}
+	
+	private static <T extends BaseChangeableOpenmrsData> Stream<T> activeSortedByNewest(Collection<T> items) {
+		if (items == null) {
+			return Stream.empty();
+		}
+		return items.stream().filter(item -> !Boolean.TRUE.equals(item.getVoided())).sorted(
+		    Comparator.comparing(BaseChangeableOpenmrsData::getDateCreated, Comparator.nullsLast(Comparator.reverseOrder()))
+		            .thenComparing(BaseChangeableOpenmrsData::getId, Comparator.nullsLast(Comparator.reverseOrder())));
 	}
 	
 	@Override

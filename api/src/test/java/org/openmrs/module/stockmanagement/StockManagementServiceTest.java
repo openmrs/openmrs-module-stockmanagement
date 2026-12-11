@@ -31,6 +31,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSession;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.Privileges;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
@@ -129,6 +130,9 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
 	
+	@Autowired
+	private UserRoleScopeService userRoleScopeService;
+	
 	private StockManagementDao daoInstance;
 	
 	private static EntityUtil entityUtil;
@@ -170,6 +174,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void setupMocks() {
 		MockitoAnnotations.initMocks(this);
 		stockManagementService.setStockSourceDAO(stockSourceDAO);
+		stockManagementService.setUserRoleScopeService(userRoleScopeService);
 	}
 	
 	@Test

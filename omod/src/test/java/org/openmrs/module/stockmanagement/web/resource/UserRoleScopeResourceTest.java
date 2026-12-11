@@ -20,12 +20,14 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.time.DateUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Location;
@@ -38,12 +40,15 @@ import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
+import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
 import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
@@ -184,6 +189,29 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 	}
 	
 	@Test
+	public void save_shouldDefaultPermanentAndEnabledToFalseWhenNull() {
+		UserRoleScopeDTO dto = buildValidScopeDto();
+		Date today = new Date();
+		dto.setPermanent(null);
+		dto.setEnabled(null);
+		dto.setActiveFrom(today);
+		dto.setActiveTo(DateUtils.addDays(today, 5));
+		
+		UserRoleScopeDTO saved = resource.save(dto);
+		assertFalse(saved.getPermanent());
+		assertFalse(saved.getEnabled());
+	}
+	
+	@Test
+	public void save_shouldIncludeRequestedLocationUuidWhenLocationIsInvalid() {
+		UserRoleScopeDTO dto = buildValidScopeDto();
+		dto.getLocations().get(0).setLocationUuid("missing-location-uuid");
+		
+		StockManagementException ex = assertThrows(StockManagementException.class, () -> resource.save(dto));
+		assertTrue(ex.getMessage().contains("missing-location-uuid"));
+	}
+	
+	@Test
 	public void save_shouldReconcileLocationsAndOperationTypesOnUpdate() {
 		Location firstLocation = Context.getLocationService().getLocation(1);
 		Location secondLocation = new Location();
@@ -213,8 +241,51 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		
 		updated.setLocations(Collections.singletonList(addedLocation));
 		UserRoleScopeDTO trimmed = resource.save(updated);
+		Context.flushSession();
+		Context.clearSession();
 		assertEquals(1, trimmed.getLocations().size());
 		assertEquals(secondLocation.getUuid(), trimmed.getLocations().get(0).getLocationUuid());
+		
+		UserRoleScope persisted = userRoleScopeService.getUserRoleScopeByUuid(trimmed.getUuid());
+		UserRoleScopeLocation voidedLocation = persisted.getUserRoleScopeLocations().stream()
+		        .filter(l -> firstLocation.getId().equals(l.getLocation().getId())).findFirst().orElse(null);
+		assertNotNull(voidedLocation);
+		assertTrue(voidedLocation.getVoided());
+		assertNotNull(voidedLocation.getVoidedBy());
+		assertNotNull(voidedLocation.getDateVoided());
+		
+		// Verify child locations and operation types return sorted newest dateCreated first across reloads
+		UserRoleScopeLocation olderLoc = persisted.getUserRoleScopeLocations().stream()
+		        .filter(l -> !Boolean.TRUE.equals(l.getVoided())).findFirst().orElse(null);
+		assertNotNull(olderLoc);
+		olderLoc.setDateCreated(DateUtils.addSeconds(new Date(), -10));
+		UserRoleScopeLocation newerLoc = new UserRoleScopeLocation();
+		newerLoc.setUserRoleScope(persisted);
+		newerLoc.setLocation(firstLocation);
+		newerLoc.setEnableDescendants(false);
+		newerLoc.setDateCreated(new Date());
+		persisted.getUserRoleScopeLocations().add(newerLoc);
+		
+		UserRoleScopeOperationType olderOp = persisted.getUserRoleScopeOperationTypes().stream()
+		        .filter(op -> !Boolean.TRUE.equals(op.getVoided())).findFirst().orElse(null);
+		assertNotNull(olderOp);
+		olderOp.setDateCreated(DateUtils.addSeconds(new Date(), -10));
+		UserRoleScopeOperationType newerOp = new UserRoleScopeOperationType();
+		newerOp.setUserRoleScope(persisted);
+		newerOp.setStockOperationType(StockOperationType.STOCK_ISSUE);
+		newerOp.setDateCreated(new Date());
+		persisted.getUserRoleScopeOperationTypes().add(newerOp);
+		userRoleScopeService.saveUserRoleScope(persisted);
+		Context.flushSession();
+		Context.clearSession();
+		
+		UserRoleScopeDTO reloadedDto = resource.getByUniqueId(trimmed.getUuid());
+		assertEquals(Arrays.asList(firstLocation.getUuid(), secondLocation.getUuid()), Arrays.asList(
+		    reloadedDto.getLocations().get(0).getLocationUuid(), reloadedDto.getLocations().get(1).getLocationUuid()));
+		assertEquals(
+		    Arrays.asList(StockOperationType.STOCK_ISSUE.getOperationType(), StockOperationType.RECEIPT.getOperationType()),
+		    Arrays.asList(reloadedDto.getOperationTypes().get(0).getOperationType(),
+		        reloadedDto.getOperationTypes().get(1).getOperationType()));
 	}
 	
 	@Test
