@@ -49,9 +49,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationLink;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockRule;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -162,40 +159,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void saveUserRoleScopeOperationType_shouldSaveAllProperties() {
-		//Given
-		UserRoleScopeOperationType userRoleScopeOperationType = eu().newUserRoleScopeOperationType(dao());
-		
-		//When
-		dao().saveUserRoleScopeOperationType(userRoleScopeOperationType);
-		
-		//Let's clean up the cache to be sure getUserRoleScopeOperationTypeByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		UserRoleScopeOperationType savedUserRoleScopeOperationType = dao()
-		        .getUserRoleScopeOperationTypeByUuid(userRoleScopeOperationType.getUuid());
-		assertThat(savedUserRoleScopeOperationType, hasProperty("uuid", is(userRoleScopeOperationType.getUuid())));
-		assertThat(savedUserRoleScopeOperationType, hasProperty("creator", is(userRoleScopeOperationType.getCreator())));
-		assertThat(savedUserRoleScopeOperationType,
-		    hasProperty("dateCreated", is(userRoleScopeOperationType.getDateCreated())));
-		assertThat(savedUserRoleScopeOperationType, hasProperty("changedBy", is(userRoleScopeOperationType.getChangedBy())));
-		assertThat(savedUserRoleScopeOperationType,
-		    hasProperty("dateChanged", is(userRoleScopeOperationType.getDateChanged())));
-		assertThat(savedUserRoleScopeOperationType, hasProperty("voided", is(userRoleScopeOperationType.getVoided())));
-		assertThat(savedUserRoleScopeOperationType,
-		    hasProperty("dateVoided", is(userRoleScopeOperationType.getDateVoided())));
-		assertThat(savedUserRoleScopeOperationType, hasProperty("voidedBy", is(userRoleScopeOperationType.getVoidedBy())));
-		assertThat(savedUserRoleScopeOperationType,
-		    hasProperty("voidReason", is(userRoleScopeOperationType.getVoidReason())));
-		assertThat(savedUserRoleScopeOperationType,
-		    hasProperty("userRoleScope", is(userRoleScopeOperationType.getUserRoleScope())));
-		assertThat(savedUserRoleScopeOperationType,
-		    hasProperty("stockOperationType", is(userRoleScopeOperationType.getStockOperationType())));
-	}
-	
-	@Test
 	public void saveStockItem_shouldSaveAllProperties() {
 		//Given
 		StockItem stockItem = eu().newStockItem(dao(), true);
@@ -254,67 +217,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		assertThat(savedStockBatch, hasProperty("batchNo", is(stockBatch.getBatchNo())));
 		assertThat(savedStockBatch, hasProperty("expiration", is(stockBatch.getExpiration())));
 		assertThat(savedStockBatch, hasProperty("stockItem", is(stockBatch.getStockItem())));
-	}
-	
-	@Test
-	public void saveUserRoleScope_shouldSaveAllProperties() {
-		//Given
-		UserRoleScope userRoleScope = eu().newUserRoleScope(dao());
-		
-		//When
-		dao().saveUserRoleScope(userRoleScope);
-		
-		//Let's clean up the cache to be sure getUserRoleScopeByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		UserRoleScope savedUserRoleScope = dao().getUserRoleScopeByUuid(userRoleScope.getUuid());
-		assertThat(savedUserRoleScope, hasProperty("uuid", is(userRoleScope.getUuid())));
-		assertThat(savedUserRoleScope, hasProperty("creator", is(userRoleScope.getCreator())));
-		assertThat(savedUserRoleScope, hasProperty("dateCreated", is(userRoleScope.getDateCreated())));
-		assertThat(savedUserRoleScope, hasProperty("changedBy", is(userRoleScope.getChangedBy())));
-		assertThat(savedUserRoleScope, hasProperty("dateChanged", is(userRoleScope.getDateChanged())));
-		assertThat(savedUserRoleScope, hasProperty("voided", is(userRoleScope.getVoided())));
-		assertThat(savedUserRoleScope, hasProperty("dateVoided", is(userRoleScope.getDateVoided())));
-		assertThat(savedUserRoleScope, hasProperty("voidedBy", is(userRoleScope.getVoidedBy())));
-		assertThat(savedUserRoleScope, hasProperty("voidReason", is(userRoleScope.getVoidReason())));
-		assertThat(savedUserRoleScope, hasProperty("user", is(userRoleScope.getUser())));
-		assertThat(savedUserRoleScope, hasProperty("role", is(userRoleScope.getRole())));
-		assertThat(savedUserRoleScope, hasProperty("permanent", is(userRoleScope.getPermanent())));
-		assertThat(savedUserRoleScope, hasProperty("activeFrom", is(userRoleScope.getActiveFrom())));
-		assertThat(savedUserRoleScope, hasProperty("activeTo", is(userRoleScope.getActiveTo())));
-		assertThat(savedUserRoleScope, hasProperty("enabled", is(userRoleScope.getEnabled())));
-	}
-	
-	@Test
-	public void saveUserRoleScopeLocation_shouldSaveAllProperties() {
-		//Given
-		UserRoleScopeLocation userRoleScopeLocation = eu().newUserRoleScopeLocation(dao());
-		
-		//When
-		dao().saveUserRoleScopeLocation(userRoleScopeLocation);
-		
-		//Let's clean up the cache to be sure getUserRoleScopeLocationByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		UserRoleScopeLocation savedUserRoleScopeLocation = dao()
-		        .getUserRoleScopeLocationByUuid(userRoleScopeLocation.getUuid());
-		assertThat(savedUserRoleScopeLocation, hasProperty("uuid", is(userRoleScopeLocation.getUuid())));
-		assertThat(savedUserRoleScopeLocation, hasProperty("creator", is(userRoleScopeLocation.getCreator())));
-		assertThat(savedUserRoleScopeLocation, hasProperty("dateCreated", is(userRoleScopeLocation.getDateCreated())));
-		assertThat(savedUserRoleScopeLocation, hasProperty("changedBy", is(userRoleScopeLocation.getChangedBy())));
-		assertThat(savedUserRoleScopeLocation, hasProperty("dateChanged", is(userRoleScopeLocation.getDateChanged())));
-		assertThat(savedUserRoleScopeLocation, hasProperty("voided", is(userRoleScopeLocation.getVoided())));
-		assertThat(savedUserRoleScopeLocation, hasProperty("dateVoided", is(userRoleScopeLocation.getDateVoided())));
-		assertThat(savedUserRoleScopeLocation, hasProperty("voidedBy", is(userRoleScopeLocation.getVoidedBy())));
-		assertThat(savedUserRoleScopeLocation, hasProperty("voidReason", is(userRoleScopeLocation.getVoidReason())));
-		assertThat(savedUserRoleScopeLocation, hasProperty("userRoleScope", is(userRoleScopeLocation.getUserRoleScope())));
-		assertThat(savedUserRoleScopeLocation, hasProperty("location", is(userRoleScopeLocation.getLocation())));
-		assertThat(savedUserRoleScopeLocation,
-		    hasProperty("enableDescendants", is(userRoleScopeLocation.getEnableDescendants())));
 	}
 	
 	@Test
@@ -402,23 +304,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		assertEquals("TRANSFER_OUT", stored);
 		assertEquals(StockOperationType.TRANSFER_OUT,
 		    dao().getStockOperationByUuid(stockOperation.getUuid()).getStockOperationType());
-	}
-	
-	@Test
-	public void saveUserRoleScopeOperationType_shouldStoreTheOperationTypeAsTheEnumName() {
-		UserRoleScopeOperationType scopeOperationType = eu().newUserRoleScopeOperationType(dao());
-		scopeOperationType.setStockOperationType(StockOperationType.STOCK_ISSUE);
-		dao().saveUserRoleScopeOperationType(scopeOperationType);
-		Context.flushSession();
-		Context.clearSession();
-		
-		Object stored = dao().getSession()
-		        .createSQLQuery("select operation_type from stockmgmt_user_role_scope_operation_type where uuid = :uuid")
-		        .setParameter("uuid", scopeOperationType.getUuid()).uniqueResult();
-		
-		assertEquals("STOCK_ISSUE", stored);
-		assertEquals(StockOperationType.STOCK_ISSUE,
-		    dao().getUserRoleScopeOperationTypeByUuid(scopeOperationType.getUuid()).getStockOperationType());
 	}
 	
 	@Test

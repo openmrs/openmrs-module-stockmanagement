@@ -46,9 +46,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockRule;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.util.OpenmrsUtil;
 
 public class EntityUtil {
@@ -282,23 +279,6 @@ public class EntityUtil {
 		return reference;
 	}
 	
-	public UserRoleScopeOperationType newUserRoleScopeOperationType(StockManagementDao dao) {
-		UserRoleScopeOperationType userRoleScopeOperationType = new UserRoleScopeOperationType();
-		userRoleScopeOperationType.setCreator(getUser());
-		userRoleScopeOperationType.setDateCreated(getRandomDate());
-		userRoleScopeOperationType.setChangedBy(getUser());
-		userRoleScopeOperationType.setDateChanged(getRandomDate());
-		userRoleScopeOperationType.setVoided(getRandomBool());
-		userRoleScopeOperationType.setDateVoided(getRandomDate());
-		userRoleScopeOperationType.setVoidedBy(getUser());
-		userRoleScopeOperationType.setVoidReason(getRandomString(255));
-		UserRoleScope userRoleScope = newUserRoleScope(dao);
-		dao.saveUserRoleScope(userRoleScope);
-		userRoleScopeOperationType.setUserRoleScope(userRoleScope);
-		userRoleScopeOperationType.setStockOperationType(StockOperationType.ADJUSTMENT);
-		return userRoleScopeOperationType;
-	}
-	
 	public StockItem newStockItem(StockManagementDao dao, boolean associateUoMs) {
 		StockItem stockItem = new StockItem();
 		stockItem.setCreator(getUser());
@@ -354,43 +334,6 @@ public class EntityUtil {
 		}
 		stockBatch.setStockItem(stockItem);
 		return stockBatch;
-	}
-	
-	public UserRoleScope newUserRoleScope(StockManagementDao dao) {
-		UserRoleScope userRoleScope = new UserRoleScope();
-		userRoleScope.setCreator(getUser());
-		userRoleScope.setDateCreated(getRandomDate());
-		userRoleScope.setChangedBy(getUser());
-		userRoleScope.setDateChanged(getRandomDate());
-		userRoleScope.setVoided(getRandomBool());
-		userRoleScope.setDateVoided(getRandomDate());
-		userRoleScope.setVoidedBy(getUser());
-		userRoleScope.setVoidReason(getRandomString(255));
-		userRoleScope.setUser(getUser());
-		userRoleScope.setRole(getRole());
-		userRoleScope.setPermanent(getRandomBool());
-		userRoleScope.setActiveFrom(getRandomDate());
-		userRoleScope.setActiveTo(getRandomDate());
-		userRoleScope.setEnabled(getRandomBool());
-		return userRoleScope;
-	}
-	
-	public UserRoleScopeLocation newUserRoleScopeLocation(StockManagementDao dao) {
-		UserRoleScopeLocation userRoleScopeLocation = new UserRoleScopeLocation();
-		userRoleScopeLocation.setCreator(getUser());
-		userRoleScopeLocation.setDateCreated(getRandomDate());
-		userRoleScopeLocation.setChangedBy(getUser());
-		userRoleScopeLocation.setDateChanged(getRandomDate());
-		userRoleScopeLocation.setVoided(getRandomBool());
-		userRoleScopeLocation.setDateVoided(getRandomDate());
-		userRoleScopeLocation.setVoidedBy(getUser());
-		userRoleScopeLocation.setVoidReason(getRandomString(255));
-		UserRoleScope userRoleScope = newUserRoleScope(dao);
-		dao.saveUserRoleScope(userRoleScope);
-		userRoleScopeLocation.setUserRoleScope(userRoleScope);
-		userRoleScopeLocation.setLocation(getLocation());
-		userRoleScopeLocation.setEnableDescendants(getRandomBool());
-		return userRoleScopeLocation;
 	}
 	
 	public StockRule newStockRule(StockManagementDao dao) {

@@ -31,6 +31,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSession;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.Privileges;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
@@ -41,7 +42,6 @@ import org.openmrs.module.stockmanagement.api.dto.ImportResult;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
-import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
@@ -63,9 +63,6 @@ import org.openmrs.module.stockmanagement.api.dto.StockOperationLinkDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.impl.StockManagementServiceImpl;
@@ -85,9 +82,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockRule;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -136,6 +130,9 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
 	
+	@Autowired
+	private UserRoleScopeService userRoleScopeService;
+	
 	private StockManagementDao daoInstance;
 	
 	private static EntityUtil entityUtil;
@@ -177,109 +174,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void setupMocks() {
 		MockitoAnnotations.initMocks(this);
 		stockManagementService.setStockSourceDAO(stockSourceDAO);
-	}
-	
-	@Test
-	public void findUserRoleScopes_shouldFilterOnAllCriteria() {
-		stockManagementService.setDao(dao());
-		UserRoleScope userRoleScope = eu().newUserRoleScope(dao());
-		userRoleScope.setVoided(false);
-		dao().saveUserRoleScope(userRoleScope);
-		
-		UserRoleScopeLocation userRoleScopeLocation = eu().newUserRoleScopeLocation(dao());
-		UserRoleScope userRoleScope2 = userRoleScopeLocation.getUserRoleScope();
-		userRoleScope2.setVoided(false);
-		dao().saveUserRoleScope(userRoleScope2);
-		userRoleScopeLocation.setVoided(false);
-		dao().saveUserRoleScopeLocation(userRoleScopeLocation);
-		
-		UserRoleScopeOperationType userRoleScopeOperationType = eu().newUserRoleScopeOperationType(dao());
-		UserRoleScope userRoleScope3 = userRoleScopeOperationType.getUserRoleScope();
-		userRoleScope3.setVoided(false);
-		dao().saveUserRoleScope(userRoleScope3);
-		userRoleScopeOperationType.setVoided(false);
-		dao().saveUserRoleScopeOperationType(userRoleScopeOperationType);
-		userRoleScopeOperationType = dao().getUserRoleScopeOperationTypeByUuid(userRoleScopeOperationType.getUuid());
-		
-		//Let's clean up the cache to be sure getUserRoleScopeByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		UserRoleScopeSearchFilter filter = new UserRoleScopeSearchFilter();
-		filter.setLimit(10);
-		filter.setStartIndex(0);
-		Result<UserRoleScopeDTO> result = stockManagementService.findUserRoleScopes(filter);
-		assertThat(result.getData().size(), greaterThanOrEqualTo(3));
-		assertTrue(
-		    result.getData().stream().filter(p -> p.getUuid().equals(userRoleScope.getUuid())).findFirst().isPresent());
-		assertTrue(
-		    result.getData().stream().filter(p -> p.getUuid().equals(userRoleScopeLocation.getUserRoleScope().getUuid()))
-		            .findFirst().isPresent());
-		final UserRoleScopeOperationType finalUserRoleScopeOperationType = userRoleScopeOperationType;
-		assertTrue(result.getData().stream()
-		        .filter(p -> p.getUuid().equals(finalUserRoleScopeOperationType.getUserRoleScope().getUuid())).findFirst()
-		        .isPresent());
-		
-		assertEquals(result.getData().stream().filter(p -> p.getUuid().equals(userRoleScope.getUuid())).findFirst().get()
-		        .getUserFamilyName(),
-		    userRoleScope.getUser().getFamilyName());
-		assertEquals(
-		    result.getData().stream().filter(p -> p.getUuid().equals(userRoleScopeLocation.getUserRoleScope().getUuid()))
-		            .findFirst().get().getLocations().get(0).getLocationName(),
-		    userRoleScopeLocation.getLocation().getName());
-		assertEquals(
-		    result.getData().stream()
-		            .filter(p -> p.getUuid().equals(finalUserRoleScopeOperationType.getUserRoleScope().getUuid()))
-		            .findFirst().get().getOperationTypes().get(0).getOperationTypeName(),
-		    userRoleScopeOperationType.getStockOperationType().getName());
-		
-		filter = new UserRoleScopeSearchFilter();
-		filter.setLocation(userRoleScopeLocation.getLocation());
-		result = stockManagementService.findUserRoleScopes(filter);
-		assertFalse(
-		    result.getData().stream().filter(p -> p.getUuid().equals(userRoleScope.getUuid())).findFirst().isPresent());
-		assertTrue(
-		    result.getData().stream().filter(p -> p.getUuid().equals(userRoleScopeLocation.getUserRoleScope().getUuid()))
-		            .findFirst().isPresent());
-		assertFalse(result.getData().stream()
-		        .filter(p -> p.getUuid().equals(finalUserRoleScopeOperationType.getUserRoleScope().getUuid())).findFirst()
-		        .isPresent());
-		
-		filter = new UserRoleScopeSearchFilter();
-		filter.setOperationType(userRoleScopeOperationType.getStockOperationType());
-		result = stockManagementService.findUserRoleScopes(filter);
-		assertFalse(
-		    result.getData().stream().filter(p -> p.getUuid().equals(userRoleScope.getUuid())).findFirst().isPresent());
-		assertFalse(
-		    result.getData().stream().filter(p -> p.getUuid().equals(userRoleScopeLocation.getUserRoleScope().getUuid()))
-		            .findFirst().isPresent());
-		assertTrue(result.getData().stream()
-		        .filter(p -> p.getUuid().equals(finalUserRoleScopeOperationType.getUserRoleScope().getUuid())).findFirst()
-		        .isPresent());
-		
-		filter = new UserRoleScopeSearchFilter();
-		filter.setName(userRoleScope.getUser().getFamilyName());
-		result = stockManagementService.findUserRoleScopes(filter);
-		assertTrue(
-		    result.getData().stream().filter(p -> p.getUuid().equals(userRoleScope.getUuid())).findFirst().isPresent());
-		assertTrue(
-		    result.getData().stream().filter(p -> p.getUuid().equals(userRoleScopeLocation.getUserRoleScope().getUuid()))
-		            .findFirst().isPresent());
-		assertTrue(result.getData().stream()
-		        .filter(p -> p.getUuid().equals(finalUserRoleScopeOperationType.getUserRoleScope().getUuid())).findFirst()
-		        .isPresent());
-		
-		filter = new UserRoleScopeSearchFilter();
-		filter.setName(UUID.randomUUID().toString());
-		result = stockManagementService.findUserRoleScopes(filter);
-		assertFalse(
-		    result.getData().stream().filter(p -> p.getUuid().equals(userRoleScope.getUuid())).findFirst().isPresent());
-		assertFalse(
-		    result.getData().stream().filter(p -> p.getUuid().equals(userRoleScopeLocation.getUserRoleScope().getUuid()))
-		            .findFirst().isPresent());
-		assertFalse(result.getData().stream()
-		        .filter(p -> p.getUuid().equals(finalUserRoleScopeOperationType.getUserRoleScope().getUuid())).findFirst()
-		        .isPresent());
+		stockManagementService.setUserRoleScopeService(userRoleScopeService);
 	}
 	
 	@Test
@@ -450,43 +345,6 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void getAllDTOS_shouldHaveAllLocations() {
 		stockManagementService.setDao(dao());
 		List<PartyDTO> partyDTOs = stockManagementService.getAllParties();
-	}
-	
-	@Test
-	public void getFlattenedUserRoleScopesByUser_shouldHaveAllLocations() {
-		stockManagementService.setDao(dao());
-		dao().getFlattenedUserRoleScopesByUser(eu().getUser(), new HashSet<Role>(Arrays.asList(eu().getRole())), null, null);
-	}
-	
-	@Test
-	public void getFlattenedUserRoleScopesByUser_shouldOnlyReturnScopesForTheGivenOperationType() {
-		eu().getParty(dao());
-		UserRoleScope userRoleScope = eu().newUserRoleScope(dao());
-		userRoleScope.setVoided(false);
-		userRoleScope.setEnabled(true);
-		userRoleScope.setPermanent(true);
-		dao().saveUserRoleScope(userRoleScope);
-		UserRoleScopeLocation scopeLocation = eu().newUserRoleScopeLocation(dao());
-		scopeLocation.setUserRoleScope(userRoleScope);
-		scopeLocation.setVoided(false);
-		scopeLocation.setEnableDescendants(false);
-		dao().saveUserRoleScopeLocation(scopeLocation);
-		UserRoleScopeOperationType scopeOperationType = eu().newUserRoleScopeOperationType(dao());
-		scopeOperationType.setUserRoleScope(userRoleScope);
-		scopeOperationType.setVoided(false);
-		scopeOperationType.setStockOperationType(StockOperationType.ADJUSTMENT);
-		dao().saveUserRoleScopeOperationType(scopeOperationType);
-		Context.flushSession();
-		Set<Role> roles = Collections.singleton(eu().getRole());
-		
-		List<PrivilegeScope> adjustmentScopes = dao().getFlattenedUserRoleScopesByUser(eu().getUser(), roles,
-		    eu().getLocation(), StockOperationType.ADJUSTMENT);
-		List<PrivilegeScope> receiptScopes = dao().getFlattenedUserRoleScopesByUser(eu().getUser(), roles,
-		    eu().getLocation(), StockOperationType.RECEIPT);
-		
-		assertFalse(adjustmentScopes.isEmpty());
-		assertTrue(adjustmentScopes.stream().allMatch(p -> p.getStockOperationType() == StockOperationType.ADJUSTMENT));
-		assertTrue(receiptScopes.isEmpty());
 	}
 	
 	@Test
@@ -2094,20 +1952,6 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void saveUserRoleScope_shouldDefaultNullLocationAndOperationTypeLists() {
-		stockManagementService.setDao(dao());
-		UserRoleScopeDTO dto = new UserRoleScopeDTO();
-		dto.setUserUuid(Context.getUserService().getUser(501).getUuid());
-		dto.setRole("Provider");
-		// locations and operation types deliberately left null: saving must not NPE
-		UserRoleScope saved = stockManagementService.saveUserRoleScope(dto);
-		assertNotNull(saved.getId());
-		assertNotNull(saved.getRole());
-		assertFalse(saved.getEnabled());
-		assertFalse(saved.getPermanent());
-	}
-	
-	@Test
 	public void saveStockItemPackagingUomReference_shouldRejectAReferenceCodeTooLongToVoid() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
@@ -2318,22 +2162,5 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		            "M221680001EP30T");
 		assertNotNull(references);
 		assertTrue(references.isEmpty());
-	}
-	
-	@Test
-	public void saveUserRoleScope_shouldNotThrow_whenLocationEnableDescendantsIsNull() {
-		stockManagementService.setDao(dao());
-		UserRoleScopeDTO dto = new UserRoleScopeDTO();
-		dto.setUserUuid(Context.getUserService().getUser(501).getUuid());
-		dto.setRole("Provider");
-		UserRoleScopeLocationDTO locationDto = new UserRoleScopeLocationDTO();
-		locationDto.setLocationUuid(Context.getLocationService().getLocation(1).getUuid());
-		// enableDescendants deliberately left null: adding this location must not NPE
-		dto.setLocations(new ArrayList<>(Arrays.asList(locationDto)));
-		
-		UserRoleScope saved = stockManagementService.saveUserRoleScope(dto);
-		// the point of this test is that saving with a null enableDescendants does not throw; the
-		// location rows are persisted separately from the in-memory scope collection
-		assertNotNull(saved.getId());
 	}
 }

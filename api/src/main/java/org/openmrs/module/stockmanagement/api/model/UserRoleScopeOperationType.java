@@ -29,7 +29,7 @@ import java.util.Date;
 /**
  * The persistent class for the stockmgmt_user_role_scope_operation_type database table.
  */
-@Entity(name = "stockmanagement.UserRoleScopeOperationType")
+@Entity
 @Table(name = "stockmgmt_user_role_scope_operation_type")
 public class UserRoleScopeOperationType extends org.openmrs.BaseChangeableOpenmrsData implements Serializable {
 	
