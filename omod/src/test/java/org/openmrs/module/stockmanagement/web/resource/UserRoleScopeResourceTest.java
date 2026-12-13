@@ -255,25 +255,18 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		assertNotNull(voidedLocation.getDateVoided());
 		
 		// Verify child locations and operation types return sorted newest dateCreated first across reloads
-		UserRoleScopeLocation olderLoc = persisted.getUserRoleScopeLocations().stream()
-		        .filter(l -> !Boolean.TRUE.equals(l.getVoided())).findFirst().orElse(null);
-		assertNotNull(olderLoc);
-		olderLoc.setDateCreated(DateUtils.addSeconds(new Date(), -10));
+		Date futureDate = DateUtils.addSeconds(new Date(), 10);
 		UserRoleScopeLocation newerLoc = new UserRoleScopeLocation();
 		newerLoc.setUserRoleScope(persisted);
 		newerLoc.setLocation(firstLocation);
 		newerLoc.setEnableDescendants(false);
-		newerLoc.setDateCreated(new Date());
+		newerLoc.setDateCreated(futureDate);
 		persisted.getUserRoleScopeLocations().add(newerLoc);
 		
-		UserRoleScopeOperationType olderOp = persisted.getUserRoleScopeOperationTypes().stream()
-		        .filter(op -> !Boolean.TRUE.equals(op.getVoided())).findFirst().orElse(null);
-		assertNotNull(olderOp);
-		olderOp.setDateCreated(DateUtils.addSeconds(new Date(), -10));
 		UserRoleScopeOperationType newerOp = new UserRoleScopeOperationType();
 		newerOp.setUserRoleScope(persisted);
 		newerOp.setStockOperationType(StockOperationType.STOCK_ISSUE);
-		newerOp.setDateCreated(new Date());
+		newerOp.setDateCreated(futureDate);
 		persisted.getUserRoleScopeOperationTypes().add(newerOp);
 		userRoleScopeService.saveUserRoleScope(persisted);
 		Context.flushSession();
@@ -286,6 +279,27 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		    Arrays.asList(StockOperationType.STOCK_ISSUE.getOperationType(), StockOperationType.RECEIPT.getOperationType()),
 		    Arrays.asList(reloadedDto.getOperationTypes().get(0).getOperationType(),
 		        reloadedDto.getOperationTypes().get(1).getOperationType()));
+	}
+	
+	@Test
+	public void getByUniqueId_shouldReturnLocationsSavedTogetherInTheOrderSent() {
+		Location secondLocation = new Location();
+		secondLocation.setName("Second Store " + UUID.randomUUID());
+		secondLocation = Context.getLocationService().saveLocation(secondLocation);
+		UserRoleScopeLocationDTO sentFirst = new UserRoleScopeLocationDTO();
+		sentFirst.setLocationUuid(secondLocation.getUuid());
+		sentFirst.setEnableDescendants(false);
+		UserRoleScopeDTO dto = buildValidScopeDto();
+		dto.getLocations().add(0, sentFirst);
+		
+		UserRoleScopeDTO saved = resource.save(dto);
+		Context.flushSession();
+		Context.clearSession();
+		
+		UserRoleScopeDTO reloaded = resource.getByUniqueId(saved.getUuid());
+		assertEquals(secondLocation.getUuid(), reloaded.getLocations().get(0).getLocationUuid());
+		assertEquals(Context.getLocationService().getLocation(1).getUuid(),
+		    reloaded.getLocations().get(1).getLocationUuid());
 	}
 	
 	@Test

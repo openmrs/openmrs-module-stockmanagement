@@ -355,7 +355,7 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 		}
 		return items.stream().filter(item -> !Boolean.TRUE.equals(item.getVoided())).sorted(
 		    Comparator.comparing(BaseChangeableOpenmrsData::getDateCreated, Comparator.nullsLast(Comparator.reverseOrder()))
-		            .thenComparing(BaseChangeableOpenmrsData::getId, Comparator.nullsLast(Comparator.reverseOrder())));
+		            .thenComparing(BaseChangeableOpenmrsData::getId, Comparator.nullsLast(Comparator.naturalOrder())));
 	}
 	
 	@Override
