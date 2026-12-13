@@ -163,6 +163,8 @@ public class HibernateUserRoleScopeDAOTest extends BaseModuleContextSensitiveTes
 		assertEquals(Collections.singletonList(matching.getUuid()),
 		    uuidsFor(UserRoleScopeSearch.builder().query("Wonder, Alice").build()));
 		assertEquals(Collections.singletonList(matching.getUuid()),
+		    uuidsFor(UserRoleScopeSearch.builder().query("Wonder,Alice").build()));
+		assertEquals(Collections.singletonList(matching.getUuid()),
 		    uuidsFor(UserRoleScopeSearch.builder().query("SYS1").build()));
 		assertEquals(Collections.singletonList(disabledSecondary.getUuid()),
 		    uuidsFor(UserRoleScopeSearch.builder().query("beta_").includeVoided(false).build()));

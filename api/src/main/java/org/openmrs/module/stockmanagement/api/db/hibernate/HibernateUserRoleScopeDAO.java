@@ -316,7 +316,7 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 		}
 		if (StringUtils.isNotBlank(search.getQuery())) {
 			Join<UserRoleScope, User> userJoin = root.join("user");
-			String normalized = search.getQuery().replace(", ", " ").trim();
+			String normalized = search.getQuery().replace(",", " ").trim();
 			for (String rawToken : normalized.split("\\s+")) {
 				if (rawToken.isEmpty()) {
 					continue;
