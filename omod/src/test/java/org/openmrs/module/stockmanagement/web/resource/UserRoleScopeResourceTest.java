@@ -39,14 +39,18 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
+import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.util.PrivilegeConstants;
 import org.openmrs.web.test.jupiter.BaseModuleWebContextSensitiveTest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 /**
@@ -55,6 +59,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
  * rejectIfEmptyOrWhitespace reads the fields from an empty target and rejects every scope.
  */
 public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest {
+	
+	@Autowired
+	private UserRoleScopeService userRoleScopeService;
 	
 	private UserRoleScopeResource resource = new UserRoleScopeResource();
 	
@@ -140,11 +147,41 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		assertNotNull(saved);
 		assertNotNull(saved.getUuid());
 		assertEquals(targetUser.getUuid(), saved.getUserUuid());
+		assertEquals("Scope", saved.getUserGivenName());
+		assertEquals("Target", saved.getUserFamilyName());
 		assertEquals("Provider", saved.getRole());
 		assertNotNull(saved.getLocations());
 		assertEquals(1, saved.getLocations().size());
+		assertEquals(Context.getLocationService().getLocation(1).getName(), saved.getLocations().get(0).getLocationName());
 		assertNotNull(saved.getOperationTypes());
 		assertEquals(1, saved.getOperationTypes().size());
+		assertEquals(StockOperationType.ADJUSTMENT.getName(), saved.getOperationTypes().get(0).getOperationTypeName());
+	}
+	
+	@Test
+	public void save_shouldDefaultPermanentAndEnabledToFalseWhenNull() {
+		UserRoleScopeDTO dto = buildValidScopeDto();
+		Date now = new Date();
+		dto.setPermanent(null);
+		dto.setEnabled(null);
+		dto.setActiveFrom(now);
+		dto.setActiveTo(DateUtils.addDays(now, 3));
+		
+		UserRoleScopeDTO saved = resource.save(dto);
+		
+		assertEquals(false, saved.getPermanent());
+		assertEquals(false, saved.getEnabled());
+		assertNotNull(saved.getActiveFrom());
+		assertNotNull(saved.getActiveTo());
+	}
+	
+	@Test
+	public void save_shouldIncludeRequestedLocationUuidWhenLocationIsInvalid() {
+		UserRoleScopeDTO dto = buildValidScopeDto();
+		dto.getLocations().get(0).setLocationUuid("non-existent-location-uuid");
+		
+		StockManagementException ex = assertThrows(StockManagementException.class, () -> resource.save(dto));
+		assertTrue(ex.getMessage().contains("non-existent-location-uuid"));
 	}
 	
 	@Test
@@ -191,6 +228,65 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		assertEquals(true, reloaded.getLocations().get(0).getEnableDescendants());
 		assertEquals(1, reloaded.getOperationTypes().size());
 		assertEquals(StockOperationType.RECEIPT.getOperationType(), reloaded.getOperationTypes().get(0).getOperationType());
+		
+		UserRoleScope entity = userRoleScopeService.getUserRoleScopeByUuid(updated.getUuid());
+		assertTrue(entity.getUserRoleScopeLocations().stream()
+		        .anyMatch(l -> Boolean.TRUE.equals(l.getVoided()) && l.getVoidedBy() != null && l.getDateVoided() != null));
+		assertTrue(entity.getUserRoleScopeOperationTypes().stream()
+		        .anyMatch(o -> Boolean.TRUE.equals(o.getVoided()) && o.getVoidedBy() != null && o.getDateVoided() != null));
+	}
+	
+	@Test
+	public void getByUniqueId_shouldReturnChildCollectionsSortedNewestFirstWithIdTieBreak() {
+		Location firstLocation = Context.getLocationService().getLocation(1);
+		Location secondLocation = new Location();
+		secondLocation.setName("Second Scope Location");
+		secondLocation = Context.getLocationService().saveLocation(secondLocation);
+		
+		UserRoleScopeDTO saved = resource.save(buildValidScopeDto());
+		Context.flushSession();
+		Context.clearSession();
+		
+		UserRoleScope entity = userRoleScopeService.getUserRoleScopeByUuid(saved.getUuid());
+		Date baseDate = entity.getUserRoleScopeLocations().iterator().next().getDateCreated();
+		UserRoleScopeLocation newer = new UserRoleScopeLocation();
+		newer.setUserRoleScope(entity);
+		newer.setLocation(secondLocation);
+		newer.setEnableDescendants(false);
+		newer.setCreator(Context.getAuthenticatedUser());
+		newer.setDateCreated(DateUtils.addSeconds(baseDate, 10));
+		entity.addUserRoleScopeLocation(newer);
+		userRoleScopeService.saveUserRoleScope(entity);
+		Context.flushSession();
+		Context.clearSession();
+		
+		UserRoleScopeDTO reloaded = resource.getByUniqueId(saved.getUuid());
+		assertEquals(2, reloaded.getLocations().size());
+		assertEquals(secondLocation.getUuid(), reloaded.getLocations().get(0).getLocationUuid());
+		assertEquals(firstLocation.getUuid(), reloaded.getLocations().get(1).getLocationUuid());
+	}
+	
+	@Test
+	public void getByUniqueId_shouldReturnLocationsSavedTogetherInTheOrderSent() {
+		Location firstLocation = Context.getLocationService().getLocation(1);
+		Location secondLocation = new Location();
+		secondLocation.setName("Tie-Break Location");
+		secondLocation = Context.getLocationService().saveLocation(secondLocation);
+		
+		UserRoleScopeDTO dto = buildValidScopeDto();
+		UserRoleScopeLocationDTO secondLocDto = new UserRoleScopeLocationDTO();
+		secondLocDto.setLocationUuid(secondLocation.getUuid());
+		secondLocDto.setEnableDescendants(true);
+		dto.getLocations().add(secondLocDto);
+		
+		UserRoleScopeDTO saved = resource.save(dto);
+		Context.flushSession();
+		Context.clearSession();
+		
+		UserRoleScopeDTO reloaded = resource.getByUniqueId(saved.getUuid());
+		assertEquals(2, reloaded.getLocations().size());
+		assertEquals(firstLocation.getUuid(), reloaded.getLocations().get(0).getLocationUuid());
+		assertEquals(secondLocation.getUuid(), reloaded.getLocations().get(1).getLocationUuid());
 	}
 	
 	@Test
@@ -328,6 +424,30 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		SimpleObject searchResult = resource.search(searchContext);
 		List<?> results = (List<?>) searchResult.get("results");
 		assertEquals(1, results.size());
+		
+		MockHttpServletRequest pageZeroRequest = new MockHttpServletRequest();
+		pageZeroRequest.setParameter("q", "scope");
+		RequestContext pageZeroContext = new RequestContext();
+		pageZeroContext.setRequest(pageZeroRequest);
+		pageZeroContext.setStartIndex(0);
+		pageZeroContext.setLimit(1);
+		List<?> pageZeroResults = (List<?>) resource.search(pageZeroContext).get("results");
+		assertEquals(1, pageZeroResults.size());
+		
+		RequestContext pageOneContext = new RequestContext();
+		pageOneContext.setRequest(pageZeroRequest);
+		pageOneContext.setStartIndex(1);
+		pageOneContext.setLimit(1);
+		List<?> pageOneResults = (List<?>) resource.search(pageOneContext).get("results");
+		assertEquals(1, pageOneResults.size());
+		assertFalse(
+		    ((SimpleObject) pageZeroResults.get(0)).get("uuid").equals(((SimpleObject) pageOneResults.get(0)).get("uuid")));
+		
+		RequestContext outOfRangeContext = new RequestContext();
+		outOfRangeContext.setRequest(pageZeroRequest);
+		outOfRangeContext.setStartIndex(5);
+		outOfRangeContext.setLimit(1);
+		assertEquals(0, ((List<?>) resource.search(outOfRangeContext).get("results")).size());
 		
 		// Bulk delete both first and second via delegate + ids parameter
 		MockHttpServletRequest deleteRequest = new MockHttpServletRequest();

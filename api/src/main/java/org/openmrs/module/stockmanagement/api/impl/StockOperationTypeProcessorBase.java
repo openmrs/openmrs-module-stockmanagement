@@ -48,12 +48,8 @@ public abstract class StockOperationTypeProcessorBase implements StockOperationT
 	
 	@Override
 	public boolean userCanProcess(User user, Location location, String privilege) {
-		User targetUser = Context.getAuthenticatedUser();
-		if (targetUser == null || (privilege != null && !Context.hasPrivilege(privilege))) {
-			return false;
-		}
-		return Context.getService(UserRoleScopeService.class).userHasStockManagementPrivilege(targetUser, location,
-		    this.stockOperationType, privilege);
+		UserRoleScopeService userRoleScopeService = Context.getService(UserRoleScopeService.class);
+		return userRoleScopeService.currentUserHasStockManagementPrivilege(location, this.stockOperationType, privilege);
 	}
 	
 	@Override

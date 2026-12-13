@@ -40,8 +40,4 @@ public class UserRoleScopeSearch {
 	private Boolean enabled;
 	
 	private boolean includeVoided;
-	
-	private Integer startIndex;
-	
-	private Integer limit;
 }

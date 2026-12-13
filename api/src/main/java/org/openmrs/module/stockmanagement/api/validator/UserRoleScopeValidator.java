@@ -10,6 +10,7 @@
 package org.openmrs.module.stockmanagement.api.validator;
 
 import lombok.NonNull;
+import org.apache.commons.lang3.StringUtils;
 import org.openmrs.annotation.Handler;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.validator.ValidateUtil;
@@ -33,10 +34,10 @@ public class UserRoleScopeValidator implements Validator {
 		if (scope.getUser() == null) {
 			errors.rejectValue("user", "stockmanagement.userrolescopes.user.required");
 		}
-		if (scope.getRole() == null) {
+		if (scope.getRole() == null || StringUtils.isBlank(scope.getRole().getRole())) {
 			errors.rejectValue("role", "stockmanagement.userrolescopes.role.required");
 		}
-		if (scope.getActiveFrom() != null && scope.getActiveTo() != null
+		if (!scope.getPermanent() && scope.getActiveFrom() != null && scope.getActiveTo() != null
 		        && scope.getActiveFrom().after(scope.getActiveTo())) {
 			errors.rejectValue("activeFrom", "stockmanagement.userrolescopes.activefrom.after.to");
 		}

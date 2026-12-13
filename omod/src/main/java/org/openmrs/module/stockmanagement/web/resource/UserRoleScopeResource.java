@@ -16,6 +16,7 @@ import io.swagger.models.properties.BooleanProperty;
 import io.swagger.models.properties.DateTimeProperty;
 import io.swagger.models.properties.StringProperty;
 import org.apache.commons.lang.StringUtils;
+import org.openmrs.BaseChangeableOpenmrsData;
 import org.openmrs.Location;
 import org.openmrs.Role;
 import org.openmrs.User;
@@ -26,6 +27,7 @@ import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
+import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
@@ -45,7 +47,6 @@ import org.openmrs.module.webservices.rest.web.representation.FullRepresentation
 import org.openmrs.module.webservices.rest.web.representation.RefRepresentation;
 import org.openmrs.module.webservices.rest.web.representation.Representation;
 import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
-import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
 import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
@@ -54,12 +55,15 @@ import org.openmrs.module.webservices.rest.web.response.ResponseException;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
         + "/userrolescope", supportedClass = UserRoleScopeDTO.class, supportedOpenmrsVersions = { "1.9.*", "1.10.*",
@@ -110,8 +114,7 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 		String locationUuid = nullIfEmpty(context.getRequest().getParameter("locationUuid"));
 		String operationType = nullIfEmpty(context.getRequest().getParameter("operationType"));
 		
-		UserRoleScopeSearch.UserRoleScopeSearchBuilder searchBuilder = UserRoleScopeSearch.builder().query(q)
-		        .includeVoided(context.getIncludeAll()).startIndex(context.getStartIndex()).limit(context.getLimit());
+		UserRoleScopeSearch.UserRoleScopeSearchBuilder searchBuilder = UserRoleScopeSearch.builder().query(q);
 		
 		if (locationUuid != null) {
 			Location location = Context.getLocationService().getLocationByUuid(locationUuid);
@@ -129,15 +132,27 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 		
 		UserRoleScopeSearch search = searchBuilder.build();
 		UserRoleScopeService service = getUserRoleScopeService();
-		long totalCount = service.getUserRoleScopeCount(search);
-		if (totalCount == 0) {
-			return emptyResult(context);
+		Integer limit = context.getLimit();
+		Integer startIndex = context.getStartIndex();
+		List<UserRoleScope> paged;
+		long totalCount;
+		int page = startIndex == null || startIndex < 0 ? 0 : startIndex;
+		if (limit != null && limit >= 0) {
+			totalCount = service.getUserRoleScopeCount(search);
+			int firstResult = page * limit;
+			paged = limit == 0 || firstResult >= totalCount ? Collections.emptyList()
+			        : service.getUserRoleScopes(search, firstResult, limit);
+		} else {
+			paged = service.getUserRoleScopes(search);
+			totalCount = paged.size();
 		}
-		List<UserRoleScopeDTO> dtos = service.getUserRoleScopes(search).stream().map(this::toDto)
-		        .collect(Collectors.toList());
-		int startIndex = context.getStartIndex() != null && context.getStartIndex() > 0 ? context.getStartIndex() : 0;
-		boolean hasMore = totalCount > (long) startIndex + dtos.size();
-		return new AlreadyPaged<>(context, dtos, hasMore, totalCount);
+		List<UserRoleScopeDTO> data = paged.stream().map(this::toDto).collect(Collectors.toList());
+		Result<UserRoleScopeDTO> result = new Result<>(data, totalCount);
+		if (limit != null && limit >= 0) {
+			result.setPageIndex(page);
+			result.setPageSize(limit);
+		}
+		return toAlreadyPaged(result, context);
 	}
 	
 	@Override
@@ -222,7 +237,7 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 			if (location == null) {
 				throw new StockManagementException(String.format(
 				    Context.getMessageSourceService().getMessage("stockmanagement.userrolescopes.location.invalid"),
-				    locationDto.getUuid()));
+				    locationDto.getLocationUuid()));
 			}
 			resolved.add(new AbstractMap.SimpleEntry<>(location, Boolean.TRUE.equals(locationDto.getEnableDescendants())));
 		}
@@ -332,40 +347,44 @@ public class UserRoleScopeResource extends ResourceBase<UserRoleScopeDTO> {
 			dto.setRole(scope.getRole().getRole());
 		}
 		List<UserRoleScopeLocationDTO> locationDtos = new ArrayList<>();
-		if (scope.getUserRoleScopeLocations() != null) {
-			for (UserRoleScopeLocation scopeLocation : scope.getUserRoleScopeLocations()) {
-				if (Boolean.TRUE.equals(scopeLocation.getVoided()) || scopeLocation.getLocation() == null) {
-					continue;
-				}
-				UserRoleScopeLocationDTO locationDto = new UserRoleScopeLocationDTO();
-				locationDto.setUuid(scopeLocation.getUuid());
-				locationDto.setEnableDescendants(scopeLocation.getEnableDescendants());
-				locationDto.setLocationName(scopeLocation.getLocation().getName());
-				locationDto.setLocationUuid(scopeLocation.getLocation().getUuid());
-				locationDto.setUserRoleScopeId(scope.getId());
-				locationDtos.add(locationDto);
+		activeSortedByNewest(scope.getUserRoleScopeLocations()).forEach(scopeLocation -> {
+			if (scopeLocation.getLocation() == null) {
+				return;
 			}
-		}
+			UserRoleScopeLocationDTO locationDto = new UserRoleScopeLocationDTO();
+			locationDto.setUuid(scopeLocation.getUuid());
+			locationDto.setEnableDescendants(scopeLocation.getEnableDescendants());
+			locationDto.setLocationName(scopeLocation.getLocation().getName());
+			locationDto.setLocationUuid(scopeLocation.getLocation().getUuid());
+			locationDto.setUserRoleScopeId(scope.getId());
+			locationDtos.add(locationDto);
+		});
 		dto.setLocations(locationDtos);
 		
 		List<UserRoleScopeOperationTypeDTO> operationTypeDtos = new ArrayList<>();
-		if (scope.getUserRoleScopeOperationTypes() != null) {
-			for (UserRoleScopeOperationType scopeOperationType : scope.getUserRoleScopeOperationTypes()) {
-				if (Boolean.TRUE.equals(scopeOperationType.getVoided())
-				        || scopeOperationType.getStockOperationType() == null) {
-					continue;
-				}
-				StockOperationType stockOperationType = scopeOperationType.getStockOperationType();
-				UserRoleScopeOperationTypeDTO operationTypeDto = new UserRoleScopeOperationTypeDTO();
-				operationTypeDto.setUuid(scopeOperationType.getUuid());
-				operationTypeDto.setOperationTypeName(stockOperationType.getName());
-				operationTypeDto.setOperationType(stockOperationType.getOperationType());
-				operationTypeDto.setUserRoleScopeId(scope.getId());
-				operationTypeDtos.add(operationTypeDto);
+		activeSortedByNewest(scope.getUserRoleScopeOperationTypes()).forEach(scopeOperationType -> {
+			if (scopeOperationType.getStockOperationType() == null) {
+				return;
 			}
-		}
+			StockOperationType stockOperationType = scopeOperationType.getStockOperationType();
+			UserRoleScopeOperationTypeDTO operationTypeDto = new UserRoleScopeOperationTypeDTO();
+			operationTypeDto.setUuid(scopeOperationType.getUuid());
+			operationTypeDto.setOperationTypeName(stockOperationType.getName());
+			operationTypeDto.setOperationType(stockOperationType.getOperationType());
+			operationTypeDto.setUserRoleScopeId(scope.getId());
+			operationTypeDtos.add(operationTypeDto);
+		});
 		dto.setOperationTypes(operationTypeDtos);
 		return dto;
+	}
+	
+	private static <T extends BaseChangeableOpenmrsData> Stream<T> activeSortedByNewest(Collection<T> items) {
+		if (items == null) {
+			return Stream.empty();
+		}
+		return items.stream().filter(item -> !Boolean.TRUE.equals(item.getVoided())).sorted(
+		    Comparator.comparing(BaseChangeableOpenmrsData::getDateCreated, Comparator.nullsLast(Comparator.reverseOrder()))
+		            .thenComparing(BaseChangeableOpenmrsData::getId, Comparator.nullsLast(Comparator.naturalOrder())));
 	}
 	
 	@Override

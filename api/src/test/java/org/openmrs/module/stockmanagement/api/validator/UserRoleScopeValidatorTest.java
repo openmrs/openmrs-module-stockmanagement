@@ -52,6 +52,13 @@ public class UserRoleScopeValidatorTest extends BaseModuleContextSensitiveTest {
 		
 		scope.setActiveTo(DateUtils.addDays(today, 3));
 		assertFalse(validate().hasErrors());
+		
+		scope.setActiveTo(null);
+		assertFalse(validate().hasErrors());
+		
+		scope.setActiveFrom(null);
+		scope.setActiveTo(today);
+		assertFalse(validate().hasErrors());
 	}
 	
 	@Test
@@ -62,9 +69,12 @@ public class UserRoleScopeValidatorTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void validate_shouldRejectAMissingRole() {
+	public void validate_shouldRejectAMissingOrBlankRole() {
 		scope.setRole(null);
 		
+		assertEquals("stockmanagement.userrolescopes.role.required", validate().getFieldError("role").getCode());
+		
+		scope.setRole(new Role("   "));
 		assertEquals("stockmanagement.userrolescopes.role.required", validate().getFieldError("role").getCode());
 	}
 	
@@ -76,6 +86,16 @@ public class UserRoleScopeValidatorTest extends BaseModuleContextSensitiveTest {
 		scope.setActiveTo(now);
 		
 		assertEquals("stockmanagement.userrolescopes.activefrom.after.to", validate().getFieldError("activeFrom").getCode());
+	}
+	
+	@Test
+	public void validate_shouldIgnoreInvertedDatesWhenPermanentIsTrue() {
+		Date now = new Date();
+		scope.setPermanent(true);
+		scope.setActiveFrom(DateUtils.addDays(now, 2));
+		scope.setActiveTo(now);
+		
+		assertFalse(validate().hasErrors());
 	}
 	
 	@Test

@@ -19,6 +19,7 @@ import org.openmrs.annotation.Authorized;
 import org.openmrs.api.OpenmrsService;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
+import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.stockmanagement.api.search.UserRoleScopeSearch;
@@ -47,6 +48,12 @@ public interface UserRoleScopeService extends OpenmrsService {
 	List<UserRoleScope> getUserRoleScopes(@NonNull UserRoleScopeSearch search);
 	
 	/**
+	 * @return a page of matching user role scopes ordered newest first
+	 */
+	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
+	List<UserRoleScope> getUserRoleScopes(@NonNull UserRoleScopeSearch search, Integer firstResult, Integer maxResults);
+	
+	/**
 	 * @return the total number of user role scopes matching the search criteria
 	 */
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
@@ -67,15 +74,7 @@ public interface UserRoleScopeService extends OpenmrsService {
 	 * {@code stockOperationType}. Null {@code location} or {@code stockOperationType} acts as a
 	 * wildcard for any location or operation type.
 	 */
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_DASHBOARD, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE_QTY,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE, Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES,
-	        Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_RECEIVEITEMS, Privileges.APP_STOCKMANAGEMENT_STOCKSOURCES,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKSOURCES_MUTATE, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONTYPE,
-	        Privileges.TASK_STOCKMANAGEMENT_PARTY_READ, Privileges.APP_STOCKMANAGEMENT_REPORTS,
-	        Privileges.TASK_STOCKMANAGEMENT_REPORTS_MUTATE }, requireAll = false)
+	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
 	boolean userHasStockManagementPrivilege(User user, Location location, StockOperationType stockOperationType,
 	        String stockManagementPrivilege);
 	
@@ -83,15 +82,7 @@ public interface UserRoleScopeService extends OpenmrsService {
 	 * @return flattened active privilege scopes granted to {@code user}, filtered by optional location,
 	 *         operation type, and stock management privilege
 	 */
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_DASHBOARD, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE_QTY,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE, Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES,
-	        Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_RECEIVEITEMS, Privileges.APP_STOCKMANAGEMENT_STOCKSOURCES,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKSOURCES_MUTATE, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONTYPE,
-	        Privileges.TASK_STOCKMANAGEMENT_PARTY_READ, Privileges.APP_STOCKMANAGEMENT_REPORTS,
-	        Privileges.TASK_STOCKMANAGEMENT_REPORTS_MUTATE }, requireAll = false)
+	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
 	HashSet<PrivilegeScope> getPrivilegeScopes(User user, Location location, StockOperationType stockOperationType,
 	        String stockManagementPrivilege);
 	
@@ -99,31 +90,45 @@ public interface UserRoleScopeService extends OpenmrsService {
 	 * @return flattened active privilege scopes granted to {@code user}, filtered by optional location,
 	 *         operation type, and stock management privilege list
 	 */
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_DASHBOARD, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE_QTY,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE, Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES,
-	        Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_RECEIVEITEMS, Privileges.APP_STOCKMANAGEMENT_STOCKSOURCES,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKSOURCES_MUTATE, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONTYPE,
-	        Privileges.TASK_STOCKMANAGEMENT_PARTY_READ, Privileges.APP_STOCKMANAGEMENT_REPORTS,
-	        Privileges.TASK_STOCKMANAGEMENT_REPORTS_MUTATE }, requireAll = false)
+	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
 	HashSet<PrivilegeScope> getPrivilegeScopes(User user, Location location, StockOperationType stockOperationType,
 	        List<String> stockManagementPrivileges);
 	
 	/**
-	 * @return location and operation-type pairs used to restrict record-level queries for {@code user}
+	 * @return scoped privileges held by the currently authenticated user
 	 */
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_DASHBOARD, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE_QTY,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE, Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES,
-	        Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_RECEIVEITEMS, Privileges.APP_STOCKMANAGEMENT_STOCKSOURCES,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKSOURCES_MUTATE, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONTYPE,
-	        Privileges.TASK_STOCKMANAGEMENT_PARTY_READ, Privileges.APP_STOCKMANAGEMENT_REPORTS,
-	        Privileges.TASK_STOCKMANAGEMENT_REPORTS_MUTATE }, requireAll = false)
-	HashSet<RecordPrivilegeFilter> getRecordPrivilegeFilters(User user, Location location,
+	@Authorized()
+	SessionInfo getCurrentUserSessionInfo();
+	
+	/**
+	 * @return true if the currently authenticated user holds {@code stockManagementPrivilege} for
+	 *         {@code location} and {@code stockOperationType}
+	 */
+	@Authorized()
+	boolean currentUserHasStockManagementPrivilege(Location location, StockOperationType stockOperationType,
+	        String stockManagementPrivilege);
+	
+	/**
+	 * @return flattened active privilege scopes granted to the currently authenticated user
+	 */
+	@Authorized()
+	HashSet<PrivilegeScope> getCurrentUserPrivilegeScopes(Location location, StockOperationType stockOperationType,
+	        String stockManagementPrivilege);
+	
+	/**
+	 * @return flattened active privilege scopes granted to the currently authenticated user across any
+	 *         of the requested privileges
+	 */
+	@Authorized()
+	HashSet<PrivilegeScope> getCurrentUserPrivilegeScopes(Location location, StockOperationType stockOperationType,
+	        List<String> stockManagementPrivileges);
+	
+	/**
+	 * @return location and operation-type pairs used to restrict record-level queries for the currently
+	 *         authenticated user
+	 */
+	@Authorized()
+	HashSet<RecordPrivilegeFilter> getCurrentUserRecordPrivilegeFilters(Location location,
 	        StockOperationType stockOperationType, String stockManagementPrivilege);
 	
 	/**
@@ -131,5 +136,5 @@ public interface UserRoleScopeService extends OpenmrsService {
 	 *         ancestor with descendants enabled) for any of the given role names
 	 */
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
-	List<Integer> getActiveUsersAssignedForScope(@NonNull Integer locationId, @NonNull List<String> roles);
+	List<Integer> getActiveUsersAssignedForScope(Integer locationId, List<String> roles);
 }

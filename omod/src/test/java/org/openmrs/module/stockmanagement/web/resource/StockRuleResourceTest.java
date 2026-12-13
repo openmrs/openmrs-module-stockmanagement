@@ -51,7 +51,7 @@ public class StockRuleResourceTest extends BaseModuleWebContextSensitiveTest {
 		UserRoleScopeService service = mock(UserRoleScopeService.class);
 		resource.setUserRoleScopeService(service);
 		// the first user can edit rules at location-a only, the next one at location-b
-		when(service.getPrivilegeScopes(any(), any(), any(), anyList())).thenReturn(scopesAt("location-a"))
+		when(service.getCurrentUserPrivilegeScopes(any(), any(), anyList())).thenReturn(scopesAt("location-a"))
 		        .thenReturn(scopesAt("location-b"));
 		StockRuleDTO rule = new StockRuleDTO();
 		rule.setLocationUuid("location-b");

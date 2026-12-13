@@ -47,7 +47,6 @@ import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
@@ -139,7 +138,6 @@ import java.util.Vector;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.openmrs.util.OpenmrsUtil;
 import org.apache.commons.lang3.time.DateFormatUtils;
 
@@ -183,9 +181,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	private UserRoleScopeService getUserRoleScopeService() {
-		if (userRoleScopeService == null) {
-			userRoleScopeService = Context.getService(UserRoleScopeService.class);
-		}
 		return userRoleScopeService;
 	}
 	
@@ -492,8 +487,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public Result<StockOperationDTO> findStockOperations(StockOperationSearchFilter filter) {
-		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService().getRecordPrivilegeFilters(
-		    Context.getAuthenticatedUser(), null, null, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS);
+		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService()
+		        .getCurrentUserRecordPrivilegeFilters(null, null, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS);
 		if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 			return new Result<>(new ArrayList<>(), 0);
 		
@@ -2048,8 +2043,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = null;
 		
 		if (!filter.dispensing()) {
-			recordPrivilegeFilters = getUserRoleScopeService().getRecordPrivilegeFilters(Context.getAuthenticatedUser(),
-			    null, null, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS);
+			recordPrivilegeFilters = getUserRoleScopeService().getCurrentUserRecordPrivilegeFilters(null, null,
+			    Privileges.APP_STOCKMANAGEMENT_STOCKITEMS);
 			if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 				return new StockInventoryResult(new ArrayList<>(), 0);
 		}
@@ -2196,8 +2191,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public Result<StockItemTransactionDTO> findStockItemTransactions(StockItemTransactionSearchFilter filter) {
-		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService().getRecordPrivilegeFilters(
-		    Context.getAuthenticatedUser(), null, null, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS);
+		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService()
+		        .getCurrentUserRecordPrivilegeFilters(null, null, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS);
 		if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 			return new Result<>(new ArrayList<>(), 0);
 		Result<StockItemTransactionDTO> result = dao.findStockItemTransactions(filter, recordPrivilegeFilters);
@@ -2280,8 +2275,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public Result<OrderItemDTO> findOrderItems(OrderItemSearchFilter filter) {
-		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService().getRecordPrivilegeFilters(
-		    Context.getAuthenticatedUser(), null, null, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE_QTY);
+		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService()
+		        .getCurrentUserRecordPrivilegeFilters(null, null, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE_QTY);
 		if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 			return new Result<>(new ArrayList<>(), 0);
 		return dao.findOrderItems(filter, recordPrivilegeFilters);
@@ -2310,8 +2305,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			if (stockRule == null) {
 				invalidRequest("stockmanagement.stockrule.notexists");
 			}
-			if (!getUserRoleScopeService().userHasStockManagementPrivilege(Context.getAuthenticatedUser(),
-			    stockRule.getLocation(), null, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)) {
+			if (!getUserRoleScopeService().currentUserHasStockManagementPrivilege(stockRule.getLocation(), null,
+			    Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)) {
 				invalidRequest("stockmanagement.stockrule.nopermissiontoupdate");
 			}
 			stockRule.setChangedBy(Context.getAuthenticatedUser());
@@ -2325,8 +2320,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			stockRule.setStockItem(dao.getStockItemByUuid(stockRuleDTO.getStockItemUuid()));
 			stockRule.setLocation(Context.getLocationService().getLocationByUuid(stockRuleDTO.getLocationUuid()));
 			if (stockRule.getLocation() == null
-			        || !getUserRoleScopeService().userHasStockManagementPrivilege(Context.getAuthenticatedUser(),
-			            stockRule.getLocation(), null, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)) {
+			        || !getUserRoleScopeService().currentUserHasStockManagementPrivilege(stockRule.getLocation(), null,
+			            Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)) {
 				invalidRequest("stockmanagement.stockrule.nopermissiontoupdate");
 			}
 		}
@@ -2368,8 +2363,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public Result<StockRuleDTO> findStockRules(StockRuleSearchFilter filter) {
-		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService().getRecordPrivilegeFilters(
-		    Context.getAuthenticatedUser(), null, null, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS);
+		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService()
+		        .getCurrentUserRecordPrivilegeFilters(null, null, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS);
 		if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 			return new Result<>(new ArrayList<>(), 0);
 		return findStockRules(filter, recordPrivilegeFilters);
@@ -2753,8 +2748,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	}
 	
 	public Result<BatchJobDTO> findBatchJobs(BatchJobSearchFilter filter) {
-		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService().getRecordPrivilegeFilters(
-		    Context.getAuthenticatedUser(), null, null, Privileges.APP_STOCKMANAGEMENT_REPORTS);
+		HashSet<RecordPrivilegeFilter> recordPrivilegeFilters = getUserRoleScopeService()
+		        .getCurrentUserRecordPrivilegeFilters(null, null, Privileges.APP_STOCKMANAGEMENT_REPORTS);
 		if (recordPrivilegeFilters == null || recordPrivilegeFilters.isEmpty())
 			return new Result<>(new ArrayList<>(), 0);
 		return findBatchJobs(filter, recordPrivilegeFilters);
@@ -3021,11 +3016,8 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				invalidRequest("stockmanagement.stockoperation.updatebatchnumbersdenied");
 			}
 			
-			HashSet<PrivilegeScope> privilegeScopes = getUserRoleScopeService().getPrivilegeScopes(
-			    Context.getAuthenticatedUser(), stockOperation.getAtLocation(), stockOperationType,
-			    Arrays.asList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-			
-			if (privilegeScopes.isEmpty()) {
+			if (!getUserRoleScopeService().currentUserHasStockManagementPrivilege(stockOperation.getAtLocation(),
+			    stockOperationType, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE)) {
 				invalidRequest("stockmanagement.stockoperation.updatebatchnumbersaccessdenied");
 			}
 			

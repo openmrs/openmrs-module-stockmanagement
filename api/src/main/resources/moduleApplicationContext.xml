@@ -57,9 +57,7 @@
 
     <bean id="stockmanagement.StockSourceService"
             class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
-        <property name="transactionManager">
-            <ref bean="transactionManager" />
-        </property>
+        <property name="transactionManager" ref="transactionManager" />
         <property name="target">
             <bean class="org.openmrs.module.stockmanagement.api.impl.StockSourceServiceImpl">
                 <constructor-arg ref="stockmanagement.StockSourceDAO" />

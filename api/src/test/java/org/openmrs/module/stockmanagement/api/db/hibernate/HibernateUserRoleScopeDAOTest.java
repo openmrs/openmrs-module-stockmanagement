@@ -161,6 +161,8 @@ public class HibernateUserRoleScopeDAOTest extends BaseModuleContextSensitiveTes
 		assertEquals(Collections.singletonList(matching.getUuid()),
 		    uuidsFor(UserRoleScopeSearch.builder().query("ali won").build()));
 		assertEquals(Collections.singletonList(matching.getUuid()),
+		    uuidsFor(UserRoleScopeSearch.builder().query("Wonder, Alice").build()));
+		assertEquals(Collections.singletonList(matching.getUuid()),
 		    uuidsFor(UserRoleScopeSearch.builder().query("SYS1").build()));
 		assertEquals(Collections.singletonList(disabledSecondary.getUuid()),
 		    uuidsFor(UserRoleScopeSearch.builder().query("beta_").includeVoided(false).build()));
@@ -186,8 +188,18 @@ public class HibernateUserRoleScopeDAOTest extends BaseModuleContextSensitiveTes
 		// Count & pagination
 		UserRoleScopeSearch allActive = UserRoleScopeSearch.builder().build();
 		assertEquals(2L, dao.getUserRoleScopeCount(allActive));
-		assertEquals(1, dao.getUserRoleScopes(UserRoleScopeSearch.builder().startIndex(0).limit(1).build()).size());
-		assertEquals(0, dao.getUserRoleScopes(UserRoleScopeSearch.builder().limit(0).build()).size());
+		assertEquals(1, dao.getUserRoleScopes(allActive, 0, 1).size());
+		
+		UserRoleScopeSearch allIncludingVoided = UserRoleScopeSearch.builder().includeVoided(true).build();
+		assertEquals(3L, dao.getUserRoleScopeCount(allIncludingVoided));
+		List<UserRoleScope> pageOne = dao.getUserRoleScopes(allIncludingVoided, 0, 2);
+		List<UserRoleScope> pageTwo = dao.getUserRoleScopes(allIncludingVoided, 2, 2);
+		assertEquals(2, pageOne.size());
+		assertEquals(1, pageTwo.size());
+		assertFalse(pageOne.stream().anyMatch(s -> s.getUuid().equals(pageTwo.get(0).getUuid())));
+		assertEquals(1, dao.getUserRoleScopes(allIncludingVoided, -1, 1).size());
+		assertEquals(0, dao.getUserRoleScopes(allIncludingVoided, 3, 2).size());
+		assertEquals(0, dao.getUserRoleScopes(allIncludingVoided, 0, 0).size());
 	}
 	
 	@Test
@@ -236,6 +248,10 @@ public class HibernateUserRoleScopeDAOTest extends BaseModuleContextSensitiveTes
 		
 		List<PrivilegeScope> allChild = dao.getFlattenedUserRoleScopesByUser(alphaUser, roles, childLocation, null);
 		assertEquals(2, allChild.size());
+		
+		assertTrue(dao.getFlattenedUserRoleScopesByUser(null, roles, childLocation, null).isEmpty());
+		assertTrue(dao.getFlattenedUserRoleScopesByUser(alphaUser, null, childLocation, null).isEmpty());
+		assertTrue(dao.getFlattenedUserRoleScopesByUser(alphaUser, Collections.emptySet(), childLocation, null).isEmpty());
 	}
 	
 	@Test
@@ -253,7 +269,12 @@ public class HibernateUserRoleScopeDAOTest extends BaseModuleContextSensitiveTes
 		assertEquals(2, ids.size());
 		assertEquals(parentLocation.getId(), ids.get(parentLocation.getUuid()));
 		assertEquals(childLocation.getId(), ids.get(childLocation.getUuid()));
+		assertTrue(dao.getActiveUsersAssignedForScope(null, Collections.singletonList(providerRole.getRole())).isEmpty());
+		assertTrue(dao.getActiveUsersAssignedForScope(grandchildLocation.getId(), null).isEmpty());
+		assertTrue(dao.getActiveUsersAssignedForScope(grandchildLocation.getId(), Collections.emptyList()).isEmpty());
+		
 		assertTrue(dao.getLocationIdsByUuids(Collections.emptyList()).isEmpty());
+		assertTrue(dao.getLocationIdsByUuids(null).isEmpty());
 	}
 	
 	private List<String> uuidsFor(UserRoleScopeSearch search) {

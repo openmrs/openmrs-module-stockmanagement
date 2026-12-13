@@ -41,6 +41,11 @@ public interface UserRoleScopeDAO {
 	List<UserRoleScope> getUserRoleScopes(@NonNull UserRoleScopeSearch search);
 	
 	/**
+	 * @return a page of matching user role scopes ordered newest first
+	 */
+	List<UserRoleScope> getUserRoleScopes(@NonNull UserRoleScopeSearch search, Integer firstResult, Integer maxResults);
+	
+	/**
 	 * @return the total number of user role scopes matching the search criteria
 	 */
 	long getUserRoleScopeCount(@NonNull UserRoleScopeSearch search);
@@ -51,17 +56,17 @@ public interface UserRoleScopeDAO {
 	 * Expands active, enabled user role scopes for a user and their effective roles into flattened
 	 * privilege scope entries, resolving descendant locations where enabled.
 	 */
-	List<PrivilegeScope> getFlattenedUserRoleScopesByUser(@NonNull User user, @NonNull Set<Role> roles, Location location,
+	List<PrivilegeScope> getFlattenedUserRoleScopesByUser(User user, Set<Role> roles, Location location,
 	        StockOperationType stockOperationType);
 	
 	/**
 	 * @return distinct active user ids holding an active scope at the location (directly or via an
 	 *         ancestor with descendants enabled) for any of the given role names
 	 */
-	List<Integer> getActiveUsersAssignedForScope(@NonNull Integer locationId, @NonNull List<String> roles);
+	List<Integer> getActiveUsersAssignedForScope(Integer locationId, List<String> roles);
 	
 	/**
 	 * Resolves OpenMRS location ids keyed by location uuid without requiring location-list privileges.
 	 */
-	Map<String, Integer> getLocationIdsByUuids(@NonNull Collection<String> locationUuids);
+	Map<String, Integer> getLocationIdsByUuids(Collection<String> locationUuids);
 }

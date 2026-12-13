@@ -72,6 +72,7 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		assertAllowed(() -> userRoleScopeService.getUserRoleScope(scope.getId()));
 		assertAllowed(() -> userRoleScopeService.getUserRoleScopeByUuid(scope.getUuid()));
 		assertAllowed(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build()));
+		assertAllowed(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build(), 0, 1));
 		assertAllowed(() -> userRoleScopeService.getUserRoleScopeCount(UserRoleScopeSearch.builder().build()));
 		assertAllowed(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
 		    Collections.singletonList(targetRole.getRole())));
@@ -79,7 +80,16 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		    StockOperationType.RECEIPT, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
 		assertAllowed(() -> userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
 		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertAllowed(() -> userRoleScopeService.getRecordPrivilegeFilters(targetUser, location, StockOperationType.RECEIPT,
+		assertAllowed(() -> userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
+		    Collections.singletonList(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)));
+		assertAllowed(() -> userRoleScopeService.getCurrentUserSessionInfo());
+		assertAllowed(() -> userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
+		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
+		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
+		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
+		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
+		    Collections.singletonList(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)));
+		assertAllowed(() -> userRoleScopeService.getCurrentUserRecordPrivilegeFilters(location, StockOperationType.RECEIPT,
 		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
 		
 		assertRefused(() -> userRoleScopeService.saveUserRoleScope(newScope()));
@@ -93,36 +103,56 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		UserRoleScope newScope = newScope();
 		assertAllowed(() -> userRoleScopeService.saveUserRoleScope(newScope));
 		assertAllowed(() -> userRoleScopeService.voidUserRoleScope(newScope, "Closing"));
-		assertAllowed(() -> userRoleScopeService.userHasStockManagementPrivilege(targetUser, location,
-		    StockOperationType.RECEIPT, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertAllowed(() -> userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
+		assertAllowed(() -> userRoleScopeService.getCurrentUserSessionInfo());
+		assertAllowed(() -> userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
+		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
+		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
+		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
+		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
 		    Collections.singletonList(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)));
-		assertAllowed(() -> userRoleScopeService.getRecordPrivilegeFilters(targetUser, location, StockOperationType.RECEIPT,
+		assertAllowed(() -> userRoleScopeService.getCurrentUserRecordPrivilegeFilters(location, StockOperationType.RECEIPT,
 		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
 		
 		assertRefused(() -> userRoleScopeService.getUserRoleScope(scope.getId()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopeByUuid(scope.getUuid()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build()));
+		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build(), 0, 1));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopeCount(UserRoleScopeSearch.builder().build()));
+		assertRefused(() -> userRoleScopeService.userHasStockManagementPrivilege(targetUser, location,
+		    StockOperationType.RECEIPT, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
+		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
+		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
+		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
+		    Collections.singletonList(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)));
 		assertRefused(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
 		    Collections.singletonList(targetRole.getRole())));
 	}
 	
 	@Test
-	public void shouldLetAnOperationalStockUserCheckPermissionsButNotManageScopes() {
+	public void shouldLetAnOperationalStockUserCheckOwnPermissionsButNotManageOrInspectOthersScopes() {
 		loginWithOnly(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
 		
-		assertAllowed(() -> userRoleScopeService.userHasStockManagementPrivilege(targetUser, location,
-		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertAllowed(() -> userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
+		assertAllowed(() -> userRoleScopeService.getCurrentUserSessionInfo());
+		assertAllowed(() -> userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertAllowed(() -> userRoleScopeService.getRecordPrivilegeFilters(targetUser, location, StockOperationType.RECEIPT,
+		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
+		    Collections.singletonList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE)));
+		assertAllowed(() -> userRoleScopeService.getCurrentUserRecordPrivilegeFilters(location, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		
 		assertRefused(() -> userRoleScopeService.getUserRoleScope(scope.getId()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopeByUuid(scope.getUuid()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build()));
+		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build(), 0, 1));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopeCount(UserRoleScopeSearch.builder().build()));
+		assertRefused(() -> userRoleScopeService.userHasStockManagementPrivilege(targetUser, location,
+		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
+		    Collections.singletonList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE)));
 		assertRefused(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
 		    Collections.singletonList(targetRole.getRole())));
 		assertRefused(() -> userRoleScopeService.saveUserRoleScope(newScope()));
@@ -130,12 +160,23 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 	}
 	
 	@Test
-	public void shouldRefuseEveryMethodWhenUserHasNoStockManagementPrivileges() {
+	public void shouldLetUserWithNonStockPrivilegeCheckOwnPermissionsButRefuseAdminScopeMethods() {
 		loginWithOnly(PrivilegeConstants.GET_LOCATIONS);
+		
+		assertAllowed(() -> userRoleScopeService.getCurrentUserSessionInfo());
+		assertAllowed(() -> userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
+		    Collections.singletonList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE)));
+		assertAllowed(() -> userRoleScopeService.getCurrentUserRecordPrivilegeFilters(location, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		
 		assertRefused(() -> userRoleScopeService.getUserRoleScope(scope.getId()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopeByUuid(scope.getUuid()));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build()));
+		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build(), 0, 1));
 		assertRefused(() -> userRoleScopeService.getUserRoleScopeCount(UserRoleScopeSearch.builder().build()));
 		assertRefused(() -> userRoleScopeService.saveUserRoleScope(newScope()));
 		assertRefused(() -> userRoleScopeService.voidUserRoleScope(scope, "Closing"));
@@ -145,10 +186,38 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
 		    Collections.singletonList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE)));
-		assertRefused(() -> userRoleScopeService.getRecordPrivilegeFilters(targetUser, location, StockOperationType.RECEIPT,
-		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertRefused(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
 		    Collections.singletonList(targetRole.getRole())));
+	}
+	
+	@Test
+	public void shouldRefuseEveryMethodWhenNotAuthenticated() {
+		Context.logout();
+		
+		assertRefused(() -> userRoleScopeService.getUserRoleScope(scope.getId()));
+		assertRefused(() -> userRoleScopeService.getUserRoleScopeByUuid(scope.getUuid()));
+		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build()));
+		assertRefused(() -> userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build(), 0, 1));
+		assertRefused(() -> userRoleScopeService.getUserRoleScopeCount(UserRoleScopeSearch.builder().build()));
+		assertRefused(() -> userRoleScopeService.saveUserRoleScope(newScope()));
+		assertRefused(() -> userRoleScopeService.voidUserRoleScope(scope, "Closing"));
+		assertRefused(() -> userRoleScopeService.userHasStockManagementPrivilege(targetUser, location,
+		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
+		    Collections.singletonList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE)));
+		assertRefused(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
+		    Collections.singletonList(targetRole.getRole())));
+		assertRefused(() -> userRoleScopeService.getCurrentUserSessionInfo());
+		assertRefused(() -> userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertRefused(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertRefused(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
+		    Collections.singletonList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE)));
+		assertRefused(() -> userRoleScopeService.getCurrentUserRecordPrivilegeFilters(location, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 	}
 	
 	private UserRoleScope newScope() {

@@ -38,9 +38,11 @@ import org.openmrs.api.LocationService;
 import org.openmrs.api.UserService;
 import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
+import org.openmrs.util.PrivilegeConstants;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
+import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
@@ -127,6 +129,14 @@ public class UserRoleScopeServiceTest extends BaseModuleContextSensitiveTest {
 		
 		assertTrue(voided.getVoided());
 		assertEquals("Role rotated", voided.getVoidReason());
+		assertNotNull(voided.getVoidedBy());
+		assertNotNull(voided.getDateVoided());
+		UserRoleScope reloadedVoided = userRoleScopeService.getUserRoleScope(saved.getId());
+		assertTrue(reloadedVoided.getVoided());
+		assertTrue(reloadedVoided.getUserRoleScopeLocations().stream()
+		        .allMatch(l -> Boolean.TRUE.equals(l.getVoided()) && l.getVoidedBy() != null && l.getDateVoided() != null));
+		assertTrue(reloadedVoided.getUserRoleScopeOperationTypes().stream()
+		        .allMatch(o -> Boolean.TRUE.equals(o.getVoided()) && o.getVoidedBy() != null && o.getDateVoided() != null));
 		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(clerkUser, grandchildLocation,
 		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertFalse(userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().user(clerkUser).build()).stream()
@@ -149,7 +159,7 @@ public class UserRoleScopeServiceTest extends BaseModuleContextSensitiveTest {
 		UserRoleScope own = grantScope(clerkUser, managerRole, grandchildLocation, false, StockOperationType.ADJUSTMENT);
 		Context.authenticate(clerkUser.getUsername(), PASSWORD);
 		String expectedMessage = Context.getMessageSourceService()
-		        .getMessage("stockmanagement.userrolescopes.userUuid.selfupdate");
+		        .getMessage("stockmanagement.userrolescopes.useruuid.selfupdate");
 		
 		StockManagementException createEx = assertThrows(StockManagementException.class,
 		    () -> grantScope(clerkUser, managerRole, parentLocation, true, StockOperationType.ADJUSTMENT));
@@ -173,7 +183,7 @@ public class UserRoleScopeServiceTest extends BaseModuleContextSensitiveTest {
 		Context.flushSession();
 		
 		assertEquals(2L, userRoleScopeService.getUserRoleScopeCount(UserRoleScopeSearch.builder().build()));
-		assertEquals(1, userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().limit(1).build()).size());
+		assertEquals(1, userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().build(), 0, 1).size());
 		assertEquals(Collections.singletonList(second.getUuid()),
 		    userRoleScopeService
 		            .getUserRoleScopes(UserRoleScopeSearch.builder().location(childLocation)
@@ -351,7 +361,7 @@ public class UserRoleScopeServiceTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void getPrivilegeScopesAndRecordFilters_shouldFlattenAcrossHierarchyAndFilterToStockPrivileges() {
+	public void getPrivilegeScopesAndCurrentUserFilters_shouldFlattenAcrossHierarchyAndRespectPrivilegeFilters() {
 		User user = createTestUser("flatten_user_" + UUID.randomUUID().toString().substring(0, 6), managerRole);
 		grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT);
 		
@@ -360,9 +370,16 @@ public class UserRoleScopeServiceTest extends BaseModuleContextSensitiveTest {
 		assertFalse(childScopes.isEmpty());
 		assertTrue(childScopes.stream().anyMatch(s -> childLocation.getUuid().equals(s.getLocationUuid())));
 		
-		// Null filters return flattened scopes across descendants, restricted to Privileges.ALL (never GET_LOCATIONS etc.)
+		// Explicit privilege filters remain restricted to Privileges.ALL (never GET_LOCATIONS etc.)
+		HashSet<PrivilegeScope> explicitFilteredScopes = userRoleScopeService.getPrivilegeScopes(user, null, null,
+		    Arrays.asList(PrivilegeConstants.GET_LOCATIONS, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
+		assertFalse(explicitFilteredScopes.isEmpty());
+		assertTrue(explicitFilteredScopes.stream()
+		        .allMatch(s -> Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS.equals(s.getPrivilege())));
+		assertTrue(explicitFilteredScopes.stream().allMatch(s -> s.getRole() == null));
+		
+		// Null filters return flattened scopes across descendants for session info
 		HashSet<PrivilegeScope> allScopes = userRoleScopeService.getPrivilegeScopes(user, null, null, (List<String>) null);
-		assertTrue(allScopes.stream().allMatch(s -> Privileges.ALL.contains(s.getPrivilege())));
 		assertTrue(allScopes.stream().allMatch(s -> s.getRole() == null));
 		assertTrue(allScopes.stream()
 		        .anyMatch(s -> parentLocation.getUuid().equals(s.getLocationUuid())
@@ -375,13 +392,27 @@ public class UserRoleScopeServiceTest extends BaseModuleContextSensitiveTest {
 		        && Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_APPROVE.equals(s.getPrivilege()) && s.getIsPermanent()));
 		assertFalse(allScopes.stream().anyMatch(s -> StockOperationType.STOCK_ISSUE == s.getStockOperationType()));
 		
-		HashSet<RecordPrivilegeFilter> filters = userRoleScopeService.getRecordPrivilegeFilters(user, null, null,
+		Context.authenticate(user.getUsername(), PASSWORD);
+		
+		SessionInfo sessionInfo = userRoleScopeService.getCurrentUserSessionInfo();
+		assertNotNull(sessionInfo.getPrivileges());
+		assertEquals(allScopes, sessionInfo.getPrivileges());
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_REPORTS_MUTATE));
+		
+		HashSet<PrivilegeScope> currentUserExplicitScopes = userRoleScopeService.getCurrentUserPrivilegeScopes(null, null,
+		    Arrays.asList(PrivilegeConstants.GET_LOCATIONS, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
+		assertEquals(explicitFilteredScopes, currentUserExplicitScopes);
+		
+		HashSet<RecordPrivilegeFilter> filters = userRoleScopeService.getCurrentUserRecordPrivilegeFilters(null, null,
 		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS);
 		assertEquals(3, filters.size());
 		assertTrue(filters.stream().anyMatch(f -> f.getLocationId().equals(grandchildLocation.getId())
 		        && f.getOperationType() == StockOperationType.RECEIPT));
 		assertTrue(userRoleScopeService
-		        .getRecordPrivilegeFilters(user, null, null, Privileges.TASK_STOCKMANAGEMENT_REPORTS_MUTATE).isEmpty());
+		        .getCurrentUserRecordPrivilegeFilters(null, null, Privileges.TASK_STOCKMANAGEMENT_REPORTS_MUTATE).isEmpty());
 	}
 	
 	@Test
@@ -423,6 +454,10 @@ public class UserRoleScopeServiceTest extends BaseModuleContextSensitiveTest {
 		retire(childLocation);
 		assertFalse(
 		    userRoleScopeService.getActiveUsersAssignedForScope(childLocation.getId(), roles).contains(activeChild.getId()));
+		assertTrue(userRoleScopeService.getActiveUsersAssignedForScope(null, roles).isEmpty());
+		assertTrue(userRoleScopeService.getActiveUsersAssignedForScope(childLocation.getId(), null).isEmpty());
+		assertTrue(
+		    userRoleScopeService.getActiveUsersAssignedForScope(childLocation.getId(), Collections.emptyList()).isEmpty());
 		assertNotNull(directScope);
 	}
 	

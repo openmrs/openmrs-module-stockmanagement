@@ -35,7 +35,6 @@ import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.query.Query;
 import org.openmrs.Location;
-import org.openmrs.Person;
 import org.openmrs.PersonName;
 import org.openmrs.Role;
 import org.openmrs.User;
@@ -72,7 +71,13 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 	
 	@Override
 	public List<UserRoleScope> getUserRoleScopes(@NonNull UserRoleScopeSearch search) {
-		if (search.getLimit() != null && search.getLimit() <= 0) {
+		return getUserRoleScopes(search, null, null);
+	}
+	
+	@Override
+	public List<UserRoleScope> getUserRoleScopes(@NonNull UserRoleScopeSearch search, Integer firstResult,
+	        Integer maxResults) {
+		if (maxResults != null && maxResults <= 0) {
 			return Collections.emptyList();
 		}
 		Session session = sessionFactory.getCurrentSession();
@@ -84,11 +89,11 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 		query.where(predicates.toArray(new Predicate[0])).orderBy(cb.desc(root.get("dateCreated")), cb.desc(root.get("id")));
 		
 		Query<UserRoleScope> hibernateQuery = session.createQuery(query);
-		if (search.getStartIndex() != null && search.getStartIndex() > 0) {
-			hibernateQuery.setFirstResult(search.getStartIndex());
+		if (firstResult != null && firstResult > 0) {
+			hibernateQuery.setFirstResult(firstResult);
 		}
-		if (search.getLimit() != null) {
-			hibernateQuery.setMaxResults(search.getLimit());
+		if (maxResults != null) {
+			hibernateQuery.setMaxResults(maxResults);
 		}
 		
 		List<UserRoleScope> scopes = hibernateQuery.getResultList();
@@ -107,7 +112,8 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 		
 		List<Predicate> predicates = buildPredicates(cb, query, root, search);
 		query.select(cb.count(root)).where(predicates.toArray(new Predicate[0]));
-		return session.createQuery(query).getSingleResult();
+		Long count = session.createQuery(query).getSingleResult();
+		return count == null ? 0L : count;
 	}
 	
 	@Override
@@ -117,9 +123,9 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 	}
 	
 	@Override
-	public List<PrivilegeScope> getFlattenedUserRoleScopesByUser(@NonNull User user, @NonNull Set<Role> roles,
-	        Location location, StockOperationType stockOperationType) {
-		if (roles.isEmpty()) {
+	public List<PrivilegeScope> getFlattenedUserRoleScopesByUser(User user, Set<Role> roles, Location location,
+	        StockOperationType stockOperationType) {
+		if (user == null || roles == null || roles.isEmpty()) {
 			return Collections.emptyList();
 		}
 		List<PrivilegeScope> result = getDescendantPrivilegeScopes(user, roles, location, stockOperationType);
@@ -235,8 +241,8 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 	}
 	
 	@Override
-	public List<Integer> getActiveUsersAssignedForScope(@NonNull Integer locationId, @NonNull List<String> roles) {
-		if (roles.isEmpty()) {
+	public List<Integer> getActiveUsersAssignedForScope(Integer locationId, List<String> roles) {
+		if (locationId == null || roles == null || roles.isEmpty()) {
 			return Collections.emptyList();
 		}
 		Session session = sessionFactory.getCurrentSession();
@@ -279,8 +285,8 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 	}
 	
 	@Override
-	public Map<String, Integer> getLocationIdsByUuids(@NonNull Collection<String> locationUuids) {
-		if (locationUuids.isEmpty()) {
+	public Map<String, Integer> getLocationIdsByUuids(Collection<String> locationUuids) {
+		if (locationUuids == null || locationUuids.isEmpty()) {
 			return Collections.emptyMap();
 		}
 		List<Object[]> rows = sessionFactory.getCurrentSession()
@@ -310,7 +316,7 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 		}
 		if (StringUtils.isNotBlank(search.getQuery())) {
 			Join<UserRoleScope, User> userJoin = root.join("user");
-			String normalized = search.getQuery().replace(",", " ").trim();
+			String normalized = search.getQuery().replace(", ", " ").trim();
 			for (String rawToken : normalized.split("\\s+")) {
 				if (rawToken.isEmpty()) {
 					continue;
@@ -318,15 +324,13 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 				String prefix = rawToken.toLowerCase().replaceAll("[!%_]", "!$0") + "%";
 				
 				Subquery<Integer> nameSubquery = query.subquery(Integer.class);
-				Root<Person> personRoot = nameSubquery.from(Person.class);
-				Join<Person, PersonName> nameJoin = personRoot.join("names");
-				nameSubquery.select(personRoot.get("personId")).where(
-				    cb.equal(personRoot.get("personId"), userJoin.get("person").get("personId")),
-				    cb.isFalse(nameJoin.get("voided")),
-				    cb.or(cb.like(cb.lower(nameJoin.get("givenName")), prefix, '!'),
-				        cb.like(cb.lower(nameJoin.get("middleName")), prefix, '!'),
-				        cb.like(cb.lower(nameJoin.get("familyName")), prefix, '!'),
-				        cb.like(cb.lower(nameJoin.get("familyName2")), prefix, '!')));
+				Root<PersonName> pn = nameSubquery.from(PersonName.class);
+				nameSubquery.select(cb.literal(1)).where(cb.equal(pn.get("person"), userJoin.get("person")),
+				    cb.isFalse(pn.get("voided")),
+				    cb.or(cb.like(cb.lower(pn.get("givenName")), prefix, '!'),
+				        cb.like(cb.lower(pn.get("middleName")), prefix, '!'),
+				        cb.like(cb.lower(pn.get("familyName")), prefix, '!'),
+				        cb.like(cb.lower(pn.get("familyName2")), prefix, '!')));
 				
 				predicates.add(cb.or(cb.like(cb.lower(userJoin.get("username")), prefix, '!'),
 				    cb.like(cb.lower(userJoin.get("systemId")), prefix, '!'), cb.exists(nameSubquery)));
