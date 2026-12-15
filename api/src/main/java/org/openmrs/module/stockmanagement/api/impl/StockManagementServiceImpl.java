@@ -898,9 +898,10 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 			return new Result<>(new ArrayList<>(), 0);
 		}
 		
-		Map<Integer, List<StockItemDTO>> stockItems = findStockItems(
-		    stockOperationItems.getData().stream().map(p -> p.getStockItemId()).distinct().collect(Collectors.toList()))
-		        .stream().collect(Collectors.groupingBy(StockItemDTO::getId));
+		List<Integer> operationStockItemIds = stockOperationItems.getData().stream().map(p -> p.getStockItemId()).distinct()
+		        .collect(Collectors.toList());
+		Map<Integer, List<StockItemDTO>> stockItems = findStockItems(operationStockItemIds).stream()
+		        .collect(Collectors.groupingBy(StockItemDTO::getId));
 		if (stockItems.isEmpty()) {
 			return new Result<>(new ArrayList<>(), 0);
 		}
@@ -2247,8 +2248,9 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				List<Integer> stockItemIds = result.getData().stream().map(p -> p.getStockItemId()).filter(p -> p != null)
 				        .collect(Collectors.toList());
 				if (!stockItemIds.isEmpty()) {
-					Map<Integer, List<StockItemPackagingUOMDTO>> uoms = findStockItemPackagingUOMs(stockItemIds, false,
-					    filter.dispensing()).stream()
+					List<StockItemPackagingUOMDTO> packagingUnits = findStockItemPackagingUOMs(stockItemIds, false,
+					    filter.dispensing());
+					Map<Integer, List<StockItemPackagingUOMDTO>> uoms = packagingUnits.stream()
 					        .collect(Collectors.groupingBy(StockItemPackagingUOMDTO::getStockItemId));
 					if (!uoms.isEmpty()) {
 						
