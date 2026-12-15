@@ -31,6 +31,7 @@
         <property name="target">
             <bean class="org.openmrs.module.stockmanagement.api.impl.StockManagementServiceImpl">
                 <property name="stockSourceDAO" ref="stockmanagement.StockSourceDAO" />
+                <property name="userRoleScopeService" ref="stockmanagement.UserRoleScopeService" />
                 <property name="dao">
                     <bean class="${project.parent.groupId}.${project.parent.artifactId}.api.dao.StockManagementDao">
                         <property name="sessionFactory">
@@ -52,6 +53,23 @@
     <bean id="stockmanagement.StockSourceDAO"
             class="org.openmrs.module.stockmanagement.api.db.hibernate.HibernateStockSourceDAO">
         <constructor-arg ref="sessionFactory" />
+    </bean>
+
+    <bean id="stockmanagement.UserRoleScopeDAO"
+            class="org.openmrs.module.stockmanagement.api.db.hibernate.HibernateUserRoleScopeDAO">
+        <constructor-arg ref="sessionFactory" />
+    </bean>
+
+    <bean id="stockmanagement.UserRoleScopeService"
+            class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
+        <property name="transactionManager" ref="transactionManager" />
+        <property name="target">
+            <bean class="org.openmrs.module.stockmanagement.api.impl.UserRoleScopeServiceImpl">
+                <constructor-arg ref="stockmanagement.UserRoleScopeDAO" />
+            </bean>
+        </property>
+        <property name="preInterceptors" ref="serviceInterceptors" />
+        <property name="transactionAttributeSource" ref="transactionAttributeSource" />
     </bean>
 
     <bean id="stockmanagement.StockSourceService"
@@ -83,6 +101,15 @@
             <list>
                 <value>org.openmrs.module.stockmanagement.api.StockSourceService</value>
                 <ref bean="stockmanagement.StockSourceService" />
+            </list>
+        </property>
+    </bean>
+
+    <bean parent="serviceContext">
+        <property name="moduleService">
+            <list>
+                <value>org.openmrs.module.stockmanagement.api.UserRoleScopeService</value>
+                <ref bean="stockmanagement.UserRoleScopeService" />
             </list>
         </property>
     </bean>

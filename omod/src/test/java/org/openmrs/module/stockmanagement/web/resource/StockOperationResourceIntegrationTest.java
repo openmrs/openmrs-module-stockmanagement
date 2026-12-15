@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
@@ -33,6 +34,7 @@ import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
+import org.openmrs.module.stockmanagement.api.db.UserRoleScopeDAO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationItemDTO;
 import org.openmrs.module.stockmanagement.api.model.LocationType;
@@ -61,6 +63,9 @@ public class StockOperationResourceIntegrationTest extends BaseModuleWebContextS
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
+	
+	@Autowired
+	private UserRoleScopeDAO userRoleScopeDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -131,8 +136,6 @@ public class StockOperationResourceIntegrationTest extends BaseModuleWebContextS
 		scope.setVoided(false);
 		scope.setCreator(user);
 		scope.setDateCreated(new Date());
-		dao().saveUserRoleScope(scope);
-		
 		UserRoleScopeLocation scopeLocation = new UserRoleScopeLocation();
 		scopeLocation.setUserRoleScope(scope);
 		scopeLocation.setLocation(location);
@@ -140,7 +143,7 @@ public class StockOperationResourceIntegrationTest extends BaseModuleWebContextS
 		scopeLocation.setVoided(false);
 		scopeLocation.setCreator(user);
 		scopeLocation.setDateCreated(new Date());
-		dao().saveUserRoleScopeLocation(scopeLocation);
+		scope.setUserRoleScopeLocations(Collections.singleton(scopeLocation));
 		
 		UserRoleScopeOperationType scopeOperationType = new UserRoleScopeOperationType();
 		scopeOperationType.setUserRoleScope(scope);
@@ -148,7 +151,9 @@ public class StockOperationResourceIntegrationTest extends BaseModuleWebContextS
 		scopeOperationType.setVoided(false);
 		scopeOperationType.setCreator(user);
 		scopeOperationType.setDateCreated(new Date());
-		dao().saveUserRoleScopeOperationType(scopeOperationType);
+		scope.setUserRoleScopeOperationTypes(Collections.singleton(scopeOperationType));
+		
+		userRoleScopeDAO.saveUserRoleScope(scope);
 	}
 	
 	/**

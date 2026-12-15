@@ -23,10 +23,8 @@ import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
-import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
@@ -51,8 +49,6 @@ import org.openmrs.module.stockmanagement.api.dto.StockRuleCurrentQuantity;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleNotificationUser;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
-import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.DispensingLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.PrescriptionLineFilter;
@@ -73,9 +69,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockRule;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
-import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.module.stockmanagement.api.reporting.Report;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.transaction.annotation.Transactional;
@@ -105,10 +98,6 @@ public interface StockManagementService extends OpenmrsService {
 	
 	@Transactional(readOnly = true)
 	List<PartyDTO> getMainPharmacyPartyList();
-	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
-	Result<UserRoleScopeDTO> findUserRoleScopes(UserRoleScopeSearchFilter filter);
 	
 	@Transactional(readOnly = true)
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)
@@ -141,41 +130,6 @@ public interface StockManagementService extends OpenmrsService {
 	@Transactional(readOnly = true)
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONTYPE)
 	List<StockOperationType> getAllStockOperationTypes();
-	
-	@Transactional(readOnly = true)
-	UserRoleScopeOperationType getUserRoleScopeOperationTypeByUuid(String uuid);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE)
-	void voidUserRoleScopes(List<String> userRoleScopeIds, String reason);
-	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
-	UserRoleScope getUserRoleScopeByUuid(String uuid);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE)
-	UserRoleScope saveUserRoleScope(UserRoleScope userRoleScope);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE)
-	UserRoleScope saveUserRoleScope(UserRoleScopeDTO userRoleScopeDTO);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE)
-	UserRoleScopeLocation saveUserRoleScopeLocation(UserRoleScopeLocation userRoleScopeLocation);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE)
-	UserRoleScopeOperationType saveUserRoleScopeOperationType(UserRoleScopeOperationType userRoleScopeOperationType);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE)
-	void voidUserRoleScopeLocations(List<String> userRoleScopeLocationIds, String reason, int voidedBy);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE)
-	void voidUserRoleScopeOperationTypes(List<String> userRoleScopeOperationTypeIds, String reason, int voidedBy);
 	
 	@Transactional(readOnly = true)
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
@@ -278,9 +232,6 @@ public interface StockManagementService extends OpenmrsService {
 	List<PartyDTO> getAllParties();
 	
 	@Transactional(readOnly = true)
-	SessionInfo getCurrentUserSessionInfo();
-	
-	@Transactional(readOnly = true)
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
 	Result<StockItemPackagingUOMDTO> findStockItemPackagingUOMs(StockItemPackagingUOMSearchFilter filter);
 	
@@ -291,18 +242,6 @@ public interface StockManagementService extends OpenmrsService {
 	@Transactional
 	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)
 	StockItemPackagingUOM saveStockItemPackagingUOM(StockItemPackagingUOM stockItemPackagingUOM);
-	
-	@Transactional(readOnly = true)
-	boolean userHasStockManagementPrivilege(User user, Location location, StockOperationType stockOperationType,
-	        String stockManagementPrivilege);
-	
-	@Transactional(readOnly = true)
-	HashSet<PrivilegeScope> getPrivilegeScopes(User user, Location location, StockOperationType stockOperationType,
-	        String stockManagementPrivilege);
-	
-	@Transactional(readOnly = true)
-	HashSet<PrivilegeScope> getPrivilegeScopes(User user, Location location, StockOperationType stockOperationType,
-	        List<String> stockManagementPrivileges);
 	
 	@Transactional(readOnly = true)
 	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS,
@@ -444,9 +383,6 @@ public interface StockManagementService extends OpenmrsService {
 	
 	@Transactional(readOnly = true)
 	List<StockRuleNotificationUser> getDueStockRules(Integer lastStockRuleId, int limit);
-	
-	@Transactional(readOnly = true)
-	List<Integer> getActiveUsersAssignedForScope(Integer locationId, List<String> roles);
 	
 	@Transactional
 	void updateStockBatchExpiryNotificationDate(Collection<Integer> stockBatchIds, Date notificationDate);

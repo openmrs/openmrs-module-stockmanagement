@@ -13,6 +13,7 @@ import org.openmrs.Location;
 import org.openmrs.Role;
 import org.openmrs.User;
 
+import javax.persistence.CascadeType;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.FetchType;
@@ -31,7 +32,7 @@ import java.util.Set;
 /**
  * The persistent class for the stockmgmt_user_role_scope database table.
  */
-@Entity(name = "stockmanagement.UserRoleScope")
+@Entity
 @Table(name = "stockmgmt_user_role_scope")
 public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData implements Serializable {
 	
@@ -60,10 +61,10 @@ public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData impleme
 	@Column(name = "enabled")
 	private boolean enabled;
 	
-	@OneToMany(mappedBy = "userRoleScope")
+	@OneToMany(mappedBy = "userRoleScope", cascade = CascadeType.ALL)
 	private Set<UserRoleScopeLocation> userRoleScopeLocations;
 	
-	@OneToMany(mappedBy = "userRoleScope")
+	@OneToMany(mappedBy = "userRoleScope", cascade = CascadeType.ALL)
 	private Set<UserRoleScopeOperationType> userRoleScopeOperationTypes;
 	
 	public UserRoleScope() {

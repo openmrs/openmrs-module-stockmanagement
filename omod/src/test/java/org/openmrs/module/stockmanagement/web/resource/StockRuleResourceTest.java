@@ -23,7 +23,7 @@ import java.util.HashSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.api.ValidationException;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
 import org.openmrs.web.test.jupiter.BaseModuleWebContextSensitiveTest;
@@ -48,10 +48,10 @@ public class StockRuleResourceTest extends BaseModuleWebContextSensitiveTest {
 	
 	@Test
 	public void getPermission_shouldUseTheRoleScopesOfTheCurrentRequest() {
-		StockManagementService service = mock(StockManagementService.class);
-		resource.setStockManagementService(service);
+		UserRoleScopeService service = mock(UserRoleScopeService.class);
+		resource.setUserRoleScopeService(service);
 		// the first user can edit rules at location-a only, the next one at location-b
-		when(service.getPrivilegeScopes(any(), any(), any(), anyList())).thenReturn(scopesAt("location-a"))
+		when(service.getCurrentUserPrivilegeScopes(any(), any(), anyList())).thenReturn(scopesAt("location-a"))
 		        .thenReturn(scopesAt("location-b"));
 		StockRuleDTO rule = new StockRuleDTO();
 		rule.setLocationUuid("location-b");
