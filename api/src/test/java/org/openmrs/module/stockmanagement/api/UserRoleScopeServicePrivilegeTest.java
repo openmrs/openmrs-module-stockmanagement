@@ -83,12 +83,6 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		assertAllowed(() -> userRoleScopeService.countUserRoleScopes(UserRoleScopeSearch.builder().build()));
 		assertAllowed(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
 		    Collections.singletonList("Provider")));
-		assertAllowed(() -> userRoleScopeService.userHasStockManagementPrivilege(scopedUser, location,
-		    StockOperationType.RECEIPT, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertAllowed(() -> userRoleScopeService.getPrivilegeScopes(scopedUser, location, StockOperationType.RECEIPT,
-		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertAllowed(() -> userRoleScopeService.getPrivilegeScopes(scopedUser, location, StockOperationType.RECEIPT,
-		    Collections.singletonList(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)));
 		assertAllowed(() -> userRoleScopeService.getCurrentUserSessionInfo());
 		assertAllowed(() -> userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
 		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
@@ -116,12 +110,6 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		assertRefused(() -> userRoleScopeService.countUserRoleScopes(UserRoleScopeSearch.builder().build()));
 		assertRefused(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
 		    Collections.singletonList("Provider")));
-		assertRefused(() -> userRoleScopeService.userHasStockManagementPrivilege(scopedUser, location,
-		    StockOperationType.RECEIPT, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(scopedUser, location, StockOperationType.RECEIPT,
-		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(scopedUser, location, StockOperationType.RECEIPT,
-		    Collections.singletonList(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)));
 	}
 	
 	@Test
@@ -147,12 +135,6 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		assertRefused(() -> userRoleScopeService.voidUserRoleScope(scope, "Revoked"));
 		assertRefused(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
 		    Collections.singletonList("Provider")));
-		assertRefused(() -> userRoleScopeService.userHasStockManagementPrivilege(scopedUser, location,
-		    StockOperationType.RECEIPT, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(scopedUser, location, StockOperationType.RECEIPT,
-		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(scopedUser, location, StockOperationType.RECEIPT,
-		    Collections.singletonList(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)));
 	}
 	
 	@Test
@@ -168,12 +150,6 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		assertRefused(() -> userRoleScopeService.voidUserRoleScope(scope, "Revoked"));
 		assertRefused(() -> userRoleScopeService.getActiveUsersAssignedForScope(location.getId(),
 		    Collections.singletonList("Provider")));
-		assertRefused(() -> userRoleScopeService.userHasStockManagementPrivilege(scopedUser, location,
-		    StockOperationType.RECEIPT, Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(scopedUser, location, StockOperationType.RECEIPT,
-		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertRefused(() -> userRoleScopeService.getPrivilegeScopes(scopedUser, location, StockOperationType.RECEIPT,
-		    Collections.singletonList(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)));
 		assertRefused(() -> userRoleScopeService.getCurrentUserSessionInfo());
 		assertRefused(() -> userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
 		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));

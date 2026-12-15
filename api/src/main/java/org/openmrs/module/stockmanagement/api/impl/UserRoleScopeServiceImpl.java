@@ -116,29 +116,6 @@ public class UserRoleScopeServiceImpl extends BaseOpenmrsService implements User
 	
 	@Override
 	@Transactional(readOnly = true)
-	public boolean userHasStockManagementPrivilege(User user, Location location, StockOperationType stockOperationType,
-	        String stockManagementPrivilege) {
-		return !getPrivilegeScopesInternal(user, location, stockOperationType,
-		    stockManagementPrivilege == null ? null : Collections.singletonList(stockManagementPrivilege)).isEmpty();
-	}
-	
-	@Override
-	@Transactional(readOnly = true)
-	public HashSet<PrivilegeScope> getPrivilegeScopes(User user, Location location, StockOperationType stockOperationType,
-	        String stockManagementPrivilege) {
-		return getPrivilegeScopesInternal(user, location, stockOperationType,
-		    stockManagementPrivilege == null ? null : Collections.singletonList(stockManagementPrivilege));
-	}
-	
-	@Override
-	@Transactional(readOnly = true)
-	public HashSet<PrivilegeScope> getPrivilegeScopes(User user, Location location, StockOperationType stockOperationType,
-	        List<String> stockManagementPrivileges) {
-		return getPrivilegeScopesInternal(user, location, stockOperationType, stockManagementPrivileges);
-	}
-	
-	@Override
-	@Transactional(readOnly = true)
 	public SessionInfo getCurrentUserSessionInfo() {
 		SessionInfo sessionInfo = new SessionInfo();
 		sessionInfo.setPrivileges(getPrivilegeScopesInternal(Context.getAuthenticatedUser(), null, null, null));

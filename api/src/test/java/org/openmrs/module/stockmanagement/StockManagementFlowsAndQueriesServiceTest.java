@@ -88,8 +88,8 @@ import org.openmrs.util.OpenmrsUtil;
  * dispatch, complete, reject, return, cancel). 2. Permission checks including access granted
  * through a parent location hierarchy. 3. The three queries rewritten later: - users assigned to a
  * scope (getActiveUsersAssignedForScope) - user's flattened privilege scopes
- * (getFlattenedUserRoleScopesByUser / userHasStockManagementPrivilege) - stock balances including
- * child locations (setStockItemCurrentBalanceWithDescendants)
+ * (getFlattenedUserRoleScopesByUser / currentUserHasStockManagementPrivilege) - stock balances
+ * including child locations (setStockItemCurrentBalanceWithDescendants)
  */
 public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContextSensitiveTest {
 	
@@ -347,6 +347,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		User user = createTestUser("perm_nullbound_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		UserRoleScope descScope = grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT);
 		UserRoleScope directScope = grantScope(user, managerRole, childLocation, false, StockOperationType.RECEIPT);
+		Context.authenticate(user.getUsername(), "TestPassword123!");
 		Date today = OpenmrsUtil.firstSecondOfDay(new Date());
 		Date[][] invalidWindows = new Date[][] { { today, null }, { null, today },
 		        { DateUtils.addDays(today, 1), DateUtils.addDays(today, -1) } };
@@ -357,77 +358,83 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 				scope.setActiveTo(window[1]);
 			}
 			Context.flushSession();
-			assertFalse(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
-			    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+			assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation,
+			    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 			assertFalse(
 			    userRoleScopeService.getActiveUsersAssignedForScope(childLocation.getId(), roles).contains(user.getId()));
 		}
 	}
 	
 	// ---------------------------------------------------------------------------------------------
-	// Query 2: Flattened privilege scopes and permission checks (userHasStockManagementPrivilege)
+	// Query 2: Flattened privilege scopes and permission checks (currentUserHasStockManagementPrivilege)
 	// ---------------------------------------------------------------------------------------------
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldGrantPermissionThroughParentLocationWhenDescendantsEnabled() {
+	public void currentUserHasStockManagementPrivilege_shouldGrantPermissionThroughParentLocationWhenDescendantsEnabled() {
 		User user = createTestUser("perm_user_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT);
+		Context.authenticate(user.getUsername(), "TestPassword123!");
 		
 		// Parent location check
-		boolean hasParent = userRoleScopeService.userHasStockManagementPrivilege(user, parentLocation,
+		boolean hasParent = userRoleScopeService.currentUserHasStockManagementPrivilege(parentLocation,
 		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
 		assertTrue(hasParent, "User should have privilege at parent location");
 		
 		// Child location check -> inherited through parent
-		boolean hasChild = userRoleScopeService.userHasStockManagementPrivilege(user, childLocation,
+		boolean hasChild = userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation,
 		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
 		assertTrue(hasChild, "User should have privilege at child location inherited from parent");
 		
 		// Grandchild location check -> inherited through parent
-		boolean hasGrandchild = userRoleScopeService.userHasStockManagementPrivilege(user, grandchildLocation,
+		boolean hasGrandchild = userRoleScopeService.currentUserHasStockManagementPrivilege(grandchildLocation,
 		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
 		assertTrue(hasGrandchild, "User should have privilege at grandchild location inherited from parent");
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldDenyPermissionToChildLocationsWhenDescendantsDisabled() {
+	public void currentUserHasStockManagementPrivilege_shouldDenyPermissionToChildLocationsWhenDescendantsDisabled() {
 		User user = createTestUser("perm_nodesc_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		grantScope(user, managerRole, parentLocation, false, StockOperationType.RECEIPT);
+		Context.authenticate(user.getUsername(), "TestPassword123!");
 		
-		boolean hasParent = userRoleScopeService.userHasStockManagementPrivilege(user, parentLocation,
+		boolean hasParent = userRoleScopeService.currentUserHasStockManagementPrivilege(parentLocation,
 		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
 		assertTrue(hasParent, "User should have privilege at parent location");
 		
-		boolean hasChild = userRoleScopeService.userHasStockManagementPrivilege(user, childLocation,
+		boolean hasChild = userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation,
 		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
 		assertFalse(hasChild, "User should NOT have privilege at child location when descendants disabled");
 		
-		boolean hasGrandchild = userRoleScopeService.userHasStockManagementPrivilege(user, grandchildLocation,
+		boolean hasGrandchild = userRoleScopeService.currentUserHasStockManagementPrivilege(grandchildLocation,
 		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
 		assertFalse(hasGrandchild, "User should NOT have privilege at grandchild location when descendants disabled");
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldDenyPermissionOnceTheScopesAreVoided() {
+	public void currentUserHasStockManagementPrivilege_shouldDenyPermissionOnceTheScopesAreVoided() {
 		User user = createTestUser("perm_void_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		UserRoleScope inherited = grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT);
 		UserRoleScope direct = grantScope(user, managerRole, childLocation, false, StockOperationType.RECEIPT);
-		assertTrue(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
+		Context.authenticate(user.getUsername(), "TestPassword123!");
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		Context.authenticate(clerkUser.getUsername(), "TestPassword123!");
 		voidScopes(Arrays.asList(inherited.getUuid(), direct.getUuid()), "Testing");
 		Context.flushSession();
 		Context.clearSession();
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
+		Context.authenticate(user.getUsername(), "TestPassword123!");
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldDenyPermissionThroughDisabledScopes() {
+	public void currentUserHasStockManagementPrivilege_shouldDenyPermissionThroughDisabledScopes() {
 		User user = createTestUser("perm_off_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT).setEnabled(false);
 		grantScope(user, managerRole, childLocation, false, StockOperationType.RECEIPT).setEnabled(false);
 		Context.flushSession();
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
+		Context.authenticate(user.getUsername(), "TestPassword123!");
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertFalse(userRoleScopeService
 		        .getActiveUsersAssignedForScope(childLocation.getId(), Collections.singletonList(managerRole.getRole()))
@@ -435,7 +442,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldDenyPermissionThroughExpiredScopes() {
+	public void currentUserHasStockManagementPrivilege_shouldDenyPermissionThroughExpiredScopes() {
 		User user = createTestUser("perm_exp_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		for (UserRoleScope scope : Arrays.asList(
 		    grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT),
@@ -445,7 +452,8 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 			scope.setActiveTo(DateUtils.addDays(new Date(), -1));
 		}
 		Context.flushSession();
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
+		Context.authenticate(user.getUsername(), "TestPassword123!");
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertFalse(userRoleScopeService
 		        .getActiveUsersAssignedForScope(childLocation.getId(), Collections.singletonList(managerRole.getRole()))
@@ -453,7 +461,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldDenyPermissionThroughScopesNotYetActive() {
+	public void currentUserHasStockManagementPrivilege_shouldDenyPermissionThroughScopesNotYetActive() {
 		User user = createTestUser("perm_new_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		for (UserRoleScope scope : Arrays.asList(
 		    grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT),
@@ -463,7 +471,8 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 			scope.setActiveTo(DateUtils.addDays(new Date(), 10));
 		}
 		Context.flushSession();
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
+		Context.authenticate(user.getUsername(), "TestPassword123!");
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertFalse(userRoleScopeService
 		        .getActiveUsersAssignedForScope(childLocation.getId(), Collections.singletonList(managerRole.getRole()))
@@ -471,7 +480,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldAllowPermissionOnExactActiveFromAndToBoundaries() {
+	public void currentUserHasStockManagementPrivilege_shouldAllowPermissionOnExactActiveFromAndToBoundaries() {
 		User descendantUser = createTestUser("perm_desc_b_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		User directUser = createTestUser("perm_dir_b_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		UserRoleScope descendantScope = grantScope(descendantUser, managerRole, parentLocation, true,
@@ -488,31 +497,34 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 				scope.setActiveTo(window[1]);
 			}
 			Context.flushSession();
-			assertTrue(userRoleScopeService.userHasStockManagementPrivilege(descendantUser, parentLocation,
+			Context.authenticate(descendantUser.getUsername(), "TestPassword123!");
+			assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(parentLocation,
 			    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-			assertTrue(userRoleScopeService.userHasStockManagementPrivilege(descendantUser, childLocation,
-			    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+			assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
+			    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 			assertTrue(userRoleScopeService.getActiveUsersAssignedForScope(parentLocation.getId(), roles)
 			        .contains(descendantUser.getId()));
 			assertTrue(userRoleScopeService.getActiveUsersAssignedForScope(childLocation.getId(), roles)
 			        .contains(descendantUser.getId()));
-			assertTrue(userRoleScopeService.userHasStockManagementPrivilege(directUser, childLocation,
-			    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+			Context.authenticate(directUser.getUsername(), "TestPassword123!");
+			assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
+			    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 			assertTrue(userRoleScopeService.getActiveUsersAssignedForScope(childLocation.getId(), roles)
 			        .contains(directUser.getId()));
 		}
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldDenyPermissionAtALocationRemovedFromTheScopes() {
+	public void currentUserHasStockManagementPrivilege_shouldDenyPermissionAtALocationRemovedFromTheScopes() {
 		User user = createTestUser("perm_less_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		UserRoleScope inherited = grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT);
 		UserRoleScope direct = grantScope(user, managerRole, childLocation, false, StockOperationType.RECEIPT);
 		rescope(inherited, grandchildLocation, false, StockOperationType.RECEIPT);
 		rescope(direct, grandchildLocation, false, StockOperationType.RECEIPT);
-		assertTrue(userRoleScopeService.userHasStockManagementPrivilege(user, grandchildLocation, StockOperationType.RECEIPT,
-		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
+		Context.authenticate(user.getUsername(), "TestPassword123!");
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(grandchildLocation,
+		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertFalse(userRoleScopeService
 		        .getActiveUsersAssignedForScope(childLocation.getId(), Collections.singletonList(managerRole.getRole()))
@@ -520,16 +532,17 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldDenyPermissionForAnOperationTypeRemovedFromTheScopes() {
+	public void currentUserHasStockManagementPrivilege_shouldDenyPermissionForAnOperationTypeRemovedFromTheScopes() {
 		User user = createTestUser("perm_untype_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		UserRoleScope inherited = grantScope(user, managerRole, parentLocation, true, StockOperationType.STOCK_ISSUE);
 		UserRoleScope direct = grantScope(user, managerRole, childLocation, false, StockOperationType.STOCK_ISSUE);
 		rescope(inherited, parentLocation, true, StockOperationType.RECEIPT);
 		rescope(direct, childLocation, false, StockOperationType.RECEIPT);
-		assertTrue(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
+		Context.authenticate(user.getUsername(), "TestPassword123!");
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.STOCK_ISSUE,
-		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation,
+		    StockOperationType.STOCK_ISSUE, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 	}
 	
 	@Test
@@ -561,7 +574,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		assertEquals(2, refused);
 		Context.flushSession();
 		Context.clearSession();
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(clerkUser, parentLocation,
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(parentLocation,
 		    StockOperationType.ADJUSTMENT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 	}
 	
@@ -587,10 +600,11 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		assertEquals(2, refused);
 		Context.flushSession();
 		Context.clearSession();
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(target, parentLocation,
+		Context.authenticate(target.getUsername(), "TestPassword123!");
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(parentLocation,
 		    StockOperationType.STOCK_ISSUE, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertTrue(userRoleScopeService.userHasStockManagementPrivilege(target, childLocation,
-		    StockOperationType.STOCK_ISSUE, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.STOCK_ISSUE,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 	}
 	
 	private void voidScopes(List<String> uuids, String reason) {
@@ -644,55 +658,60 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldDenyPermissionForAnOperationTypeOutsideTheScopes() {
+	public void currentUserHasStockManagementPrivilege_shouldDenyPermissionForAnOperationTypeOutsideTheScopes() {
 		User user = createTestUser("perm_type_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT);
 		grantScope(user, managerRole, childLocation, false, StockOperationType.RECEIPT);
-		assertTrue(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
+		Context.authenticate(user.getUsername(), "TestPassword123!");
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.STOCK_ISSUE,
-		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation,
+		    StockOperationType.STOCK_ISSUE, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldNotGrantPermissionThroughAnotherUsersScope() {
+	public void currentUserHasStockManagementPrivilege_shouldNotGrantPermissionThroughAnotherUsersScope() {
 		User user = createTestUser("perm_mine_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		grantScope(createTestUser("perm_other_" + UUID.randomUUID().toString().substring(0, 8), managerRole), managerRole,
 		    childLocation, false, StockOperationType.RECEIPT);
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
+		Context.authenticate(user.getUsername(), "TestPassword123!");
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldNotGrantPermissionAboveTheScopedLocation() {
+	public void currentUserHasStockManagementPrivilege_shouldNotGrantPermissionAboveTheScopedLocation() {
 		User user = createTestUser("perm_up_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		grantScope(user, managerRole, childLocation, true, StockOperationType.RECEIPT);
-		assertTrue(userRoleScopeService.userHasStockManagementPrivilege(user, grandchildLocation, StockOperationType.RECEIPT,
-		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(user, parentLocation, StockOperationType.RECEIPT,
+		Context.authenticate(user.getUsername(), "TestPassword123!");
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(grandchildLocation,
+		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(parentLocation, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldStillGrantPermissionAtARetiredLocation() {
+	public void currentUserHasStockManagementPrivilege_shouldStillGrantPermissionAtARetiredLocation() {
 		User user = createTestUser("perm_ret_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT);
 		grantScope(user, managerRole, grandchildLocation, false, StockOperationType.STOCK_ISSUE);
 		retire(childLocation);
 		retire(grandchildLocation);
-		assertTrue(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
+		Context.authenticate(user.getUsername(), "TestPassword123!");
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertTrue(userRoleScopeService.userHasStockManagementPrivilege(user, grandchildLocation,
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(grandchildLocation,
 		    StockOperationType.STOCK_ISSUE, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 	}
 	
 	@Test
-	public void getPrivilegeScopes_shouldReturnFlattenedPrivilegeScopesAcrossHierarchy() {
+	public void getCurrentUserPrivilegeScopes_shouldReturnFlattenedPrivilegeScopesAcrossHierarchy() {
 		User user = createTestUser("flatten_user_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		grantScope(user, managerRole, parentLocation, true, StockOperationType.RECEIPT);
+		Context.authenticate(user.getUsername(), "TestPassword123!");
 		
 		// Check scopes at child location
-		HashSet<PrivilegeScope> scopes = userRoleScopeService.getPrivilegeScopes(user, childLocation,
+		HashSet<PrivilegeScope> scopes = userRoleScopeService.getCurrentUserPrivilegeScopes(childLocation,
 		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
 		assertNotNull(scopes);
 		assertFalse(scopes.isEmpty(), "Scopes should not be empty at child location");
@@ -745,7 +764,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldFollowTheRolesTheScopedRoleInherits() {
+	public void currentUserHasStockManagementPrivilege_shouldFollowTheRolesTheScopedRoleInherits() {
 		Role inheriting = createRoleWithPrivileges("Stock Inheriting Role", Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES);
 		inheriting.setInheritedRoles(new HashSet<>(Collections.singleton(managerRole)));
 		Context.getUserService().saveRole(inheriting);
@@ -759,9 +778,9 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		filter.setStockOperationUuid(createAndCompleteReceipt(childParty, sampleStockItem, samplePackagingUom,
 		    BigDecimal.valueOf(5), "BATCH-INHERITED").getUuid());
 		for (User user : Arrays.asList(scopedOnOwnRole, scopedOnInheritedRole)) {
-			assertTrue(userRoleScopeService.userHasStockManagementPrivilege(user, childLocation, StockOperationType.RECEIPT,
-			    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE), user.getUsername());
 			Context.authenticate(user.getUsername(), "TestPassword123!");
+			assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(childLocation, StockOperationType.RECEIPT,
+			    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE), user.getUsername());
 			assertEquals(1, stockManagementService.findStockOperations(filter).getData().size(), user.getUsername());
 		}
 	}
@@ -817,16 +836,18 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	}
 	
 	@Test
-	public void userHasStockManagementPrivilege_shouldGrantPermissionAtALocationThatHasNoPartyYet() {
+	public void currentUserHasStockManagementPrivilege_shouldGrantPermissionAtALocationThatHasNoPartyYet() {
 		Location location = saveNewLocation(childLocation);
 		User inheriting = createTestUser("perm_noparty_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		grantScope(inheriting, managerRole, parentLocation, true, StockOperationType.RECEIPT);
 		User direct = createTestUser("perm_noparty_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
 		grantScope(direct, managerRole, location, false, StockOperationType.RECEIPT);
 		
-		assertTrue(userRoleScopeService.userHasStockManagementPrivilege(inheriting, location, StockOperationType.RECEIPT,
+		Context.authenticate(inheriting.getUsername(), "TestPassword123!");
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertTrue(userRoleScopeService.userHasStockManagementPrivilege(direct, location, StockOperationType.RECEIPT,
+		Context.authenticate(direct.getUsername(), "TestPassword123!");
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertNull(stockManagementService.getPartyByLocation(location));
 	}

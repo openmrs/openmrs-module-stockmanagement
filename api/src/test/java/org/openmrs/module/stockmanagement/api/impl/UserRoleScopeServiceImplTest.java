@@ -153,7 +153,8 @@ public class UserRoleScopeServiceImplTest extends BaseModuleContextSensitiveTest
 		assertTrue(reloaded.getUserRoleScopeLocations().iterator().next().getVoided());
 		assertTrue(reloaded.getUserRoleScopeOperationTypes().iterator().next().getVoided());
 		assertTrue(userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().user(targetUser).build()).isEmpty());
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(targetUser, location, StockOperationType.RECEIPT,
+		Context.authenticate(targetUser.getUsername(), PASSWORD);
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 	}
 	
@@ -189,22 +190,28 @@ public class UserRoleScopeServiceImplTest extends BaseModuleContextSensitiveTest
 		        .saveUserRoleScope(buildCompleteScope(targetUser, stockRole, location, StockOperationType.RECEIPT));
 		Context.flushSession();
 		
-		assertFalse(userRoleScopeService.userHasStockManagementPrivilege(null, location, StockOperationType.RECEIPT,
+		// Current authenticated user (admin) has no scopes assigned
+		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertTrue(
-		    userRoleScopeService.getPrivilegeScopes(null, location, StockOperationType.RECEIPT, (String) null).isEmpty());
+		assertTrue(userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT, (String) null)
+		        .isEmpty());
+		
+		Context.authenticate(targetUser.getUsername(), PASSWORD);
+		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		assertEquals(1, userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE).size());
 		
 		// non-stock privileges are ignored when explicit privilege filtering is requested
-		assertTrue(userRoleScopeService.getPrivilegeScopes(targetUser, location, StockOperationType.RECEIPT,
+		assertTrue(userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
 		    Collections.singletonList("Stock Custom NonStock Constant Privilege")).isEmpty());
 		
-		HashSet<PrivilegeScope> filtered = userRoleScopeService.getPrivilegeScopes(targetUser, location,
+		HashSet<PrivilegeScope> filtered = userRoleScopeService.getCurrentUserPrivilegeScopes(location,
 		    StockOperationType.RECEIPT, Arrays.asList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE,
 		        "Stock Custom NonStock Constant Privilege"));
 		assertEquals(1, filtered.size());
 		assertEquals(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE, filtered.iterator().next().getPrivilege());
 		
-		Context.authenticate(targetUser.getUsername(), PASSWORD);
 		SessionInfo session = userRoleScopeService.getCurrentUserSessionInfo();
 		assertTrue(session.getPrivileges().stream()
 		        .anyMatch(p -> "Stock Custom NonStock Constant Privilege".equals(p.getPrivilege())));

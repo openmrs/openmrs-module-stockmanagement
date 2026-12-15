@@ -14,7 +14,6 @@ import java.util.List;
 
 import lombok.NonNull;
 import org.openmrs.Location;
-import org.openmrs.User;
 import org.openmrs.annotation.Authorized;
 import org.openmrs.api.OpenmrsService;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
@@ -76,28 +75,6 @@ public interface UserRoleScopeService extends OpenmrsService {
 	 */
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
 	List<Integer> getActiveUsersAssignedForScope(Integer locationId, List<String> roles);
-	
-	/**
-	 * @return true if the specified user holds the given privilege scoped at the location and operation
-	 *         type
-	 */
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
-	boolean userHasStockManagementPrivilege(User user, Location location, StockOperationType stockOperationType,
-	        String stockManagementPrivilege);
-	
-	/**
-	 * @return the matching privilege scopes for the specified user
-	 */
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
-	HashSet<PrivilegeScope> getPrivilegeScopes(User user, Location location, StockOperationType stockOperationType,
-	        String stockManagementPrivilege);
-	
-	/**
-	 * @return the matching privilege scopes for the specified user across any of the given privileges
-	 */
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
-	HashSet<PrivilegeScope> getPrivilegeScopes(User user, Location location, StockOperationType stockOperationType,
-	        List<String> stockManagementPrivileges);
 	
 	/**
 	 * @return session privilege scopes for the currently authenticated user
