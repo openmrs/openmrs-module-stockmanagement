@@ -69,9 +69,10 @@ public interface StockItemService extends OpenmrsService {
 	StockItem saveStockItem(@NonNull StockItem stockItem, @NonNull StockItemPackagingUOM stockItemPackagingUOM);
 	
 	/**
-	 * Creates and updates stock items from the rows of a CSV file. Each row is saved in its own
-	 * transaction, so a row that fails does not undo the rows already saved. Rows with errors are
-	 * skipped and listed in the result.
+	 * Creates and updates stock items from the rows of a CSV file. A row that fails its checks is
+	 * skipped and listed in the result. An exception while saving stops the import at that row and is
+	 * listed in the result. The saves are not undone when the import stops, unless the caller has a
+	 * transaction open, in which case they all belong to it.
 	 */
 	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)
 	ImportResult importStockItems(@NonNull Path file, boolean hasHeader);
