@@ -19,6 +19,7 @@ import org.openmrs.Patient;
 import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
+import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.reporting.PrescriptionLineFilter;
@@ -111,7 +112,7 @@ public class PrescribedDrugsReport extends ReportGenerator {
 			}
 			
 			if (!StringUtils.isBlank(stockItemUuid)) {
-				StockItem stockItem = stockManagementService.getStockItemByUuid(stockItemUuid);
+				StockItem stockItem = Context.getService(StockItemService.class).getStockItemByUuid(stockItemUuid);
 				if (stockItem == null) {
 					stockManagementService.failBatchJob(batchJob.getUuid(), "Report stock item parameter not found");
 					return;

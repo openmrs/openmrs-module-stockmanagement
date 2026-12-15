@@ -17,6 +17,7 @@ import org.openmrs.LocationTag;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.model.LocationType;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
@@ -54,6 +55,9 @@ public class StockOperationDTOValidatorTest extends BaseModuleContextSensitiveTe
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
+	
+	@Autowired
+	private StockItemDAO stockItemDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -130,8 +134,8 @@ public class StockOperationDTOValidatorTest extends BaseModuleContextSensitiveTe
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), true);
 		packagingUom.setVoided(false);
 		packagingUom.getStockItem().setVoided(false);
-		dao().saveStockItem(packagingUom.getStockItem());
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItem(packagingUom.getStockItem());
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		StockOperationItemDTO item = new StockOperationItemDTO();
 		item.setStockItemUuid(packagingUom.getStockItem().getUuid());
 		item.setStockItemPackagingUOMUuid(packagingUom.getUuid());

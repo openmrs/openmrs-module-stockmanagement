@@ -15,12 +15,13 @@ import io.swagger.models.properties.BooleanProperty;
 import io.swagger.models.properties.DateTimeProperty;
 import io.swagger.models.properties.StringProperty;
 import org.apache.commons.lang.StringUtils;
+import org.openmrs.Location;
+import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.dto.Result;
-import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.search.StockBatchSearch;
+import org.openmrs.module.stockmanagement.api.utils.StockItemDTOConverter;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.annotation.Resource;
@@ -32,6 +33,8 @@ import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
+
+import java.util.stream.Collectors;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
         + "/stockbatch", supportedClass = StockBatch.class, supportedOpenmrsVersions = { "1.9.*", "1.10.*", "1.11.*",
@@ -50,36 +53,39 @@ public class StockBatchResource extends ResourceBase<StockBatch> {
 	
 	@Override
 	protected PageableResult doSearch(RequestContext context) {
-		StockBatchSearchFilter filter = new StockBatchSearchFilter();
+		StockBatchSearch.StockBatchSearchBuilder search = StockBatchSearch.builder().includeVoided(context.getIncludeAll());
 		String param = context.getParameter("stockItemUuid");
 		if (StringUtils.isNotBlank(param)) {
-			StockItem stockItem = getStockManagementService().getStockItemByUuid(param);
+			StockItem stockItem = getStockItemService().getStockItemByUuid(param);
 			if (stockItem == null) {
 				return emptyResult(context);
 			}
-			filter.setStockItemId(stockItem.getId());
+			search.stockItem(stockItem);
 		}
 		
 		param = context.getParameter("excludeExpired");
 		if (StringUtils.isNotBlank(param)) {
-			boolean excludeExpired = param.equalsIgnoreCase("true") || param.equalsIgnoreCase("1");
-			filter.setExcludeExpired(excludeExpired);
+			search.excludeExpired(param.equalsIgnoreCase("true") || param.equalsIgnoreCase("1"));
 		}
 		
-		param = context.getParameter("locationUuid");
-		if (StringUtils.isNotBlank(param)) {
-			filter.setLocationUuid(param);
+		String locationUuid = context.getParameter("locationUuid");
+		if (StringUtils.isNotBlank(locationUuid)) {
+			Location location = Context.getLocationService().getLocationByUuid(locationUuid);
+			if (location == null) {
+				return emptyResult(context);
+			}
+			search.location(location);
+			
+			param = context.getParameter("excludeEmptyStock");
+			if (StringUtils.isNotBlank(param)) {
+				search.excludeEmptyStock(param.equalsIgnoreCase("true") || param.equalsIgnoreCase("1"));
+			}
 		}
 		
-		param = context.getParameter("excludeEmptyStock");
-		if (StringUtils.isNotBlank(param)) {
-			boolean excludeEmptyStock = param.equalsIgnoreCase("true") || param.equalsIgnoreCase("1");
-			filter.setExcludeEmptyStock(excludeEmptyStock && StringUtils.isNotBlank(filter.getLocationUuid()));
-		}
-		
-		filter.setIncludeVoided(context.getIncludeAll());
-		Result<StockBatchDTO> result = getStockManagementService().findStockBatches(filter);
-		return toAlreadyPaged(result, context);
+		StockItemDTOConverter converter = getStockItemDTOConverter();
+		return toAlreadyPaged(getStockItemService().getStockBatches(search.build()).stream().map(converter::toStockBatchDTO)
+		        .collect(Collectors.toList()),
+		    context);
 	}
 	
 	@Override

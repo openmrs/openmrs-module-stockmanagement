@@ -19,19 +19,18 @@ import io.swagger.models.properties.StringProperty;
 import org.apache.commons.lang.StringUtils;
 import org.openmrs.Concept;
 import org.openmrs.Drug;
-import org.openmrs.api.ConceptService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
-import org.openmrs.module.stockmanagement.api.StockManagementException;
-import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockItemReferenceDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockItemSearchFilter;
+import org.openmrs.module.stockmanagement.api.StockSourceService;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
-import org.openmrs.module.stockmanagement.api.model.StockItemReference;
+import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
+import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.StockItemPackagingUOMSearch;
+import org.openmrs.module.stockmanagement.api.search.StockItemSearch;
 import org.openmrs.module.stockmanagement.api.validator.StockItemDTOValidator;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -47,15 +46,11 @@ import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
-import org.openmrs.util.LocaleUtility;
-import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Collectors;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
@@ -65,11 +60,9 @@ public class StockItemResource extends ResourceBase<StockItemDTO> {
 	
 	@Override
 	public StockItemDTO getByUniqueId(String uniqueId) {
-		StockItemSearchFilter filter = new StockItemSearchFilter();
-		filter.setIncludeVoided(true);
-		filter.setUuid(uniqueId);
-		Result<StockItemDTO> result = getStockManagementService().findStockItems(filter);
-		return result.getData().isEmpty() ? null : result.getData().get(0);
+		StockItem stockItem = getStockItemService().getStockItemByUuid(uniqueId);
+		return stockItem == null ? null
+		        : getStockItemDTOConverter().toStockItemDTOs(Collections.singletonList(stockItem)).get(0);
 	}
 	
 	@Override
@@ -79,12 +72,47 @@ public class StockItemResource extends ResourceBase<StockItemDTO> {
 	
 	@Override
 	protected PageableResult doSearch(RequestContext context) {
-		String searchToken = context.getParameter("q");
-		if (StringUtils.isBlank(searchToken)) {
-			return getStockItemsDirect(context);
-		} else {
-			return searchDrugsAndConcepts(context, searchToken);
+		Boolean isDrug = isDrugSearch(context);
+		StockItemSearch.StockItemSearchBuilder search = StockItemSearch.builder().isDrug(isDrug)
+		        .includeVoided(context.getIncludeAll());
+		
+		String param = context.getParameter("drugUuid");
+		if (!StringUtils.isBlank(param)) {
+			Drug drug = Context.getConceptService().getDrugByUuid(param);
+			if (drug == null) {
+				return emptyResult(context);
+			}
+			search.drug(drug);
 		}
+		
+		param = context.getParameter("conceptUuid");
+		if (!StringUtils.isBlank(param)) {
+			Concept concept = Context.getConceptService().getConcept(param);
+			if (concept == null) {
+				return emptyResult(context);
+			}
+			search.concept(concept);
+		}
+		
+		param = context.getParameter("categoryUuid");
+		if (!StringUtils.isBlank(param)) {
+			Concept concept = Context.getConceptService().getConcept(param);
+			if (concept == null) {
+				return emptyResult(context);
+			}
+			search.category(concept);
+		}
+		
+		search.query(context.getParameter("q"));
+		
+		StockItemSearch stockItemSearch = search.build();
+		int firstResult = getFirstResult(context);
+		List<StockItem> stockItems = getStockItemService().getStockItems(stockItemSearch, firstResult, context.getLimit());
+		// a page that is not full is the last one, so the total is known without a second search
+		boolean lastPage = !stockItems.isEmpty() && stockItems.size() < context.getLimit();
+		long totalCount = lastPage ? firstResult + stockItems.size()
+		        : getStockItemService().countStockItems(stockItemSearch);
+		return toAlreadyPaged(getStockItemDTOConverter().toStockItemDTOs(stockItems), totalCount, context);
 	}
 	
 	private Boolean isDrugSearch(RequestContext context) {
@@ -92,130 +120,6 @@ public class StockItemResource extends ResourceBase<StockItemDTO> {
 		if (StringUtils.isBlank(isDrug))
 			return null;
 		return "true".equalsIgnoreCase(isDrug);
-	}
-	
-	protected PageableResult getStockItemsDirect(RequestContext context) {
-		StockItemSearchFilter filter = new StockItemSearchFilter();
-		filter.setIsDrug(isDrugSearch(context));
-		filter.setIncludeVoided(context.getIncludeAll());
-		String param = context.getParameter("drugUuid");
-		if (!StringUtils.isBlank(param)) {
-			Drug drug = Context.getConceptService().getDrugByUuid(param);
-			if (drug == null) {
-				return emptyResult(context);
-			}
-			filter.setDrugId(drug.getDrugId());
-		}
-		
-		param = context.getParameter("conceptUuid");
-		if (!StringUtils.isBlank(param)) {
-			Concept concept = Context.getConceptService().getConcept(param);
-			if (concept == null) {
-				return emptyResult(context);
-			}
-			filter.setConceptId(concept.getConceptId());
-		}
-		
-		param = context.getParameter("categoryUuid");
-		if (!StringUtils.isBlank(param)) {
-			Concept concept = Context.getConceptService().getConcept(param);
-			if (concept == null) {
-				return emptyResult(context);
-			}
-			filter.setCategoryId(concept.getConceptId());
-		}
-		
-		filter.setStartIndex(context.getStartIndex());
-		filter.setLimit(context.getLimit());
-		Result<StockItemDTO> result = getStockManagementService().findStockItems(filter);
-		return toAlreadyPaged(result, context);
-	}
-	
-	protected PageableResult searchDrugsAndConcepts(RequestContext context, String searchToken) {
-		Boolean isDrugSearch = isDrugSearch(context);
-		boolean searchDrugs = true;
-		boolean searchConcepts = true;
-		if (isDrugSearch != null) {
-			if (isDrugSearch) {
-				searchConcepts = false;
-			} else {
-				searchDrugs = false;
-			}
-		}
-		
-		StockItemSearchFilter filter = new StockItemSearchFilter();
-		filter.setIsDrug(isDrugSearch);
-		filter.setIncludeVoided(context.getIncludeAll());
-		filter.setStartIndex(context.getStartIndex());
-		filter.setLimit(context.getLimit());
-		
-		String param = context.getParameter("drugUuid");
-		if (!StringUtils.isBlank(param)) {
-			Drug drug = Context.getConceptService().getDrugByUuid(param);
-			if (drug == null) {
-				return emptyResult(context);
-			}
-			filter.setDrugId(drug.getDrugId());
-		}
-		
-		param = context.getParameter("conceptUuid");
-		if (!StringUtils.isBlank(param)) {
-			Concept concept = Context.getConceptService().getConcept(param);
-			if (concept == null) {
-				return emptyResult(context);
-			}
-			filter.setConceptId(concept.getConceptId());
-		}
-		
-		param = context.getParameter("categoryUuid");
-		if (!StringUtils.isBlank(param)) {
-			Concept concept = Context.getConceptService().getConcept(param);
-			if (concept == null) {
-				return emptyResult(context);
-			}
-			filter.setCategoryId(concept.getConceptId());
-		}
-		
-		ConceptService service = Context.getConceptService();
-		Integer maxIntermediateResult = Context.getAdministrationService()
-		        .getGlobalPropertyValue(ModuleConstants.STOCK_ITEM_SEARCH_MAX_INTERMEDIATE_RESULT, 50);
-		List<Integer> itemsFound = getStockManagementService().searchStockItemCommonName(searchToken, filter.getIsDrug(),
-		    context.getIncludeAll(), maxIntermediateResult);
-		if (!itemsFound.isEmpty()) {
-			filter.setStockItemIds(itemsFound);
-			maxIntermediateResult = Math.max(0, maxIntermediateResult - itemsFound.size());
-		}
-		
-		if (searchConcepts) {
-			List<Locale> locales = new ArrayList<Locale>(LocaleUtility.getLocalesInOrder());
-			List<Concept> searchResults = service
-			        .getConcepts(searchToken, locales, true, null, null, null, null, null, 0,
-			            maxIntermediateResult + (searchDrugs ? 0 : maxIntermediateResult))
-			        .stream().map(p -> p.getConcept()).collect(Collectors.toList());
-			if (searchResults.isEmpty())
-				searchConcepts = false;
-			else
-				filter.setConcepts(searchResults);
-		}
-		if (searchDrugs) {
-			List<Drug> drugs = service
-			        .getDrugs(searchToken, null, true, false, true, 0,
-			            maxIntermediateResult
-			                    + (searchConcepts
-			                            ? Math.max(0,
-			                                maxIntermediateResult
-			                                        - (filter.getConcepts() != null ? filter.getConcepts().size() : 0))
-			                            : maxIntermediateResult));
-			if (drugs.isEmpty())
-				searchDrugs = false;
-			else
-				filter.setDrugs(drugs);
-		}
-		if (searchConcepts && searchDrugs) {
-			filter.setSearchEitherDrugsOrConcepts(true);
-		}
-		Result<StockItemDTO> result = getStockManagementService().findStockItems(filter);
-		return toAlreadyPaged(result, context);
 	}
 	
 	@Override
@@ -230,15 +134,119 @@ public class StockItemResource extends ResourceBase<StockItemDTO> {
 	
 	@Override
 	public StockItemDTO save(StockItemDTO delegate) {
+		// webservices.rest 3.2+ no longer runs the @Handler validator on REST saves
+		validateDelegate(new StockItemDTOValidator(), delegate, "stockItemDTO");
+		StockItem stockItem = getStockItemService().saveStockItem(toStockItem(delegate));
+		return getByUniqueId(stockItem.getUuid());
+	}
+	
+	private StockItem toStockItem(StockItemDTO stockItemDTO) {
+		StockItem stockItem;
+		boolean isNew = stockItemDTO.getUuid() == null;
+		if (isNew) {
+			stockItem = new StockItem();
+			if (!StringUtils.isBlank(stockItemDTO.getDrugUuid())) {
+				Drug drug = Context.getConceptService().getDrugByUuid(stockItemDTO.getDrugUuid());
+				if (drug == null) {
+					throw badRequest("stockmanagement.stockitem.drugnoexist");
+				}
+				stockItem.setDrug(drug);
+				stockItem.setIsDrug(true);
+				stockItem.setConcept(drug.getConcept());
+			} else if (!StringUtils.isBlank(stockItemDTO.getConceptUuid())) {
+				Concept concept = Context.getConceptService().getConceptByUuid(stockItemDTO.getConceptUuid());
+				if (concept == null) {
+					throw badRequest("stockmanagement.stockitem.conceptnoexist");
+				}
+				stockItem.setIsDrug(false);
+				stockItem.setConcept(concept);
+			}
+		} else {
+			stockItem = getStockItemService().getStockItemByUuid(stockItemDTO.getUuid());
+			if (stockItem == null) {
+				throw badRequest("stockmanagement.stockitem.notexists");
+			}
+			if (stockItem.getIsDrug() == null) {
+				stockItem.setIsDrug(stockItem.getDrug() != null);
+			}
+		}
+		
+		stockItem.setCommonName(stockItemDTO.getCommonName());
+		stockItem.setAcronym(stockItemDTO.getAcronym());
+		stockItem.setHasExpiration(stockItemDTO.getHasExpiration());
+		stockItem.setExpiryNotice(stockItemDTO.getExpiryNotice());
+		stockItem.setPreferredVendor(getPreferredVendor(stockItemDTO.getPreferredVendorUuid()));
+		stockItem.setDispensingUnit(
+		    getConcept(stockItemDTO.getDispensingUnitUuid(), "stockmanagement.stockitem.dispensingunitnoexist"));
+		stockItem.setCategory(getConcept(stockItemDTO.getCategoryUuid(), "stockmanagement.stockitem.categorynoexist"));
+		
+		if (!isNew) {
+			if (!StringUtils.isBlank(stockItemDTO.getPurchasePriceUoMUuid()) && stockItemDTO.getPurchasePrice() != null) {
+				stockItem.setPurchasePriceUoM(getPackagingUnit(stockItemDTO.getPurchasePriceUoMUuid(),
+				    "stockmanagement.stockitem.purchasepriceuomnoexist"));
+				stockItem.setPurchasePrice(stockItemDTO.getPurchasePrice());
+			} else {
+				stockItem.setPurchasePrice(null);
+				stockItem.setPurchasePriceUoM(null);
+			}
+			
+			if (!StringUtils.isBlank(stockItemDTO.getReorderLevelUoMUuid()) && stockItemDTO.getReorderLevel() != null) {
+				stockItem.setReorderLevelUOM(getPackagingUnit(stockItemDTO.getReorderLevelUoMUuid(),
+				    "stockmanagement.stockitem.reorderleveluomnoexist"));
+				stockItem.setReorderLevel(stockItemDTO.getReorderLevel());
+			} else {
+				stockItem.setReorderLevel(null);
+				stockItem.setReorderLevelUOM(null);
+			}
+			
+			stockItem.setDispensingUnitPackagingUoM(getPackagingUnit(stockItemDTO.getDispensingUnitPackagingUoMUuid(),
+			    "stockmanagement.stockitem.dispensingunituomnoexist"));
+			stockItem.setDefaultStockOperationsUoM(getPackagingUnit(stockItemDTO.getDefaultStockOperationsUoMUuid(),
+			    "stockmanagement.stockitem.defaultstockoperationsuomnoexist"));
+		}
+		return stockItem;
+	}
+	
+	// Choosing a preferred vendor is part of editing a stock item, so it needs no stock source
+	// privilege of its own.
+	private StockSource getPreferredVendor(String uuid) {
+		if (StringUtils.isBlank(uuid)) {
+			return null;
+		}
+		StockSource stockSource;
 		try {
-			// webservices.rest 3.2+ no longer runs the @Handler validator on REST saves
-			validateDelegate(new StockItemDTOValidator(), delegate, "stockItemDTO");
-			StockItem stockItem = getStockManagementService().saveStockItem(delegate);
-			return getByUniqueId(stockItem.getUuid());
+			Context.addProxyPrivilege(Privileges.APP_STOCKMANAGEMENT_STOCKSOURCES);
+			stockSource = Context.getService(StockSourceService.class).getStockSourceByUuid(uuid);
 		}
-		catch (StockManagementException exception) {
-			throw new IllegalRequestException(safeMessage(exception, "Unable to save stock item"));
+		finally {
+			Context.removeProxyPrivilege(Privileges.APP_STOCKMANAGEMENT_STOCKSOURCES);
 		}
+		if (stockSource == null) {
+			throw badRequest("stockmanagement.stockitem.preferredvendornoexist");
+		}
+		return stockSource;
+	}
+	
+	private Concept getConcept(String uuid, String missingMessageKey) {
+		if (StringUtils.isBlank(uuid)) {
+			return null;
+		}
+		Concept concept = Context.getConceptService().getConceptByUuid(uuid);
+		if (concept == null) {
+			throw badRequest(missingMessageKey);
+		}
+		return concept;
+	}
+	
+	private StockItemPackagingUOM getPackagingUnit(String uuid, String missingMessageKey) {
+		if (StringUtils.isBlank(uuid)) {
+			return null;
+		}
+		StockItemPackagingUOM packagingUnit = getStockItemService().getStockItemPackagingUOMByUuid(uuid);
+		if (packagingUnit == null) {
+			throw badRequest(missingMessageKey);
+		}
+		return packagingUnit;
 	}
 	
 	@Override
@@ -363,26 +371,18 @@ public class StockItemResource extends ResourceBase<StockItemDTO> {
 	public Collection<StockItemPackagingUOMDTO> getStockOperationItems(StockItemDTO stockItemDTO) {
 		if (stockItemDTO.getStockItemPackagingUOMs() != null)
 			return stockItemDTO.getStockItemPackagingUOMs();
-		StockItemPackagingUOMSearchFilter filter = new StockItemPackagingUOMSearchFilter();
-		filter.setIncludeVoided(false);
-		filter.setStockItemIds(Arrays.asList(stockItemDTO.getId()));
-		List<StockItemPackagingUOMDTO> packagingUnits = getStockManagementService().findStockItemPackagingUOMs(filter)
-		        .getData();
-		return packagingUnits;
+		return getStockItemDTOConverter().toStockItemPackagingUOMDTOs(
+		    getStockItemService().getStockItemPackagingUOMs(
+		        StockItemPackagingUOMSearch.builder().stockItemIds(Collections.singletonList(stockItemDTO.getId())).build()),
+		    false);
 	}
 	
 	@PropertyGetter("references")
 	public Collection<StockItemReferenceDTO> getStockItemReferences(StockItemDTO stockItemDTO) {
-		List<StockItemReferenceDTO> stockItemReferenceDTOS = new ArrayList<>();
-		
-		for (StockItemReference stockItemReference : getStockManagementService()
-		        .getStockItemReferenceByStockItem(stockItemDTO.getUuid())) {
-			StockItemReferenceResource stockItemReferenceResource = new StockItemReferenceResource();
-			
-			stockItemReferenceDTOS.add(stockItemReferenceResource.convertToDTO(stockItemReference));
-		}
-		
-		return stockItemReferenceDTOS;
+		StockItem stockItem = getStockItemService().getStockItemByUuid(stockItemDTO.getUuid());
+		StockItemReferenceResource stockItemReferenceResource = new StockItemReferenceResource();
+		return getStockItemService().getStockItemReferences(stockItem).stream().map(stockItemReferenceResource::convertToDTO)
+		        .collect(Collectors.toList());
 	}
 	
 	@PropertyGetter("permission")

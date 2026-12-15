@@ -9,8 +9,6 @@
  */
 package org.openmrs.module.stockmanagement.api;
 
-import org.openmrs.Concept;
-import org.openmrs.Drug;
 import org.openmrs.Location;
 import org.openmrs.User;
 import org.openmrs.annotation.Authorized;
@@ -18,7 +16,6 @@ import org.openmrs.api.OpenmrsService;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
-import org.openmrs.module.stockmanagement.api.dto.ImportResult;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
@@ -28,14 +25,9 @@ import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
-import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationAction;
@@ -65,9 +57,6 @@ import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
-import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
-import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
-import org.openmrs.module.stockmanagement.api.model.StockItemReference;
 import org.openmrs.module.stockmanagement.api.model.StockOperation;
 import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
@@ -80,7 +69,6 @@ import org.openmrs.module.stockmanagement.api.reporting.Report;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashSet;
@@ -177,26 +165,6 @@ public interface StockManagementService extends OpenmrsService {
 	@Authorized(Privileges.TASK_STOCKMANAGEMENT_USERROLESCOPES_MUTATE)
 	void voidUserRoleScopeOperationTypes(List<String> userRoleScopeOperationTypeIds, String reason, int voidedBy);
 	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	Result<StockItem> findStockItemEntities(StockItemSearchFilter filter);
-	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	List<Integer> searchStockItemCommonName(String text, Boolean isDrugSearch, boolean includeAll, int maxItems);
-	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	Result<StockItemDTO> findStockItems(StockItemSearchFilter filter);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)
-	StockItem saveStockItem(StockItemDTO stockItemDTO);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)
-	StockItem saveStockItem(StockItem stockItem);
-	
 	@Transactional
 	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)
 	StockRuleDTO saveStockRule(StockRuleDTO stockRuleDTO);
@@ -217,10 +185,11 @@ public interface StockManagementService extends OpenmrsService {
 	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)
 	void voidStockRules(List<String> stockRuleUuids, String reason, int voidedBy);
 	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)
-	StockItem saveStockItem(StockItem stockItem, StockItemPackagingUOM stockItemPackagingUOM);
-	
+	/**
+	 * @deprecated use {@link StockItemService#getStockItemByUuid(String)}. Kept because the billing
+	 *             module calls it.
+	 */
+	@Deprecated
 	@Transactional(readOnly = true)
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
 	StockItem getStockItemByUuid(String uuid);
@@ -281,18 +250,6 @@ public interface StockManagementService extends OpenmrsService {
 	SessionInfo getCurrentUserSessionInfo();
 	
 	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	Result<StockItemPackagingUOMDTO> findStockItemPackagingUOMs(StockItemPackagingUOMSearchFilter filter);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)
-	StockItemPackagingUOM saveStockItemPackagingUOM(StockItemPackagingUOMDTO stockItemPackagingUOM);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)
-	StockItemPackagingUOM saveStockItemPackagingUOM(StockItemPackagingUOM stockItemPackagingUOM);
-	
-	@Transactional(readOnly = true)
 	boolean userHasStockManagementPrivilege(User user, Location location, StockOperationType stockOperationType,
 	        String stockManagementPrivilege);
 	
@@ -303,11 +260,6 @@ public interface StockManagementService extends OpenmrsService {
 	@Transactional(readOnly = true)
 	HashSet<PrivilegeScope> getPrivilegeScopes(User user, Location location, StockOperationType stockOperationType,
 	        List<String> stockManagementPrivileges);
-	
-	@Transactional(readOnly = true)
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS,
-	        Privileges.APP_STOCKMANAGEMENT_STOCKITEMS }, requireAll = false)
-	Result<StockBatchDTO> findStockBatches(StockBatchSearchFilter filter);
 	
 	@Transactional
 	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE)
@@ -371,56 +323,14 @@ public interface StockManagementService extends OpenmrsService {
 	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKITEMS }, requireAll = false)
 	Result<StockItemTransactionDTO> findStockItemTransactions(StockItemTransactionSearchFilter filter);
 	
-	@Transactional(readOnly = true)
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKITEMS }, requireAll = false)
-	StockItemPackagingUOM getStockItemPackagingUOMByUuid(String uuid);
-	
-	@Transactional
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)
-	void voidStockItemPackagingUOM(String uuid, String reason, int voidedBy);
-	
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE)
-	ImportResult importStockItems(Path file, boolean hasHeader);
-	
-	@Transactional(readOnly = true)
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKITEMS }, requireAll = false)
-	List<StockItemDTO> getExistingStockItemIds(Collection<StockItemSearchFilter.ItemGroupFilter> stockItemFilters);
-	
-	@Transactional(readOnly = true)
-	List<Drug> getDrugs(Collection<Integer> drugIds);
-	
-	@Transactional(readOnly = true)
-	List<Concept> getConcepts(Collection<Integer> conceptIds);
-	
-	@Transactional(readOnly = true)
-	List<StockItem> getStockItems(Collection<Integer> stockItemIds);
-	
-	@Transactional(readOnly = true)
-	List<StockItemPackagingUOM> getStockItemPackagingUOMs(List<StockItemPackagingUOMSearchFilter.ItemGroupFilter> filters);
-	
+	/**
+	 * @deprecated use {@link StockItemService#getStockItems(StockItemSearch)} with the drug and
+	 *             includeVoided set. Kept because the billing module calls it.
+	 */
+	@Deprecated
 	@Transactional(readOnly = true)
 	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKITEMS }, requireAll = false)
 	List<StockItem> getStockItemByDrug(Integer drugId);
-	
-	@Transactional(readOnly = true)
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKITEMS }, requireAll = false)
-	List<StockItem> getStockItemByConcept(Integer conceptId);
-	
-	@Transactional(readOnly = true)
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKITEMS }, requireAll = false)
-	StockItemPackagingUOM getStockItemPackagingUOMByConcept(Integer stockItemId, Integer conceptId);
-	
-	@Transactional(readOnly = true)
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKITEMS }, requireAll = false)
-	StockItemPackagingUOM getStockItemPackagingUOMByConcept(Integer stockItemId, String conceptUuid);
-	
-	@Transactional(readOnly = true)
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKITEMS }, requireAll = false)
-	StockItemPackagingUOM getStockItemPackagingUOMByConcept(String stockItemUuid, Integer conceptId);
-	
-	@Transactional(readOnly = true)
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKITEMS }, requireAll = false)
-	StockItemPackagingUOM getStockItemPackagingUOMByConcept(String stockItemUuid, String conceptUuid);
 	
 	@Transactional(readOnly = true)
 	@Authorized(value = { Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_DISPENSE_QTY }, requireAll = false)
@@ -571,53 +481,4 @@ public interface StockManagementService extends OpenmrsService {
 	@Transactional
 	@Authorized(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE)
 	StockOperationBatchNumbersDTO saveStockOperationBatchNumbers(StockOperationBatchNumbersDTO stockOperationBatchNumbers);
-	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	StockItem getStockItemByReference(StockSource stockSource, String code);
-	
-	@Transactional
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	StockItemReference saveStockItemReference(StockItemReference stockItemReference);
-	
-	@Transactional
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	void voidStockItemReference(String uuid, String reason, Integer userId);
-	
-	@Transactional
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	StockItemReference getStockItemReferenceByUuid(String uuid);
-	
-	@Transactional
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	List<StockItemReference> getStockItemReferenceByStockItem(String uuid);
-	
-	@Transactional
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE }, requireAll = true)
-	StockItemPackagingUomReference saveStockItemPackagingUomReference(
-	        StockItemPackagingUomReference stockItemPackagingUomReference);
-	
-	@Transactional
-	@Authorized(value = { Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
-	        Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE }, requireAll = true)
-	void voidStockItemPackagingUomReference(String uuid, String reason, int userId);
-	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	StockItemPackagingUomReference getStockItemPackagingUomReferenceByUuid(String uuid);
-	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	List<StockItemPackagingUomReference> getStockItemPackagingUomReferencesByPackagingUom(String stockItemPackagingUomUuid,
-	        boolean includeVoided);
-	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	StockItemPackagingUOM getStockItemPackagingUomByReference(StockSource stockSource, String stockReferenceCode);
-	
-	@Transactional(readOnly = true)
-	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS)
-	List<StockItemPackagingUomReference> getStockItemPackagingUomReferencesBySourceAndCode(String stockSourceUuid,
-	        String stockReferenceCode);
 }

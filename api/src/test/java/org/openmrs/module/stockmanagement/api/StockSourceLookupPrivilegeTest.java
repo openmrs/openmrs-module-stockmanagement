@@ -23,8 +23,8 @@ import org.openmrs.Role;
 import org.openmrs.User;
 import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
-import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
@@ -43,12 +43,13 @@ public class StockSourceLookupPrivilegeTest extends BaseModuleContextSensitiveTe
 	private static final String CODE = "M221680001EP30T";
 	
 	@Autowired
-	private StockManagementService stockManagementService;
+	private StockItemService stockItemService;
+	
+	@Autowired
+	private StockItemDAO stockItemDAO;
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
-	
-	private StockItem stockItem;
 	
 	private StockSource stockSource;
 	
@@ -58,18 +59,18 @@ public class StockSourceLookupPrivilegeTest extends BaseModuleContextSensitiveTe
 	public void saveAStockItemWithAReferenceAndLoginWithOnlyTheStockItemPrivileges() {
 		Drug drug = Context.getConceptService().getDrug(3);
 		
-		stockItem = new StockItem();
+		StockItem stockItem = new StockItem();
 		stockItem.setDrug(drug);
 		stockItem.setConcept(drug.getConcept());
 		stockItem.setIsDrug(true);
 		stockItem.setHasExpiration(false);
-		stockManagementService.saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		
 		StockItemPackagingUOM packagingUom = new StockItemPackagingUOM();
 		packagingUom.setStockItem(stockItem);
 		packagingUom.setPackagingUom(drug.getConcept());
 		packagingUom.setFactor(BigDecimal.valueOf(30));
-		stockManagementService.saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		
 		stockSource = new StockSource();
 		stockSource.setName("Medical Stores");
@@ -82,33 +83,23 @@ public class StockSourceLookupPrivilegeTest extends BaseModuleContextSensitiveTe
 		reference.setReferenceSource(stockSource);
 		reference.setStockReferenceCode(CODE);
 		reference.setName("Packaging reference");
-		reference = stockManagementService.saveStockItemPackagingUomReference(reference);
+		reference = stockItemDAO.saveStockItemPackagingUomReference(reference);
 		Context.flushSession();
 		
 		loginWithOnly(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE);
 	}
 	
 	@Test
-	public void saveStockItem_shouldSetAPreferredVendor() {
-		StockItemDTO dto = new StockItemDTO();
-		dto.setUuid(stockItem.getUuid());
-		dto.setHasExpiration(false);
-		dto.setPreferredVendorUuid(stockSource.getUuid());
-		
-		assertEquals(stockSource, stockManagementService.saveStockItem(dto).getPreferredVendor());
-	}
-	
-	@Test
 	public void saveStockItemPackagingUomReference_shouldUpdateAReference() {
 		reference.setName("Renamed reference");
 		
-		assertEquals("Renamed reference", stockManagementService.saveStockItemPackagingUomReference(reference).getName());
+		assertEquals("Renamed reference", stockItemService.saveStockItemPackagingUomReference(reference).getName());
 	}
 	
 	@Test
 	public void getStockItemPackagingUomReferencesBySourceAndCode_shouldFindAReference() {
 		assertEquals(1,
-		    stockManagementService.getStockItemPackagingUomReferencesBySourceAndCode(stockSource.getUuid(), CODE).size());
+		    stockItemService.getStockItemPackagingUomReferencesBySourceAndCode(stockSource.getUuid(), CODE).size());
 	}
 	
 	private void loginWithOnly(String... privilegeNames) {

@@ -30,7 +30,6 @@ import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationItemSearchFilter;
@@ -38,6 +37,7 @@ import org.openmrs.module.stockmanagement.api.dto.StockOperationLinkDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationSearchFilter;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.search.StockItemPackagingUOMSearch;
 import org.openmrs.module.stockmanagement.api.model.StockOperation;
 import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
@@ -180,7 +180,7 @@ public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 		
 		param = context.getParameter("stockItemUuid");
 		if (StringUtils.isNotBlank(param)) {
-			StockItem stockItem = stockManagementService.getStockItemByUuid(param);
+			StockItem stockItem = getStockItemService().getStockItemByUuid(param);
 			if (stockItem == null) {
 				return emptyResult(context);
 			}
@@ -562,12 +562,11 @@ public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 		itemSearchFilter.setStockOperationUuids(Arrays.asList(stockOperationDTO.getUuid()));
 		Result<StockOperationItemDTO> items = getStockManagementService().findStockOperationItems(itemSearchFilter);
 		
-		StockItemPackagingUOMSearchFilter filter = new StockItemPackagingUOMSearchFilter();
-		filter.setIncludeVoided(false);
-		filter.setStockItemUuids(
-		    items.getData().stream().map(p -> p.getStockItemUuid()).distinct().collect(Collectors.toList()));
-		List<StockItemPackagingUOMDTO> packagingUnits = getStockManagementService().findStockItemPackagingUOMs(filter)
-		        .getData();
+		List<String> stockItemUuids = items.getData().stream().map(p -> p.getStockItemUuid()).distinct()
+		        .collect(Collectors.toList());
+		List<StockItemPackagingUOMDTO> packagingUnits = stockItemUuids.isEmpty() ? new ArrayList<>()
+		        : getStockItemDTOConverter().toStockItemPackagingUOMDTOs(getStockItemService().getStockItemPackagingUOMs(
+		            StockItemPackagingUOMSearch.builder().stockItemUuids(stockItemUuids).build()), false);
 		
 		boolean canUpdateBatchInformation = false;
 		SimpleObject permissions = getPermission(stockOperationDTO);

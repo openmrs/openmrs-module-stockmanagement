@@ -15,7 +15,7 @@ import org.openmrs.Role;
 import org.openmrs.annotation.Handler;
 import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
@@ -48,7 +48,7 @@ public class StockRuleValidator implements Validator {
 			    String.format(messageSourceService.getMessage("stockmanagement.stockrule.fieldrequired"), "stock item"));
 			return;
 		} else {
-			stockItem = Context.getService(StockManagementService.class).getStockItemByUuid(object.getStockItemUuid());
+			stockItem = Context.getService(StockItemService.class).getStockItemByUuid(object.getStockItemUuid());
 			if (stockItem == null) {
 				errors.rejectValue("stockItemUuid", String.format(
 				    messageSourceService.getMessage("stockmanagement.stockrule.fieldvaluenotexist"), "stock item"));
@@ -127,7 +127,7 @@ public class StockRuleValidator implements Validator {
 			    String.format(messageSourceService.getMessage("stockmanagement.stockrule.fieldrequired"), "packaging unit"));
 			return;
 		} else {
-			StockItemPackagingUOM stockItemPackagingUOM = Context.getService(StockManagementService.class)
+			StockItemPackagingUOM stockItemPackagingUOM = Context.getService(StockItemService.class)
 			        .getStockItemPackagingUOMByUuid(object.getStockItemPackagingUOMUuid());
 			if (stockItemPackagingUOM == null) {
 				errors.rejectValue("stockItemPackagingUOMUuid", String.format(

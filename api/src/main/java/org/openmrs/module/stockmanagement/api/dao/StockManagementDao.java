@@ -12,11 +12,9 @@ package org.openmrs.module.stockmanagement.api.dao;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.time.DateUtils;
 import org.hibernate.Criteria;
-import org.hibernate.FlushMode;
 import org.hibernate.Query;
 import org.hibernate.ScrollMode;
 import org.hibernate.ScrollableResults;
-import org.hibernate.criterion.LogicalExpression;
 import org.hibernate.criterion.Projection;
 import org.hibernate.criterion.ProjectionList;
 import org.hibernate.criterion.Projections;
@@ -24,13 +22,11 @@ import org.hibernate.criterion.Restrictions;
 import org.hibernate.criterion.Order;
 import org.hibernate.transform.AliasToBeanResultTransformer;
 import org.hibernate.type.IntegerType;
-import org.openmrs.Concept;
 import org.openmrs.Drug;
 import org.openmrs.DrugOrder;
 import org.openmrs.Location;
 import org.openmrs.Role;
 import org.openmrs.User;
-import org.openmrs.api.APIException;
 import org.openmrs.api.ConceptNameType;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSession;
@@ -46,14 +42,10 @@ import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
 import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
@@ -87,8 +79,6 @@ import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
-import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
-import org.openmrs.module.stockmanagement.api.model.StockItemReference;
 import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
 import org.openmrs.module.stockmanagement.api.model.StockOperation;
 import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
@@ -117,6 +107,7 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -182,14 +173,9 @@ public class StockManagementDao extends DaoBase {
 		return stockOperation;
 	}
 	
-	public StockItemPackagingUOM getStockItemPackagingUOMByUuid(String uuid) {
+	private StockItemPackagingUOM getStockItemPackagingUOMByUuid(String uuid) {
 		return (StockItemPackagingUOM) getSession().createCriteria(StockItemPackagingUOM.class)
 		        .add(Restrictions.eq("uuid", uuid)).uniqueResult();
-	}
-	
-	public StockItemPackagingUOM saveStockItemPackagingUOM(StockItemPackagingUOM stockItemPackagingUOM) {
-		getSession().saveOrUpdate(stockItemPackagingUOM);
-		return stockItemPackagingUOM;
 	}
 	
 	public UserRoleScopeOperationType getUserRoleScopeOperationTypeByUuid(String uuid) {
@@ -225,31 +211,6 @@ public class StockManagementDao extends DaoBase {
 	public StockOperationItem saveStockOperationItem(StockOperationItem stockOperationItem) {
 		getSession().saveOrUpdate(stockOperationItem);
 		return stockOperationItem;
-	}
-	
-	public StockBatch getStockBatchByUuid(String uuid) {
-		return (StockBatch) getSession().createCriteria(StockBatch.class).add(Restrictions.eq("uuid", uuid)).uniqueResult();
-	}
-	
-	public StockBatch saveStockBatch(StockBatch stockBatch) {
-		getSession().saveOrUpdate(stockBatch);
-		return stockBatch;
-	}
-	
-	public StockItem getStockItemByUuid(String uuid) {
-		return (StockItem) getSession().createCriteria(StockItem.class).add(Restrictions.eq("uuid", uuid)).uniqueResult();
-	}
-	
-	public List<StockItem> getStockItemsByUuids(List<String> uuids) {
-		if (uuids.isEmpty())
-			return new ArrayList<>();
-		return getSession().createCriteria(StockItem.class).add(Restrictions.in("uuid", uuids))
-		        .add(Restrictions.eq("voided", false)).list();
-	}
-	
-	public StockItem saveStockItem(StockItem stockItem) {
-		getSession().saveOrUpdate(stockItem);
-		return stockItem;
 	}
 	
 	private boolean isNotNullOrEmpty(String value) {
@@ -369,302 +330,6 @@ public class StockManagementDao extends DaoBase {
 		query.setInteger("voidedBy", voidedBy);
 		query.setString("reason", reason);
 		query.executeUpdate();
-	}
-	
-	public List<Integer> searchStockItemCommonName(String text, Boolean isDrugSearch, boolean includeAll, int maxItems) {
-		List<String> tokenizedName = Arrays.asList(text.trim().split("\\+"));
-		return searchSessionFactory.getSearchSession().search(StockItem.class).select(f -> f.id(Integer.class)).where(f -> {
-			return f.bool().with(b -> {
-				b.minimumShouldMatchNumber(1);
-				b.should(f.bool().with(bb -> {
-					bb.minimumShouldMatchNumber(1);
-					bb.should(f.phrase().field("commonName").matching(text).boost(1.7f));
-					bb.should(f.match().field("commonName").matching(text).boost(1.6f));
-					bb.should(f.bool().with(bbb -> {
-						for (String token : tokenizedName) {
-							bbb.must(f.wildcard().field("commonName").matching(token + "*"));
-						}
-					}).boost(1.3f));
-					bb.should(f.match().field("commonName").matching(text).fuzzy(1, 2).boost(1.1f));
-				}));
-				b.should(f.phrase().field("acronym").matching(text).boost(1.6f));
-				if (isDrugSearch != null) {
-					b.filter(f.match().field("isDrug").matching(isDrugSearch));
-				}
-				if (!includeAll) {
-					b.filter(f.match().field("voided").matching(false));
-				}
-			});
-		}).fetchHits(maxItems);
-	}
-	
-	public Result<StockItemDTO> findStockItems(StockItemSearchFilter filter) {
-		HashMap<String, Object> parameterList = new HashMap<>();
-		HashMap<String, Collection> parameterWithList = new HashMap<>();
-		StringBuilder hqlQuery = new StringBuilder("select si.uuid as uuid, si.id as id,\n" + "si.drug.drugId as drugId,\n"
-		        + "d.uuid as drugUuid,\n" + "d.name as drugName,\n" + "c.conceptId as conceptId,\n"
-		        + "c.uuid as conceptUuid,\n" + "si.hasExpiration as hasExpiration,\n"
-		        + "si.preferredVendor.id as preferredVendorId,\n" + "pv.uuid as preferredVendorUuid,\n"
-		        + "pv.name as preferredVendorName,\n" + "si.purchasePrice as purchasePrice,\n"
-		        + "si.purchasePriceUoM.id as purchasePriceUoMId,\n" + "ppu.uuid as purchasePriceUoMUuid,\n"
-		        + "ppu.factor as purchasePriceUoMFactor,\n" + "ppu.packagingUom.conceptId as purchasePriceConceptId,\n"
-		        + "si.dispensingUnit.conceptId as dispensingUnitId,\n" + "du.uuid as dispensingUnitUuid,\n"
-		        + "si.dispensingUnitPackagingUoM.id as dispensingUnitPackagingUoMId,\n"
-		        + "dupu.uuid as dispensingUnitPackagingUoMUuid,\n" + "dupu.factor as dispensingUnitPackagingUoMFactor,\n"
-		        + "dupu.packagingUom.conceptId as dispensingUnitPackagingConceptId,\n"
-		        + "si.defaultStockOperationsUoM.id as defaultStockOperationsUoMId,\n"
-		        + "dsou.uuid as defaultStockOperationsUoMUuid,\n" + "dsou.factor as defaultStockOperationsUoMFactor,\n"
-		        + "dsou.packagingUom.conceptId as defaultStockOperationsConceptId,\n" + "si.commonName as commonName,\n"
-		        + "si.acronym as acronym,\n" + "si.reorderLevel as reorderLevel,\n"
-		        + "si.reorderLevelUOM.id as reorderLevelUoMId,\n" + "rol.uuid as reorderLevelUoMUuid,\n"
-		        + "rol.factor as reorderLevelUoMFactor,\n" + "si.category.conceptId as categoryId,\n"
-		        + "cg.uuid as categoryUuid,\n" + "rol.packagingUom.conceptId as reorderLevelConceptId,\n"
-		        + "si.creator.userId as creator,\n" + "si.dateCreated as dateCreated,\n"
-		        + "si.expiryNotice as expiryNotice,\n" + "si.voided as voided\n"
-		        + "from stockmanagement.StockItem si left join\n" + " si.drug d left join\n"
-		        + "\t si.concept c left join si.preferredVendor pv left join si.purchasePriceUoM ppu left join \n"
-		        + "\t si.dispensingUnit du left join si.dispensingUnitPackagingUoM dupu left join \n"
-		        + "\t si.defaultStockOperationsUoM dsou left join si.reorderLevelUOM rol left join si.category cg");
-		
-		StringBuilder hqlFilter = new StringBuilder();
-		
-		if (isNotNullOrEmpty(filter.getUuid())) {
-			appendFilter(hqlFilter, "si.uuid = :uuid");
-			parameterList.put("uuid", filter.getUuid());
-		}
-		
-		if (filter.getDrugId() != null) {
-			appendFilter(hqlFilter, "si.drug.drugId = :drugId");
-			parameterList.put("drugId", filter.getDrugId());
-		}
-		
-		if (filter.getConceptId() != null) {
-			appendFilter(hqlFilter, "si.concept.conceptId = :conceptId");
-			parameterList.put("conceptId", filter.getConceptId());
-		}
-		
-		if (filter.getIsDrug() != null) {
-			if (filter.getIsDrug()) {
-				appendFilter(hqlFilter, "si.drug.drugId is not null");
-			} else {
-				appendFilter(hqlFilter, "si.drug.drugId is null");
-			}
-		}
-		
-		StringBuilder itemFilter = new StringBuilder();
-		if (filter.getStockItemIds() != null && !filter.getStockItemIds().isEmpty()) {
-			appendORFilter(itemFilter, "si.id in (:ids)");
-			parameterWithList.putIfAbsent("ids", filter.getStockItemIds());
-		}
-		
-		boolean appledDrugConceptsSearch = false;
-		if (filter.getSearchEitherDrugsOrConcepts()) {
-			if (filter.getDrugs() != null && !filter.getDrugs().isEmpty() && filter.getConcepts() != null
-			        && !filter.getConcepts().isEmpty()) {
-				appledDrugConceptsSearch = true;
-				appendORFilter(itemFilter, "si.drug.drugId in (:drugIds) or si.concept.conceptId in (:conceptIds)");
-				parameterWithList.putIfAbsent("drugIds",
-				    filter.getDrugs().stream().map(p -> p.getId()).collect(Collectors.toList()));
-				parameterWithList.putIfAbsent("conceptIds",
-				    filter.getConcepts().stream().map(p -> p.getConceptId()).collect(Collectors.toList()));
-			}
-		}
-		if (!appledDrugConceptsSearch) {
-			if (filter.getDrugs() != null && !filter.getDrugs().isEmpty()) {
-				appendORFilter(itemFilter, "si.drug.drugId in (:drugIds)");
-				parameterWithList.putIfAbsent("drugIds",
-				    filter.getDrugs().stream().map(p -> p.getId()).collect(Collectors.toList()));
-			}
-			if (filter.getConcepts() != null && !filter.getConcepts().isEmpty()) {
-				appendORFilter(itemFilter, "si.concept.conceptId in (:conceptIds)");
-				parameterWithList.putIfAbsent("conceptIds",
-				    filter.getConcepts().stream().map(p -> p.getConceptId()).collect(Collectors.toList()));
-			}
-		}
-		
-		if (itemFilter.length() > 0) {
-			appendFilter(hqlFilter, itemFilter.toString());
-		}
-		
-		List<Integer> categoryIds = new ArrayList<>();
-		if (filter.getCategoryId() != null) {
-			categoryIds.add(filter.getCategoryId());
-		}
-		if (filter.getCategories() != null) {
-			categoryIds.addAll(filter.getCategories().stream().map(p -> p.getConceptId()).collect(Collectors.toList()));
-		}
-		
-		if (!categoryIds.isEmpty()) {
-			if (categoryIds.size() == 1) {
-				appendFilter(hqlFilter, "si.category.conceptId = :categoryId");
-				parameterList.put("categoryId", categoryIds.get(0));
-			} else {
-				appendFilter(hqlFilter, "si.category.conceptId in (:categoryIds)");
-				parameterWithList.put("categoryIds", categoryIds.stream().distinct().collect(Collectors.toList()));
-			}
-		}
-		
-		if (!filter.getIncludeVoided()) {
-			appendFilter(hqlFilter, "si.voided = :vdd");
-			parameterList.putIfAbsent("vdd", false);
-		}
-		
-		if (hqlFilter.length() > 0) {
-			hqlQuery.append(" where ");
-			hqlQuery.append(hqlFilter);
-		}
-		
-		Result<StockItemDTO> result = new Result<>();
-		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
-			result.setPageSize(filter.getLimit());
-		}
-		result.setData(
-		    executeQuery(StockItemDTO.class, hqlQuery, result, " order by si.id asc", parameterList, parameterWithList));
-		
-		if (!result.getData().isEmpty()) {
-			List<Integer> conceptNamesToFetch = result.getData().stream()
-			        .map(p -> Arrays.asList(p.getConceptId(), p.getDispensingUnitId(), p.getPurchasePriceConceptId(),
-			            p.getDispensingUnitPackagingConceptId(), p.getDefaultStockOperationsConceptId(),
-			            p.getReorderLevelConceptId(), p.getCategoryId()))
-			        .flatMap(Collection::stream).filter(p -> p != null).distinct().collect(Collectors.toList());
-			if (!conceptNamesToFetch.isEmpty()) {
-				Map<Integer, List<ConceptNameDTO>> conceptNameDTOs = getConceptNamesByConceptIds(conceptNamesToFetch)
-				        .stream().collect(Collectors.groupingBy(ConceptNameDTO::getConceptId));
-				for (StockItemDTO stockItemDTO : result.getData()) {
-					if (stockItemDTO.getConceptId() != null && conceptNameDTOs.containsKey(stockItemDTO.getConceptId())) {
-						stockItemDTO.setConceptName(conceptNameDTOs.get(stockItemDTO.getConceptId()).get(0).getName());
-					}
-					
-					if (stockItemDTO.getDispensingUnitId() != null
-					        && conceptNameDTOs.containsKey(stockItemDTO.getDispensingUnitId())) {
-						stockItemDTO.setDispensingUnitName(
-						    conceptNameDTOs.get(stockItemDTO.getDispensingUnitId()).get(0).getName());
-					}
-					
-					if (stockItemDTO.getPurchasePriceConceptId() != null
-					        && conceptNameDTOs.containsKey(stockItemDTO.getPurchasePriceConceptId())) {
-						stockItemDTO.setPurchasePriceUoMName(
-						    conceptNameDTOs.get(stockItemDTO.getPurchasePriceConceptId()).get(0).getName());
-					}
-					
-					if (stockItemDTO.getDispensingUnitPackagingConceptId() != null
-					        && conceptNameDTOs.containsKey(stockItemDTO.getDispensingUnitPackagingConceptId())) {
-						stockItemDTO.setDispensingUnitPackagingUoMName(
-						    conceptNameDTOs.get(stockItemDTO.getDispensingUnitPackagingConceptId()).get(0).getName());
-					}
-					
-					if (stockItemDTO.getDefaultStockOperationsConceptId() != null
-					        && conceptNameDTOs.containsKey(stockItemDTO.getDefaultStockOperationsConceptId())) {
-						stockItemDTO.setDefaultStockOperationsUoMName(
-						    conceptNameDTOs.get(stockItemDTO.getDefaultStockOperationsConceptId()).get(0).getName());
-					}
-					
-					if (stockItemDTO.getReorderLevelConceptId() != null
-					        && conceptNameDTOs.containsKey(stockItemDTO.getReorderLevelConceptId())) {
-						stockItemDTO.setReorderLevelUoMName(
-						    conceptNameDTOs.get(stockItemDTO.getReorderLevelConceptId()).get(0).getName());
-					}
-					if (stockItemDTO.getCategoryId() != null && conceptNameDTOs.containsKey(stockItemDTO.getCategoryId())) {
-						stockItemDTO.setCategoryName(conceptNameDTOs.get(stockItemDTO.getCategoryId()).get(0).getName());
-					}
-				}
-			}
-		}
-		
-		return result;
-	}
-	
-	public Result<StockItem> findStockItemEntities(StockItemSearchFilter filter) {
-		DbSession dbSession = getSession();
-		Criteria criteria = dbSession.createCriteria(StockItem.class, "si");
-		if (isNotNullOrEmpty(filter.getUuid())) {
-			criteria.add(Restrictions.eq("si.uuid", filter.getUuid()));
-		}
-		
-		if (filter.getIsDrug() != null) {
-			if (filter.getIsDrug()) {
-				criteria.add(Restrictions.isNotNull("si.drug"));
-			} else {
-				criteria.add(Restrictions.isNull("si.drug"));
-			}
-		}
-		
-		if (!filter.getIncludeVoided()) {
-			criteria.add(Restrictions.eq("si.voided", false));
-		}
-		
-		boolean appledDrugConceptsSearch = false;
-		if (filter.getSearchEitherDrugsOrConcepts()) {
-			if (filter.getDrugs() != null && !filter.getDrugs().isEmpty() && filter.getConcepts() != null
-			        && !filter.getConcepts().isEmpty()) {
-				appledDrugConceptsSearch = true;
-				criteria.add(Restrictions.or(Restrictions.in("si.drug", filter.getDrugs()),
-				    Restrictions.in("si.concept", filter.getConcepts())));
-			}
-		}
-		if (!appledDrugConceptsSearch) {
-			if (filter.getDrugs() != null && !filter.getDrugs().isEmpty()) {
-				criteria.add(Restrictions.in("si.drug", filter.getDrugs()));
-			}
-			if (filter.getConcepts() != null && !filter.getConcepts().isEmpty()) {
-				criteria.add(Restrictions.in("si.concept", filter.getConcepts()));
-			}
-		}
-		
-		Result<StockItem> result = new Result<>();
-		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
-			result.setPageSize(filter.getLimit());
-		}
-		result.setData(executeCriteria(criteria, result));
-		
-		return result;
-	}
-	
-	public List<StockItemDTO> getExistingStockItemIds(Collection<StockItemSearchFilter.ItemGroupFilter> stockItemFilters) {
-		if (stockItemFilters == null || stockItemFilters.isEmpty())
-			return new ArrayList<>();
-		StringBuilder itemGroupFilters = new StringBuilder();
-		HashMap<String, Object> parameterList = new HashMap<>();
-		int paramIndex = 0;
-		for (StockItemSearchFilter.ItemGroupFilter filter : stockItemFilters) {
-			String paramIndexString = Integer.toString(paramIndex);
-			StringBuilder itemGroupClause = new StringBuilder();
-			if (filter.getDrugId() != null) {
-				appendFilter(itemGroupClause, String.format("si.drug.drugId = :drugId%1s", paramIndexString));
-				parameterList.put(String.format("drugId%1s", paramIndexString), filter.getDrugId());
-			}
-			
-			if (filter.getConceptId() != null) {
-				appendFilter(itemGroupClause, String.format("si.concept.conceptId = :conceptId%1s", paramIndexString));
-				parameterList.put(String.format("conceptId%1s", paramIndexString), filter.getConceptId());
-			}
-			
-			if (filter.getIsDrug() != null) {
-				if (filter.getIsDrug()) {
-					appendFilter(itemGroupClause, "si.drug.drugId is not null");
-				} else {
-					appendFilter(itemGroupClause, "si.drug.drugId is null");
-				}
-			}
-			if (itemGroupClause.length() > 0) {
-				appendORFilter(itemGroupFilters, itemGroupClause.toString());
-			}
-			
-			paramIndex++;
-		}
-		
-		if (parameterList.isEmpty())
-			return new ArrayList<>();
-		StringBuilder hqlQuery = new StringBuilder(
-		        "select si.id as id, si.drug.drugId as drugId, si.concept.conceptId as conceptId from stockmanagement.StockItem si");
-		hqlQuery.append(" where ");
-		hqlQuery.append(itemGroupFilters.toString());
-		
-		Result<StockItemDTO> result = new Result<>();
-		result.setData(executeQuery(StockItemDTO.class, hqlQuery, result, null, parameterList, null));
-		return result.getData();
 	}
 	
 	public Result<StockOperationDTO> findStockOperations(StockOperationSearchFilter filter,
@@ -988,28 +653,6 @@ public class StockManagementDao extends DaoBase {
 		return query.list();
 	}
 	
-	public void voidStockItemPackagingUOM(String uuid, String reason, int voidedBy) {
-		DbSession session = getSession();
-		Query query = session.createQuery(
-		    "UPDATE stockmanagement.StockItemPackagingUOM SET voided=1, dateVoided=:dateVoided, voidedBy=:voidedBy, voidReason=:reason WHERE uuid = :uuid");
-		query.setParameter("uuid", uuid);
-		query.setDate("dateVoided", new Date());
-		query.setInteger("voidedBy", voidedBy);
-		query.setString("reason", reason);
-		query.executeUpdate();
-	}
-	
-	public void voidStockItemReference(String uuid, String reason, int voidedBy) {
-		DbSession session = getSession();
-		Query query = session.createQuery(
-		    "UPDATE stockmanagement.StockItemReference SET voided=1, dateVoided=:dateVoided, voidedBy=:voidedBy, voidReason=:reason WHERE uuid = :uuid");
-		query.setParameter("uuid", uuid);
-		query.setDate("dateVoided", new Date());
-		query.setInteger("voidedBy", voidedBy);
-		query.setString("reason", reason);
-		query.executeUpdate();
-	}
-	
 	public Party getPartyByUuid(String uuid) {
 		return (Party) getSession().createCriteria(Party.class).add(Restrictions.eq("uuid", uuid)).uniqueResult();
 	}
@@ -1275,82 +918,6 @@ public class StockManagementDao extends DaoBase {
 		return (Map<Integer, String>) query.list().stream().collect(Collectors.toMap(PartyDTO::getId, PartyDTO::getName));
 	}
 	
-	public Result<StockItemPackagingUOMDTO> findStockItemPackagingUOMs(StockItemPackagingUOMSearchFilter filter) {
-		HashMap<String, Object> parameterList = new HashMap<>();
-		HashMap<String, Collection> parameterWithList = new HashMap<>();
-		StringBuilder hqlQuery = new StringBuilder("select sipu.id as id,\n" + "\tsipu.uuid as uuid,\n"
-		        + "\tsipu.voided as voided,\n" + "\tsipu.factor as factor,\n" + "\tc.conceptId as packagingUomId,\n"
-		        + "\tc.uuid as packagingUomUuid,\n" + "\tsipu.stockItem.id as stockItemId,\n"
-		        + "\tsi.uuid as stockItemUuid,\n"
-		        + (filter.includingDispensingUnit() ? "\tdu.conceptId as stockItemDispensingUnitId,\n" : "")
-		        + "CASE sipu.id WHEN si.defaultStockOperationsUoM.id THEN true ELSE false END as isDefaultStockOperationsUoM,\n"
-		        + "CASE sipu.id WHEN si.dispensingUnitPackagingUoM.id THEN true ELSE false END as isDispensingUnit\n"
-		        + "from stockmanagement.StockItemPackagingUOM sipu join\n" + "  sipu.stockItem si join \n"
-		        + "  sipu.packagingUom c \n" + (filter.includingDispensingUnit() ? " left join si.dispensingUnit du" : ""));
-		
-		StringBuilder hqlFilter = new StringBuilder();
-		
-		if (!StringUtils.isBlank(filter.getUuid())) {
-			appendFilter(hqlFilter, "sipu.uuid = :uuid");
-			parameterList.putIfAbsent("uuid", filter.getUuid());
-		}
-		
-		if (filter.getStockItemIds() != null && !filter.getStockItemIds().isEmpty()) {
-			appendFilter(hqlFilter, "sipu.stockItem.id in (:stockItemId)");
-			parameterWithList.putIfAbsent("stockItemId", filter.getStockItemIds());
-		}
-		
-		if (filter.getStockItemUuids() != null && !filter.getStockItemUuids().isEmpty()) {
-			appendFilter(hqlFilter, "si.uuid in (:stockItemUuid)");
-			parameterWithList.putIfAbsent("stockItemUuid", filter.getStockItemUuids());
-		}
-		
-		if (!filter.getIncludeVoided()) {
-			appendFilter(hqlFilter, "sipu.voided = :vdd");
-			parameterList.putIfAbsent("vdd", false);
-		}
-		
-		if (hqlFilter.length() > 0) {
-			hqlQuery.append(" where ");
-			hqlQuery.append(hqlFilter);
-		}
-		
-		Result<StockItemPackagingUOMDTO> result = new Result<>();
-		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
-			result.setPageSize(filter.getLimit());
-		}
-		result.setData(executeQuery(StockItemPackagingUOMDTO.class, hqlQuery, result, " order by sipu.id", parameterList,
-		    parameterWithList));
-		
-		if (!result.getData().isEmpty()) {
-			List<Integer> conceptIdsToFetch = result.getData().stream().map(p -> p.getPackagingUomId())
-			        .collect(Collectors.toList());
-			if (filter.includingDispensingUnit()) {
-				conceptIdsToFetch.addAll(result.getData().stream().map(p -> p.getStockItemDispensingUnitId())
-				        .filter(p -> p != null).collect(Collectors.toList()));
-			}
-			List<ConceptNameDTO> conceptNameDTOs = getConceptNamesByConceptIds(conceptIdsToFetch);
-			for (StockItemPackagingUOMDTO stockItemPackagingUOMDTO : result.getData()) {
-				Optional<ConceptNameDTO> conceptNameDTO = conceptNameDTOs.stream()
-				        .filter(p -> p.getConceptId().equals(stockItemPackagingUOMDTO.getPackagingUomId())).findFirst();
-				if (conceptNameDTO.isPresent()) {
-					stockItemPackagingUOMDTO.setPackagingUomName(conceptNameDTO.get().getName());
-				}
-				if (filter.includingDispensingUnit() && stockItemPackagingUOMDTO.getStockItemDispensingUnitId() != null) {
-					conceptNameDTO = conceptNameDTOs.stream()
-					        .filter(p -> p.getConceptId().equals(stockItemPackagingUOMDTO.getStockItemDispensingUnitId()))
-					        .findFirst();
-					if (conceptNameDTO.isPresent()) {
-						stockItemPackagingUOMDTO.setStockItemDispensingUnitName(conceptNameDTO.get().getName());
-					}
-				}
-			}
-		}
-		
-		return result;
-	}
-	
 	public Result<StockOperationItemDTO> findStockOperationItems(StockOperationItemSearchFilter filter) {
 		HashMap<String, Object> parameterList = new HashMap<>();
 		HashMap<String, Collection> parameterWithList = new HashMap<>();
@@ -1521,19 +1088,6 @@ public class StockManagementDao extends DaoBase {
 		}
 		
 		return result;
-	}
-	
-	public StockBatch findStockBatch(StockItem stockItem, String batchNo, Date expiration) {
-		Criteria criteria = getSession().createCriteria(StockBatch.class);
-		criteria.add(Restrictions.eq("stockItem", stockItem));
-		criteria.add(Restrictions.eq("batchNo", batchNo).ignoreCase());
-		if (expiration == null) {
-			criteria.add(Restrictions.isNull("expiration"));
-		} else {
-			criteria.add(Restrictions.eq("expiration", expiration));
-		}
-		criteria.add(Restrictions.eq("voided", false));
-		return (StockBatch) criteria.uniqueResult();
 	}
 	
 	public List<StockBatchDTO> getExpiringStockBatchesDueForNotification(Integer defaultExpiryNotificationNoticePeriod) {
@@ -1747,71 +1301,6 @@ public class StockManagementDao extends DaoBase {
 		query = query.setResultTransformer(new AliasToBeanResultTransformer(StockBatchDTO.class));
 		List<StockBatchDTO> result = query.list();
 		return result;
-	}
-	
-	public Result<StockBatchDTO> findStockBatches(StockBatchSearchFilter filter) {
-		HashMap<String, Object> parameterList = new HashMap<>();
-		HashMap<String, Collection> parameterWithList = new HashMap<>();
-		StringBuilder hqlQuery = new StringBuilder(
-		        "SELECT sb.id as id,\n" + "sb.uuid as uuid,\n" + "si.uuid as stockItemUuid,\n" + "sb.batchNo as batchNo,\n"
-		                + "sb.expiration as expiration,\n" + "sb.expiryNotificationDate as expiryNotificationDate,\n"
-		                + "sb.voided as voided\n" + "from stockmanagement.StockBatch sb join\n" + "\t sb.stockItem si\n");
-		
-		StringBuilder hqlFilter = new StringBuilder();
-		
-		if (filter.getStockBatchIds() != null && !filter.getStockBatchIds().isEmpty()) {
-			appendFilter(hqlFilter, "sb.id in (:sbIds)");
-			parameterWithList.putIfAbsent("sbIds", filter.getStockBatchIds());
-		}
-		
-		if (StringUtils.isNotBlank(filter.getStockBatchUuid())) {
-			appendFilter(hqlFilter, "sb.uuid = :sbuuid");
-			parameterList.putIfAbsent("sbuuid", filter.getStockBatchUuid());
-		}
-		
-		if (filter.getStockItemId() != null) {
-			appendFilter(hqlFilter, "sb.stockItem.id = :stockItemId");
-			parameterList.putIfAbsent("stockItemId", filter.getStockItemId());
-		}
-		
-		if (filter.getStockItemUuid() != null) {
-			appendFilter(hqlFilter, "si.uuid = :stockItemUuid");
-			parameterList.putIfAbsent("stockItemUuid", filter.getStockItemUuid());
-		}
-		
-		if (filter.getExcludeExpired() != null && filter.getExcludeExpired()) {
-			appendFilter(hqlFilter, "sb.expiration is null or sb.expiration > :today");
-			parameterList.put("today", OpenmrsUtil.firstSecondOfDay(new Date()));
-		}
-		
-		if (!filter.getIncludeVoided()) {
-			appendFilter(hqlFilter, "sb.voided = :vdd");
-			parameterList.putIfAbsent("vdd", false);
-		}
-		
-		if (hqlFilter.length() > 0) {
-			hqlQuery.append(" where ");
-			hqlQuery.append(hqlFilter);
-		}
-		
-		Result<StockBatchDTO> result = new Result<>();
-		if (filter.getLimit() != null) {
-			result.setPageIndex(filter.getStartIndex());
-			result.setPageSize(filter.getLimit());
-		}
-		
-		result.setData(
-		    executeQuery(StockBatchDTO.class, hqlQuery, result, " order by sb.id", parameterList, parameterWithList));
-		return result;
-	}
-	
-	public List<StockItemPackagingUOM> getStockItemPackagingUOMsByUuids(List<String> uuids) {
-		if (uuids.isEmpty())
-			return new ArrayList<>();
-		Criteria criteria = getSession().createCriteria(StockItemPackagingUOM.class);
-		criteria.add(Restrictions.in("uuid", uuids));
-		criteria.add(Restrictions.eq("voided", false));
-		return criteria.list();
 	}
 	
 	public StockOperationLink getStockOperationLinkByUuid(String uuid) {
@@ -2842,27 +2331,7 @@ public class StockManagementDao extends DaoBase {
 			}
 			
 			if (!result.getData().isEmpty()) {
-				StockItemSearchFilter itemFilter = new StockItemSearchFilter();
-				itemFilter.setIncludeVoided(true);
-				itemFilter.setStockItemIds(
-				    result.getData().stream().map(p -> p.getStockItemId()).collect(Collectors.toList()));
-				Result<StockItemDTO> stockItemDTOResult = findStockItems(itemFilter);
-				if (!stockItemDTOResult.getData().isEmpty()) {
-					Map<Integer, StockItemDTO> stockItemsById = stockItemDTOResult.getData().stream()
-					        .collect(Collectors.toMap(StockItemDTO::getId, Function.identity(), (first, second) -> first));
-					for (StockItemInventory stockItemInventory : result.getData()) {
-						StockItemDTO stockItemDTO = stockItemsById.get(stockItemInventory.getStockItemId());
-						if (stockItemDTO != null) {
-							stockItemInventory.setStockItemUuid(stockItemDTO.getUuid());
-							if (filter.isIncludeStockItemName()) {
-								stockItemInventory.setDrugName(stockItemDTO.getDrugName());
-								stockItemInventory.setConceptName(stockItemDTO.getConceptName());
-								stockItemInventory.setCommonName(stockItemDTO.getCommonName());
-								stockItemInventory.setAcronym(stockItemDTO.getAcronym());
-							}
-						}
-					}
-				}
+				setStockItemDetails(result.getData(), filter.isIncludeStockItemName());
 			}
 		}
 		
@@ -3089,6 +2558,35 @@ public class StockManagementDao extends DaoBase {
 		}
 		hqlQuery.append(String.join(", ", groupColumns));
 		return hqlQuery;
+	}
+	
+	private void setStockItemDetails(List<StockItemInventory> inventory, boolean includeNames) {
+		List<Object[]> stockItems = getSession()
+		        .createQuery(
+		            "select si.id, si.uuid, d.name, c.conceptId, si.commonName, si.acronym from stockmanagement.StockItem si"
+		                    + " left join si.drug d left join si.concept c where si.id in (:ids)")
+		        .setParameterList("ids",
+		            inventory.stream().map(StockItemInventory::getStockItemId).collect(Collectors.toList()))
+		        .list();
+		Map<Integer, Object[]> stockItemsById = stockItems.stream()
+		        .collect(Collectors.toMap(row -> (Integer) row[0], Function.identity()));
+		Map<Integer, String> conceptNames = includeNames
+		        ? getConceptNames(stockItems.stream().map(row -> (Integer) row[3]).filter(Objects::nonNull).distinct()
+		                .collect(Collectors.toList()))
+		        : Collections.emptyMap();
+		for (StockItemInventory stockItemInventory : inventory) {
+			Object[] stockItem = stockItemsById.get(stockItemInventory.getStockItemId());
+			if (stockItem == null) {
+				continue;
+			}
+			stockItemInventory.setStockItemUuid((String) stockItem[1]);
+			if (includeNames) {
+				stockItemInventory.setDrugName((String) stockItem[2]);
+				stockItemInventory.setConceptName(conceptNames.get(stockItem[3]));
+				stockItemInventory.setCommonName((String) stockItem[4]);
+				stockItemInventory.setAcronym((String) stockItem[5]);
+			}
+		}
 	}
 	
 	public List<StockItemInventory> getStockBatchLocationInventory(List<Integer> stockBatchIds) {
@@ -3331,79 +2829,6 @@ public class StockManagementDao extends DaoBase {
 			
 		}
 		return result;
-	}
-	
-	public List<Drug> getDrugs(Collection<Integer> drugIds) {
-		if (drugIds == null || drugIds.isEmpty())
-			return new ArrayList<>();
-		DbSession dbSession = getSession();
-		Criteria criteria = dbSession.createCriteria(Drug.class, "d");
-		criteria.add(Restrictions.in("d.drugId", drugIds));
-		return criteria.list();
-	}
-	
-	public List<Concept> getConcepts(Collection<Integer> conceptIds) {
-		if (conceptIds == null || conceptIds.isEmpty())
-			return new ArrayList<>();
-		DbSession dbSession = getSession();
-		Criteria criteria = dbSession.createCriteria(Concept.class, "c");
-		criteria.add(Restrictions.in("c.conceptId", conceptIds));
-		return criteria.list();
-	}
-	
-	public List<StockItem> getStockItems(Collection<Integer> stockItemIds) {
-		if (stockItemIds == null || stockItemIds.isEmpty())
-			return new ArrayList<>();
-		DbSession dbSession = getSession();
-		Criteria criteria = dbSession.createCriteria(StockItem.class, "s");
-		criteria.add(Restrictions.in("s.id", stockItemIds));
-		return criteria.list();
-	}
-	
-	public List<StockItemPackagingUOM> getStockItemPackagingUOMs(
-	        List<StockItemPackagingUOMSearchFilter.ItemGroupFilter> filters) {
-		if (filters == null || filters.isEmpty())
-			return new ArrayList<>();
-		DbSession dbSession = getSession();
-		Criteria criteria = dbSession.createCriteria(StockItemPackagingUOM.class, "s");
-		if (filters.size() == 1) {
-			StockItemPackagingUOMSearchFilter.ItemGroupFilter filter = filters.get(0);
-			criteria.add(Restrictions.and(Restrictions.eq("s.stockItem.id", filter.getStockItemId()),
-			    Restrictions.in("s.packagingUom.conceptId", filter.getPackagingUomIds())));
-		} else {
-			StockItemPackagingUOMSearchFilter.ItemGroupFilter filter0 = filters.get(0);
-			StockItemPackagingUOMSearchFilter.ItemGroupFilter filter1 = filters.get(1);
-			LogicalExpression orFilter = Restrictions.or(
-			    Restrictions.and(Restrictions.eq("s.stockItem.id", filter0.getStockItemId()),
-			        Restrictions.in("s.packagingUom.conceptId", filter0.getPackagingUomIds())),
-			    Restrictions.and(Restrictions.eq("s.stockItem.id", filter1.getStockItemId()),
-			        Restrictions.in("s.packagingUom.conceptId", filter1.getPackagingUomIds())));
-			if (filters.size() > 2) {
-				for (int i = 2; i < filters.size(); i++) {
-					StockItemPackagingUOMSearchFilter.ItemGroupFilter filter = filters.get(i);
-					orFilter = Restrictions.or(orFilter,
-					    Restrictions.and(Restrictions.eq("s.stockItem.id", filter.getStockItemId()),
-					        Restrictions.in("s.packagingUom.conceptId", filter.getPackagingUomIds())));
-				}
-			}
-			criteria.add(orFilter);
-		}
-		return criteria.list();
-	}
-	
-	public List<StockItem> getStockItemByDrug(Integer drugId) {
-		return getSession().createCriteria(StockItem.class).add(Restrictions.eq("drug.drugId", drugId)).list();
-	}
-	
-	public List<StockItem> getStockItemByConcept(Integer conceptId) {
-		return getSession().createCriteria(StockItem.class).add(Restrictions.isNull("drug.drugId"))
-		        .add(Restrictions.eq("concept.conceptId", conceptId)).list();
-	}
-	
-	public StockItemPackagingUOM getStockItemPackagingUOMByConcept(Integer stockItemId, Integer conceptId) {
-		return (StockItemPackagingUOM) getSession().createCriteria(StockItemPackagingUOM.class)
-		        .add(Restrictions.eq("stockItem.id", stockItemId)).add(Restrictions.eq("packagingUom.conceptId", conceptId))
-		        .addOrder(Order.desc("voided")).setMaxResults(1).uniqueResult();
 	}
 	
 	public List<OrderItem> getOrderItemsByOrder(Integer... orderIds) {
@@ -5378,96 +4803,4 @@ public class StockManagementDao extends DaoBase {
 		return mapResult;
 	}
 	
-	public StockItemReference getStockItemByReference(StockSource stockSource, String stockReferenceCode) {
-		Criteria criteria = getSession().createCriteria(StockItemReference.class);
-		criteria.add(Restrictions.eq("referenceSource", stockSource));
-		criteria.add(Restrictions.eq("stockReferenceCode", stockReferenceCode));
-		return (StockItemReference) criteria.setMaxResults(1).uniqueResult();
-	}
-	
-	public StockItemReference saveStockItemReference(StockItemReference stockItemReference) {
-		getSession().saveOrUpdate(stockItemReference);
-		return stockItemReference;
-	}
-	
-	public StockItemReference getStockItemReferenceByUuid(String uuid) {
-		return (StockItemReference) getSession().createCriteria(StockItemReference.class).add(Restrictions.eq("uuid", uuid))
-		        .uniqueResult();
-	}
-	
-	public List<StockItemReference> getStockItemReferenceByStockItem(StockItem stockItem) {
-		Criteria criteria = getSession().createCriteria(StockItemReference.class);
-		criteria.add(Restrictions.eq("stockItem", stockItem));
-		criteria.add(Restrictions.eq("voided", false));
-		return criteria.list();
-	}
-	
-	public StockItemPackagingUomReference saveStockItemPackagingUomReference(
-	        StockItemPackagingUomReference stockItemPackagingUomReference) {
-		DbSession dbSession = getSession();
-		dbSession.saveOrUpdate(stockItemPackagingUomReference);
-		dbSession.flush();
-		return stockItemPackagingUomReference;
-	}
-	
-	public StockItemPackagingUomReference getStockItemPackagingUomReferenceByUuid(String uuid) {
-		return (StockItemPackagingUomReference) getSession().createCriteria(StockItemPackagingUomReference.class)
-		        .add(Restrictions.eq("uuid", uuid)).uniqueResult();
-	}
-	
-	public List<StockItemPackagingUomReference> getStockItemPackagingUomReferenceByPackagingUom(
-	        StockItemPackagingUOM stockItemPackagingUOM, boolean includeVoided) {
-		Criteria criteria = getSession().createCriteria(StockItemPackagingUomReference.class);
-		criteria.add(Restrictions.eq("stockItemPackagingUOM", stockItemPackagingUOM));
-		if (!includeVoided) {
-			criteria.add(Restrictions.eq("voided", false));
-		}
-		return criteria.list();
-	}
-	
-	public List<StockItemPackagingUomReference> getStockItemPackagingUomReferenceBySourceAndCode(StockSource stockSource,
-	        String stockReferenceCode) {
-		Criteria criteria = getSession().createCriteria(StockItemPackagingUomReference.class);
-		// run without auto-flush so a pending code edit on the checked reference isn't flushed
-		// (and rejected by the database unique constraint) before the duplicate check sees it
-		criteria.setFlushMode(FlushMode.MANUAL);
-		criteria.add(Restrictions.eq("referenceSource", stockSource));
-		criteria.add(Restrictions.eq("stockReferenceCode", stockReferenceCode));
-		criteria.add(Restrictions.eq("voided", false));
-		return criteria.list();
-	}
-	
-	public void voidStockItemPackagingUomReference(String uuid, String reason, int voidedBy) {
-		DbSession dbSession = getSession();
-		StockItemPackagingUomReference reference = getStockItemPackagingUomReferenceByUuid(uuid);
-		if (reference == null) {
-			throw new APIException("Stock item packaging UOM reference not found");
-		}
-		if (reference.getVoided()) {
-			return;
-		}
-		//compute and validate the suffix BEFORE mutating the managed entity: a failed void must
-		//leave the reference untouched, not half-voided (voided set, code unsuffixed) in session
-		String suffixedCode = StockItemPackagingUomReference.voidedCode(reference.getStockReferenceCode(),
-		    reference.getId());
-		//a row saved before the service's code-length guard could carry a code the suffix would
-		//push past the column length; a clear message beats the raw data-truncation error
-		if (suffixedCode.length() > StockItemPackagingUomReference.CODE_MAX_LENGTH) {
-			throw new APIException(
-			        "The stock reference code is too long to be voided: appending the (voided <id>) suffix would exceed "
-			                + StockItemPackagingUomReference.CODE_MAX_LENGTH + " characters");
-		}
-		reference.setVoided(true);
-		reference.setDateVoided(new Date());
-		//voidedBy maps to a User association, so bind a User reference, not the raw user id
-		reference.setVoidedBy((User) dbSession.load(User.class, voidedBy));
-		reference.setVoidReason(reason);
-		//the (stock_source_id, stock_reference_code) unique constraint covers voided rows too,
-		//so suffix the stored code to free the original code for reuse on the same source
-		reference.setStockReferenceCode(suffixedCode);
-		dbSession.saveOrUpdate(reference);
-		//flush so a create or rename of the freed code in the same transaction sees the voided
-		//row (the duplicate check reads under MANUAL flush mode, so it misses this pending edit)
-		dbSession.flush();
-	}
 }

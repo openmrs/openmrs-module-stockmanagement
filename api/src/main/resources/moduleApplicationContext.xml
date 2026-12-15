@@ -31,14 +31,8 @@
         <property name="target">
             <bean class="org.openmrs.module.stockmanagement.api.impl.StockManagementServiceImpl">
                 <property name="stockSourceDAO" ref="stockmanagement.StockSourceDAO" />
-                <property name="dao">
-                    <bean class="${project.parent.groupId}.${project.parent.artifactId}.api.dao.StockManagementDao">
-                        <property name="sessionFactory">
-                            <ref bean="dbSessionFactory" />
-                        </property>
-                        <property name="searchSessionFactory" ref="searchSessionFactory"/>
-                    </bean>
-                </property>
+                <property name="stockItemDAO" ref="stockmanagement.StockItemDAO" />
+                <property name="dao" ref="stockmanagement.StockManagementDao" />
             </bean>
         </property>
         <property name="preInterceptors">
@@ -47,6 +41,11 @@
         <property name="transactionAttributeSource">
             <ref bean="transactionAttributeSource" />
         </property>
+    </bean>
+
+    <bean id="stockmanagement.StockManagementDao"
+            class="org.openmrs.module.stockmanagement.api.dao.StockManagementDao">
+        <property name="sessionFactory" ref="dbSessionFactory" />
     </bean>
 
     <bean id="stockmanagement.StockSourceDAO"
@@ -61,6 +60,26 @@
             <bean class="org.openmrs.module.stockmanagement.api.impl.StockSourceServiceImpl">
                 <constructor-arg ref="stockmanagement.StockSourceDAO" />
                 <constructor-arg ref="stockmanagement.StockManagementService" />
+            </bean>
+        </property>
+        <property name="preInterceptors" ref="serviceInterceptors" />
+        <property name="transactionAttributeSource" ref="transactionAttributeSource" />
+    </bean>
+
+    <bean id="stockmanagement.StockItemDAO"
+            class="org.openmrs.module.stockmanagement.api.db.hibernate.HibernateStockItemDAO">
+        <constructor-arg ref="sessionFactory" />
+        <constructor-arg ref="searchSessionFactory" />
+    </bean>
+
+    <bean id="stockmanagement.StockItemService"
+            class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
+        <property name="transactionManager" ref="transactionManager" />
+        <property name="target">
+            <bean class="org.openmrs.module.stockmanagement.api.impl.StockItemServiceImpl">
+                <constructor-arg ref="stockmanagement.StockItemDAO" />
+                <constructor-arg ref="stockmanagement.StockSourceDAO" />
+                <constructor-arg ref="stockmanagement.StockManagementDao" />
             </bean>
         </property>
         <property name="preInterceptors" ref="serviceInterceptors" />
@@ -83,6 +102,15 @@
             <list>
                 <value>org.openmrs.module.stockmanagement.api.StockSourceService</value>
                 <ref bean="stockmanagement.StockSourceService" />
+            </list>
+        </property>
+    </bean>
+
+    <bean parent="serviceContext">
+        <property name="moduleService">
+            <list>
+                <value>org.openmrs.module.stockmanagement.api.StockItemService</value>
+                <ref bean="stockmanagement.StockItemService" />
             </list>
         </property>
     </bean>

@@ -68,7 +68,7 @@ public class StockItemTransactionResource extends ResourceBase<StockItemTransact
 		filter.setLimit(context.getLimit());
 		String param = context.getParameter("stockItemUuid");
 		if (StringUtils.isNotBlank(param)) {
-			StockItem stockItem = getStockManagementService().getStockItemByUuid(param);
+			StockItem stockItem = getStockItemService().getStockItemByUuid(param);
 			if (stockItem == null) {
 				return emptyResult(context);
 			}
