@@ -12,6 +12,7 @@ package org.openmrs.module.stockmanagement.api.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.StockSourceService;
+import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
@@ -31,6 +33,9 @@ public class StockSourceServiceImplTest extends BaseModuleContextSensitiveTest {
 	
 	@Autowired
 	private StockManagementService stockManagementService;
+	
+	@Autowired
+	private StockSourceDAO dao;
 	
 	@Test
 	public void saveStockSource_shouldGiveANewStockSourceAParty() {
@@ -61,10 +66,75 @@ public class StockSourceServiceImplTest extends BaseModuleContextSensitiveTest {
 		    () -> stockSourceService.voidStockSource(stockSource, StringUtils.repeat("a", 256)));
 	}
 	
+	@Test
+	public void saveStockSource_shouldRejectANameThatIsTakenAndSayWhichOne() {
+		stockSourceService.saveStockSource(newStockSource());
+		
+		ValidationException exception = assertThrows(ValidationException.class,
+		    () -> stockSourceService.saveStockSource(newStockSource(" medical stores ", "MS")));
+		
+		assertEquals(1, exception.getErrors().getErrorCount());
+		assertEquals("stockmanagement.stocksource.name.duplicate", exception.getErrors().getFieldError("name").getCode());
+		assertTrue(exception.getMessage().contains("A stock source named \"Medical Stores\" already exists"));
+	}
+	
+	@Test
+	public void saveStockSource_shouldRejectAnAcronymThatIsTakenAndSayByWhichStockSource() {
+		stockSourceService.saveStockSource(newStockSource());
+		
+		ValidationException exception = assertThrows(ValidationException.class,
+		    () -> stockSourceService.saveStockSource(newStockSource("National Stores", "nms")));
+		
+		assertEquals(1, exception.getErrors().getErrorCount());
+		assertEquals("stockmanagement.stocksource.acronym.duplicate",
+		    exception.getErrors().getFieldError("acronym").getCode());
+		assertTrue(
+		    exception.getMessage().contains("The acronym \"NMS\" is already used by the stock source \"Medical Stores\""));
+	}
+	
+	@Test
+	public void saveStockSource_shouldAcceptANameThatOnlyStartsLikeAnother() {
+		stockSourceService.saveStockSource(newStockSource());
+		
+		assertNotNull(stockSourceService.saveStockSource(newStockSource("Medical", "NM")).getId());
+	}
+	
+	@Test
+	public void saveStockSource_shouldRejectRenamingToANameThatIsTaken() {
+		stockSourceService.saveStockSource(newStockSource());
+		StockSource other = stockSourceService.saveStockSource(newStockSource("Central Depot", "CD"));
+		
+		other.setName("Medical Stores");
+		
+		assertThrows(ValidationException.class, () -> stockSourceService.saveStockSource(other));
+	}
+	
+	@Test
+	public void saveStockSource_shouldAcceptTheNameAndAcronymOfAVoidedStockSource() {
+		StockSource voided = stockSourceService.saveStockSource(newStockSource());
+		stockSourceService.voidStockSource(voided, "closed");
+		Context.flushSession();
+		
+		assertNotNull(stockSourceService.saveStockSource(newStockSource()).getId());
+	}
+	
+	@Test
+	public void voidStockSource_shouldVoidAStockSourceThatSharesItsName() {
+		stockSourceService.saveStockSource(newStockSource());
+		// Saved through the DAO, as duplicates from before this check would be.
+		StockSource duplicate = dao.saveStockSource(newStockSource());
+		
+		assertTrue(stockSourceService.voidStockSource(duplicate, "duplicate").getVoided());
+	}
+	
 	private StockSource newStockSource() {
+		return newStockSource("Medical Stores", "NMS");
+	}
+	
+	private StockSource newStockSource(String name, String acronym) {
 		StockSource stockSource = new StockSource();
-		stockSource.setName("Medical Stores");
-		stockSource.setAcronym("NMS");
+		stockSource.setName(name);
+		stockSource.setAcronym(acronym);
 		stockSource.setSourceType(Context.getConceptService().getConcept(3));
 		return stockSource;
 	}
