@@ -280,7 +280,7 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	
 	public Result<UserRoleScopeDTO> findUserRoleScopes(UserRoleScopeSearchFilter filter) {
 		Result<UserRoleScopeDTO> result = new Result<>(new ArrayList<>(), (long) 0);
-		result.setPageIndex(filter.getStartIndex());
+		result.setFirstResult(filter.getStartIndex());
 		result.setPageSize(filter.getLimit());
 		if (filter != null && StringUtils.isNotEmpty(filter.getName())) {
 			List<User> users = Context.getUserService().getUsers(filter.getName(), new ArrayList<>(), true);

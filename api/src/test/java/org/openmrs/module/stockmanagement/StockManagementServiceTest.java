@@ -41,6 +41,7 @@ import org.openmrs.module.stockmanagement.api.dto.ImportResult;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
+import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
@@ -65,11 +66,14 @@ import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationSearchFilter;
+import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.impl.StockManagementServiceImpl;
 import org.openmrs.module.stockmanagement.api.jobs.StockItemImportJob;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
 import org.openmrs.module.stockmanagement.api.model.BatchJobType;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
@@ -106,6 +110,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static org.hamcrest.Matchers.containsString;
@@ -645,6 +651,257 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
+	public void findStockItems_shouldTreatStartIndexAsRowOffset() {
+		stockManagementService.setDao(dao());
+		for (int i = 0; i < 5; i++) {
+			StockItem stockItem = eu().newStockItem(dao(), true);
+			stockItem.setVoided(false);
+			dao().saveStockItem(stockItem);
+		}
+		
+		List<String> allUuids = stockManagementService.findStockItems(new StockItemSearchFilter()).getData().stream()
+		        .map(StockItemDTO::getUuid).collect(Collectors.toList());
+		assertThat(allUuids.size(), greaterThanOrEqualTo(5));
+		
+		StockItemSearchFilter filter = new StockItemSearchFilter();
+		filter.setLimit(2);
+		filter.setStartIndex(2);
+		Result<StockItemDTO> secondPage = stockManagementService.findStockItems(filter);
+		assertEquals(allUuids.subList(2, 4),
+		    secondPage.getData().stream().map(StockItemDTO::getUuid).collect(Collectors.toList()));
+		
+		filter.setStartIndex(1);
+		Result<StockItemDTO> unalignedPage = stockManagementService.findStockItems(filter);
+		assertEquals(allUuids.subList(1, 3),
+		    unalignedPage.getData().stream().map(StockItemDTO::getUuid).collect(Collectors.toList()));
+	}
+	
+	@Test
+	public void findStockItems_shouldReturnEveryRowOnceWhenWalkingPagesByRowOffset() {
+		stockManagementService.setDao(dao());
+		for (int i = 0; i < 5; i++) {
+			StockItem stockItem = eu().newStockItem(dao(), true);
+			stockItem.setVoided(false);
+			dao().saveStockItem(stockItem);
+		}
+		
+		List<String> allUuids = stockManagementService.findStockItems(new StockItemSearchFilter()).getData().stream()
+		        .map(StockItemDTO::getUuid).collect(Collectors.toList());
+		
+		int limit = 2;
+		int startIndex = 0;
+		List<String> walkedUuids = new ArrayList<>();
+		Result<StockItemDTO> page;
+		do {
+			StockItemSearchFilter filter = new StockItemSearchFilter();
+			filter.setLimit(limit);
+			filter.setStartIndex(startIndex);
+			page = stockManagementService.findStockItems(filter);
+			assertEquals((long) allUuids.size(), (long) page.getTotalRecordCount());
+			page.getData().forEach(p -> walkedUuids.add(p.getUuid()));
+			// The REST next link points at startIndex + limit
+			startIndex += limit;
+		} while (page.hasMoreResults());
+		
+		assertEquals(allUuids, walkedUuids);
+	}
+	
+	/**
+	 * Checks that a search reads startIndex as a row offset: an unaligned offset of 1 with a limit of 2
+	 * must return the second and third rows of the unpaged result.
+	 */
+	private <T> void assertStartIndexIsRowOffset(BiFunction<Integer, Integer, Result<T>> search, Function<T, Object> key) {
+		List<Object> allKeys = search.apply(null, null).getData().stream().map(key).collect(Collectors.toList());
+		assertThat(allKeys.size(), greaterThanOrEqualTo(3));
+		
+		Result<T> page = search.apply(1, 2);
+		assertEquals(allKeys.subList(1, 3), page.getData().stream().map(key).collect(Collectors.toList()));
+		assertEquals((long) allKeys.size(), (long) page.getTotalRecordCount());
+	}
+	
+	@Test
+	public void findStockItemEntities_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			StockItem stockItem = eu().newStockItem(dao(), false);
+			stockItem.setVoided(false);
+			dao().saveStockItem(stockItem);
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			StockItemSearchFilter filter = new StockItemSearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findStockItemEntities(filter);
+		}, StockItem::getUuid);
+	}
+	
+	@Test
+	public void findStockOperations_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			StockOperation stockOperation = eu().newStockOperation(dao());
+			stockOperation.setVoided(false);
+			dao().saveStockOperation(stockOperation);
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			StockOperationSearchFilter filter = new StockOperationSearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findStockOperations(filter, null);
+		}, StockOperationDTO::getUuid);
+	}
+	
+	@Test
+	public void findParty_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			Party party = eu().newParty(dao());
+			party.setVoided(false);
+			dao().saveParty(party);
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			PartySearchFilter filter = new PartySearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findParty(filter);
+		}, PartyDTO::getUuid);
+	}
+	
+	@Test
+	public void findStockItemPackagingUOMs_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao());
+			packagingUom.setVoided(false);
+			dao().saveStockItemPackagingUOM(packagingUom);
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			StockItemPackagingUOMSearchFilter filter = new StockItemPackagingUOMSearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findStockItemPackagingUOMs(filter);
+		}, StockItemPackagingUOMDTO::getUuid);
+	}
+	
+	@Test
+	public void findStockOperationItems_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			StockOperationItem stockOperationItem = eu().newStockOperationItem(dao());
+			stockOperationItem.setVoided(false);
+			dao().saveStockOperationItem(stockOperationItem);
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			StockOperationItemSearchFilter filter = new StockOperationItemSearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findStockOperationItems(filter);
+		}, StockOperationItemDTO::getUuid);
+	}
+	
+	@Test
+	public void findStockBatches_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			StockBatch stockBatch = eu().newStockBatch(dao());
+			stockBatch.setVoided(false);
+			dao().saveStockBatch(stockBatch);
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			StockBatchSearchFilter filter = new StockBatchSearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findStockBatches(filter);
+		}, StockBatchDTO::getUuid);
+	}
+	
+	@Test
+	public void findStockItemTransactions_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			dao().saveStockItemTransaction(eu().newStockItemTransaction(dao()));
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			StockItemTransactionSearchFilter filter = new StockItemTransactionSearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findStockItemTransactions(filter, null);
+		}, StockItemTransactionDTO::getUuid);
+	}
+	
+	@Test
+	public void findOrderItems_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			StockItem stockItem = eu().newStockItem(dao(), false);
+			dao().saveStockItem(stockItem);
+			StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
+			dao().saveStockItemPackagingUOM(packagingUom);
+			OrderItem orderItem = eu().newOrderItem(dao(), stockItem, packagingUom);
+			orderItem.setVoided(false);
+			dao().saveOrderItem(orderItem);
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			OrderItemSearchFilter filter = new OrderItemSearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findOrderItems(filter, null);
+		}, OrderItemDTO::getUuid);
+	}
+	
+	@Test
+	public void findStockRules_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			StockRule stockRule = eu().newStockRule(dao());
+			stockRule.setVoided(false);
+			dao().saveStockRule(stockRule);
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			StockRuleSearchFilter filter = new StockRuleSearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findStockRules(filter, null);
+		}, StockRuleDTO::getUuid);
+	}
+	
+	@Test
+	public void findBatchJobs_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			BatchJob batchJob = eu().newBatchJob(dao());
+			batchJob.setVoided(false);
+			dao().saveBatchJob(batchJob);
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			BatchJobSearchFilter filter = new BatchJobSearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findBatchJobs(filter, null);
+		}, BatchJobDTO::getUuid);
+	}
+	
+	@Test
+	public void findUserRoleScopeLocations_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			UserRoleScopeLocation userRoleScopeLocation = eu().newUserRoleScopeLocation(dao());
+			userRoleScopeLocation.setVoided(false);
+			dao().saveUserRoleScopeLocation(userRoleScopeLocation);
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			UserRoleScopeLocationSearchFilter filter = new UserRoleScopeLocationSearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findUserRoleScopeLocations(filter);
+		}, UserRoleScopeLocation::getUuid);
+	}
+	
+	@Test
+	public void findUserRoleScopeOperationTypeFilters_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			UserRoleScopeOperationType userRoleScopeOperationType = eu().newUserRoleScopeOperationType(dao());
+			userRoleScopeOperationType.setVoided(false);
+			dao().saveUserRoleScopeOperationType(userRoleScopeOperationType);
+		}
+		assertStartIndexIsRowOffset((startIndex, limit) -> {
+			UserRoleScopeOperationTypeSearchFilter filter = new UserRoleScopeOperationTypeSearchFilter();
+			filter.setStartIndex(startIndex);
+			filter.setLimit(limit);
+			return dao().findUserRoleScopeOperationTypeFilters(filter);
+		}, UserRoleScopeOperationType::getUuid);
+	}
+	
+	@Test
 	public void findStockOperationLinks_shouldFilterOnAllCriteria() {
 		stockManagementService.setDao(dao());
 		Result<StockOperationLinkDTO> result = stockManagementService.findStockOperationLinks(UUID.randomUUID().toString());
@@ -779,22 +1036,26 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		dao().saveStockBatch(firstBatch);
 		StockBatch secondBatch = eu().newStockBatch(dao(), stockItem);
 		dao().saveStockBatch(secondBatch);
+		StockBatch thirdBatch = eu().newStockBatch(dao(), stockItem);
+		dao().saveStockBatch(thirdBatch);
 		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, firstBatch, packagingUom));
 		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, secondBatch, packagingUom));
+		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, thirdBatch, packagingUom));
 		
 		StockItemInventorySearchFilter allFilter = new StockItemInventorySearchFilter();
 		allFilter.setRequireItemGroupFilters(false);
 		List<StockItemInventory> allRows = stockManagementService.getStockInventory(allFilter, null).getData();
-		assertThat(allRows.size(), greaterThanOrEqualTo(2));
+		assertThat(allRows.size(), greaterThanOrEqualTo(3));
 		
 		StockItemInventorySearchFilter filter = new StockItemInventorySearchFilter();
 		filter.setRequireItemGroupFilters(false);
+		// A limit above 1 with an offset that is not a multiple of it, so a page number reads differently
 		filter.setStartIndex(1);
-		filter.setLimit(1);
+		filter.setLimit(2);
 		StockInventoryResult result = stockManagementService.getStockInventory(filter, null);
 		
-		assertEquals(1, result.getData().size());
-		assertEquals(allRows.get(1).getStockBatchId(), result.getData().get(0).getStockBatchId());
+		assertEquals(allRows.subList(1, 3).stream().map(StockItemInventory::getStockBatchId).collect(Collectors.toList()),
+		    result.getData().stream().map(StockItemInventory::getStockBatchId).collect(Collectors.toList()));
 	}
 	
 	@Test

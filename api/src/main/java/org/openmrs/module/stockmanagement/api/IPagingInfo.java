@@ -15,6 +15,10 @@ public interface IPagingInfo {
 	
 	void setPageIndex(Integer pageIndexe);
 	
+	Integer getFirstResult();
+	
+	void setFirstResult(Integer firstResult);
+	
 	Integer getPageSize();
 	
 	void setPageSize(Integer pageSize);

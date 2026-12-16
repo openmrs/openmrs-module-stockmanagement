@@ -104,8 +104,8 @@ public class DaoBase {
 	 *            to create a new one.
 	 */
 	protected void loadPagingTotal(IPagingInfo pagingInfo, Criteria criteria) {
-		if (pagingInfo != null && pagingInfo.getPageIndex() != null && pagingInfo.getPageSize() != null
-		        && pagingInfo.getPageIndex() >= 0 && pagingInfo.getPageSize() >= 0) {
+		if (pagingInfo != null && pagingInfo.getFirstResult() != null && pagingInfo.getPageSize() != null
+		        && pagingInfo.getFirstResult() >= 0 && pagingInfo.getPageSize() >= 0) {
 			if (criteria == null) {
 				return;
 			}
@@ -148,9 +148,9 @@ public class DaoBase {
 	 * @return The {@link Criteria} object with the paging settings applied.
 	 */
 	protected Criteria createPagingCriteria(IPagingInfo pagingInfo, Criteria criteria) {
-		if (criteria != null && pagingInfo != null && pagingInfo.getPageIndex() != null && pagingInfo.getPageSize() != null
-		        && pagingInfo.getPageIndex() >= 0 && pagingInfo.getPageSize() >= 0) {
-			criteria.setFirstResult((pagingInfo.getPageIndex()) * pagingInfo.getPageSize());
+		if (criteria != null && pagingInfo != null && pagingInfo.getFirstResult() != null && pagingInfo.getPageSize() != null
+		        && pagingInfo.getFirstResult() >= 0 && pagingInfo.getPageSize() >= 0) {
+			criteria.setFirstResult(pagingInfo.getFirstResult());
 			criteria.setMaxResults(pagingInfo.getPageSize());
 			criteria.setFetchSize(pagingInfo.getPageSize());
 		}
@@ -168,8 +168,8 @@ public class DaoBase {
 	
 	protected void loadPagingTotal(IPagingInfo pagingInfo, StringBuilder query, HashMap<String, Object> parameters,
 	        HashMap<String, Collection> parametersWithList) {
-		if (pagingInfo != null && pagingInfo.getPageIndex() != null && pagingInfo.getPageSize() != null
-		        && pagingInfo.getPageIndex() >= 0 && pagingInfo.getPageSize() >= 0) {
+		if (pagingInfo != null && pagingInfo.getFirstResult() != null && pagingInfo.getPageSize() != null
+		        && pagingInfo.getFirstResult() >= 0 && pagingInfo.getPageSize() >= 0) {
 			if (query == null) {
 				return;
 			}
@@ -238,9 +238,9 @@ public class DaoBase {
 		
 		query = query.setResultTransformer(new AliasToBeanResultTransformer(dtoClass));
 		
-		if (pagingInfo != null && pagingInfo.getPageIndex() != null && pagingInfo.getPageSize() != null
-		        && pagingInfo.getPageIndex() >= 0 && pagingInfo.getPageSize() >= 0) {
-			query.setFirstResult((pagingInfo.getPageIndex()) * pagingInfo.getPageSize());
+		if (pagingInfo != null && pagingInfo.getFirstResult() != null && pagingInfo.getPageSize() != null
+		        && pagingInfo.getFirstResult() >= 0 && pagingInfo.getPageSize() >= 0) {
+			query.setFirstResult(pagingInfo.getFirstResult());
 			query.setMaxResults(pagingInfo.getPageSize());
 			query.setFetchSize(pagingInfo.getPageSize());
 		}

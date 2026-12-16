@@ -20,6 +20,8 @@ public class Result<T> extends PagingInfoBase implements IPagingInfo {
 	
 	private Integer page;
 	
+	private Integer firstResult;
+	
 	private Integer pageSize;
 	
 	private Long totalRecordCount;
@@ -43,11 +45,32 @@ public class Result<T> extends PagingInfoBase implements IPagingInfo {
 	}
 	
 	public Integer getPageIndex() {
+		if (firstResult != null && pageSize != null && pageSize > 0) {
+			return firstResult / pageSize;
+		}
 		return page;
 	}
 	
 	public void setPageIndex(Integer page) {
 		this.page = page;
+		this.firstResult = null;
+		loadRecordCount = true;
+	}
+	
+	public Integer getFirstResult() {
+		if (firstResult != null) {
+			return firstResult;
+		}
+		return page != null && pageSize != null ? page * pageSize : null;
+	}
+	
+	/**
+	 * Sets the row offset of the first record to return. Unlike {@link #setPageIndex(Integer)}, the
+	 * offset does not have to be a multiple of the page size.
+	 */
+	public void setFirstResult(Integer firstResult) {
+		this.firstResult = firstResult;
+		this.page = null;
 		loadRecordCount = true;
 	}
 	
@@ -82,7 +105,7 @@ public class Result<T> extends PagingInfoBase implements IPagingInfo {
 	@Override
 	public void copyPagingInfoTo(IPagingInfo pagingInfo) {
 		pagingInfo.setPageSize(getPageSize());
-		pagingInfo.setPageIndex(getPageIndex());
+		pagingInfo.setFirstResult(getFirstResult());
 		pagingInfo.setTotalRecordCount(getTotalRecordCount());
 	}
 	
