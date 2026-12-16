@@ -1036,22 +1036,26 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		dao().saveStockBatch(firstBatch);
 		StockBatch secondBatch = eu().newStockBatch(dao(), stockItem);
 		dao().saveStockBatch(secondBatch);
+		StockBatch thirdBatch = eu().newStockBatch(dao(), stockItem);
+		dao().saveStockBatch(thirdBatch);
 		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, firstBatch, packagingUom));
 		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, secondBatch, packagingUom));
+		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, thirdBatch, packagingUom));
 		
 		StockItemInventorySearchFilter allFilter = new StockItemInventorySearchFilter();
 		allFilter.setRequireItemGroupFilters(false);
 		List<StockItemInventory> allRows = stockManagementService.getStockInventory(allFilter, null).getData();
-		assertThat(allRows.size(), greaterThanOrEqualTo(2));
+		assertThat(allRows.size(), greaterThanOrEqualTo(3));
 		
 		StockItemInventorySearchFilter filter = new StockItemInventorySearchFilter();
 		filter.setRequireItemGroupFilters(false);
+		// A limit above 1 with an offset that is not a multiple of it, so a page number reads differently
 		filter.setStartIndex(1);
-		filter.setLimit(1);
+		filter.setLimit(2);
 		StockInventoryResult result = stockManagementService.getStockInventory(filter, null);
 		
-		assertEquals(1, result.getData().size());
-		assertEquals(allRows.get(1).getStockBatchId(), result.getData().get(0).getStockBatchId());
+		assertEquals(allRows.subList(1, 3).stream().map(StockItemInventory::getStockBatchId).collect(Collectors.toList()),
+		    result.getData().stream().map(StockItemInventory::getStockBatchId).collect(Collectors.toList()));
 	}
 	
 	@Test
