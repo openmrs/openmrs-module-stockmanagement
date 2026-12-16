@@ -287,7 +287,7 @@ public class StockManagementDao extends DaoBase {
 			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
-		result.setData(executeCriteria(criteria, result, Order.desc("urs.dateCreated")));
+		result.setData(executeCriteria(criteria, result, Order.desc("urs.dateCreated"), Order.desc("urs.id")));
 		return result;
 	}
 	
@@ -310,7 +310,7 @@ public class StockManagementDao extends DaoBase {
 			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
-		result.setData(executeCriteria(criteria, result, Order.desc("dateCreated")));
+		result.setData(executeCriteria(criteria, result, Order.desc("dateCreated"), Order.desc("id")));
 		return result;
 	}
 	
@@ -334,7 +334,7 @@ public class StockManagementDao extends DaoBase {
 			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
-		result.setData(executeCriteria(criteria, result, Order.desc("dateCreated")));
+		result.setData(executeCriteria(criteria, result, Order.desc("dateCreated"), Order.desc("id")));
 		return result;
 	}
 	
@@ -617,7 +617,7 @@ public class StockManagementDao extends DaoBase {
 			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
-		result.setData(executeCriteria(criteria, result));
+		result.setData(executeCriteria(criteria, result, Order.asc("si.id")));
 		
 		return result;
 	}
@@ -904,8 +904,8 @@ public class StockManagementDao extends DaoBase {
 			result.setFirstResult(filter.getStartIndex());
 			result.setPageSize(filter.getLimit());
 		}
-		result.setData(
-		    executeQuery(PartyDTO.class, hqlQuery, result, " order by name asc", parameterList, parameterWithList));
+		result.setData(executeQuery(PartyDTO.class, hqlQuery, result, " order by name asc, p.id asc", parameterList,
+		    parameterWithList));
 		return result;
 	}
 	
@@ -2763,7 +2763,6 @@ public class StockManagementDao extends DaoBase {
 		        : StockItemInventory.class;
 		if (filter.getLimit() != null) {
 			Query query = createPagingQuery(result, resultClass, hqlQuery, orderBy, parameterList, parameterWithList);
-			query.setFirstResult(firstResult);
 			result.setData(query.list());
 		} else {
 			result.setData(executeQuery(resultClass, hqlQuery, result, null, parameterList, parameterWithList));

@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,8 +37,12 @@ import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.api.ValidationException;
+import org.openmrs.module.webservices.rest.web.RequestContext;
+import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
+import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
 import org.openmrs.web.test.jupiter.BaseModuleWebContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 /**
  * Context-sensitive test proving that a valid user role scope saves through
@@ -96,6 +101,8 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		Context.getAuthenticatedUser().setRoles(roles);
 	}
 	
+	private int scopedUserCount;
+	
 	private User createScopedUser() {
 		Person person = new Person();
 		person.setGender("F");
@@ -104,7 +111,7 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		
 		User user = new User();
 		user.setPerson(person);
-		user.setUsername("scopescope");
+		user.setUsername("scopescope" + scopedUserCount++);
 		user.addRole(Context.getUserService().getRole("Provider"));
 		return Context.getUserService().createUser(user, " ScopeTest123 ");
 	}
@@ -162,5 +169,41 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		catch (ValidationException e) {
 			assertNotNull(e.getMessage());
 		}
+	}
+	
+	@Test
+	public void search_shouldTreatStartIndexAsRowOffset() {
+		for (int i = 0; i < 3; i++) {
+			resource.save(buildValidScopeDto());
+		}
+		List<String> allUuids = uuidsIn(resource.doSearch(contextFor(0, 50)));
+		assertTrue(allUuids.size() >= 3);
+		
+		assertEquals(allUuids.subList(1, 3), uuidsIn(resource.doSearch(contextFor(1, 2))));
+		
+		List<String> walkedUuids = new ArrayList<>();
+		int startIndex = 0;
+		AlreadyPaged<UserRoleScopeDTO> page;
+		do {
+			page = (AlreadyPaged<UserRoleScopeDTO>) resource.doSearch(contextFor(startIndex, 2));
+			walkedUuids.addAll(uuidsIn(page));
+			// the REST next link points at startIndex + limit
+			startIndex += 2;
+		} while (page.hasMoreResults());
+		assertEquals(allUuids, walkedUuids);
+	}
+	
+	private RequestContext contextFor(int startIndex, int limit) {
+		RequestContext context = new RequestContext();
+		context.setRequest(new MockHttpServletRequest());
+		context.setStartIndex(startIndex);
+		context.setLimit(limit);
+		return context;
+	}
+	
+	@SuppressWarnings("unchecked")
+	private List<String> uuidsIn(PageableResult result) {
+		return ((AlreadyPaged<UserRoleScopeDTO>) result).getPageOfResults().stream().map(UserRoleScopeDTO::getUuid)
+		        .collect(Collectors.toList());
 	}
 }
