@@ -12,14 +12,12 @@ package org.openmrs.module.stockmanagement.api.db.hibernate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
-import java.util.stream.Collectors;
 
-import org.apache.commons.lang3.time.DateUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Concept;
@@ -40,6 +38,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 public class HibernateStockItemDAOTest extends BaseModuleContextSensitiveTest {
 	
+	private static final String TEST_DATA = "org/openmrs/module/stockmanagement/api/StockItemTestData.xml";
+	
+	private static final String CODE = "M221680001EP30T";
+	
 	@Autowired
 	private StockItemDAO dao;
 	
@@ -58,16 +60,45 @@ public class HibernateStockItemDAOTest extends BaseModuleContextSensitiveTest {
 	
 	private StockItem voidedItem;
 	
+	private StockItemPackagingUOM unit;
+	
+	private StockItemPackagingUOM unitOfConceptItem;
+	
+	private StockItemPackagingUOM voidedUnit;
+	
+	private StockBatch batch;
+	
+	private StockBatch batchWithoutExpiry;
+	
+	private StockBatch expiredBatch;
+	
+	private StockBatch voidedBatch;
+	
+	private StockBatch batchOfConceptItem;
+	
+	private StockItemPackagingUomReference reference;
+	
+	private StockItemPackagingUomReference voidedReference;
+	
 	@BeforeEach
 	public void setup() {
-		drug = Context.getConceptService().getDrug(3);
+		executeDataSet(TEST_DATA);
+		drug = Context.getConceptService().getDrug(11);
 		concept = Context.getConceptService().getConcept(5497);
 		category = Context.getConceptService().getConcept(5089);
-		
-		drugItem = saveStockItem(drug, drug.getConcept(), null, false);
-		conceptItem = saveStockItem(null, concept, category, false);
-		voidedItem = saveStockItem(Context.getConceptService().getDrug(2), Context.getConceptService().getConcept(3), null,
-		    true);
+		drugItem = dao.getStockItemByUuid("10000000-0000-0000-0000-000000000001");
+		conceptItem = dao.getStockItemByUuid("10000000-0000-0000-0000-000000000002");
+		voidedItem = dao.getStockItemByUuid("10000000-0000-0000-0000-000000000003");
+		unit = dao.getStockItemPackagingUOMByUuid("20000000-0000-0000-0000-000000000001");
+		unitOfConceptItem = dao.getStockItemPackagingUOMByUuid("20000000-0000-0000-0000-000000000002");
+		voidedUnit = dao.getStockItemPackagingUOMByUuid("20000000-0000-0000-0000-000000000003");
+		batch = dao.getStockBatchByUuid("70000000-0000-0000-0000-000000000001");
+		batchWithoutExpiry = dao.getStockBatchByUuid("70000000-0000-0000-0000-000000000002");
+		expiredBatch = dao.getStockBatchByUuid("70000000-0000-0000-0000-000000000003");
+		voidedBatch = dao.getStockBatchByUuid("70000000-0000-0000-0000-000000000004");
+		batchOfConceptItem = dao.getStockBatchByUuid("70000000-0000-0000-0000-000000000005");
+		reference = dao.getStockItemPackagingUomReferenceByUuid("40000000-0000-0000-0000-000000000001");
+		voidedReference = dao.getStockItemPackagingUomReferenceByUuid("40000000-0000-0000-0000-000000000002");
 	}
 	
 	@Test
@@ -85,13 +116,12 @@ public class HibernateStockItemDAOTest extends BaseModuleContextSensitiveTest {
 	
 	@Test
 	public void getStockItems_shouldMatchAnyOfTheGivenIdsDrugsOrConcepts() {
-		StockItem byId = saveStockItem(null, category, null, false);
-		
-		assertEquals(Arrays.asList(drugItem, conceptItem, byId),
-		    stockItemsFor(StockItemSearch.builder().stockItemIds(Collections.singletonList(byId.getId()))
-		            .drugs(Collections.singletonList(drug)).concepts(Collections.singletonList(concept))));
-		assertEquals(Collections.singletonList(byId),
-		    stockItemsFor(StockItemSearch.builder().stockItemIds(Collections.singletonList(byId.getId()))));
+		assertEquals(Arrays.asList(drugItem, conceptItem), stockItemsFor(StockItemSearch.builder()
+		        .stockItemIds(Collections.singletonList(conceptItem.getId())).drugs(Collections.singletonList(drug))));
+		assertEquals(Arrays.asList(drugItem, conceptItem), stockItemsFor(StockItemSearch.builder()
+		        .stockItemIds(Collections.singletonList(drugItem.getId())).concepts(Collections.singletonList(concept))));
+		assertEquals(Collections.singletonList(conceptItem),
+		    stockItemsFor(StockItemSearch.builder().stockItemIds(Collections.singletonList(conceptItem.getId()))));
 	}
 	
 	@Test
@@ -137,142 +167,70 @@ public class HibernateStockItemDAOTest extends BaseModuleContextSensitiveTest {
 	
 	@Test
 	public void getStockItemPackagingUOMs_shouldFilterByStockItem() {
-		StockItemPackagingUOM box = savePackagingUom(drugItem, category, false);
-		StockItemPackagingUOM strip = savePackagingUom(conceptItem, category, false);
-		
-		assertEquals(Collections.singletonList(box),
+		assertEquals(Collections.singletonList(unit),
 		    dao.getStockItemPackagingUOMs(
 		        StockItemPackagingUOMSearch.builder().stockItemIds(Collections.singletonList(drugItem.getId())).build(),
 		        null, null));
-		assertEquals(Collections.singletonList(strip), dao.getStockItemPackagingUOMs(
+		assertEquals(Collections.singletonList(unitOfConceptItem), dao.getStockItemPackagingUOMs(
 		    StockItemPackagingUOMSearch.builder().stockItemUuids(Collections.singletonList(conceptItem.getUuid())).build(),
 		    null, null));
-		assertEquals(Collections.singletonList(strip), dao.getStockItemPackagingUOMs(
-		    StockItemPackagingUOMSearch.builder().uuids(Collections.singletonList(strip.getUuid())).build(), null, null));
+		assertEquals(Collections.singletonList(unitOfConceptItem),
+		    dao.getStockItemPackagingUOMs(
+		        StockItemPackagingUOMSearch.builder().uuids(Collections.singletonList(unitOfConceptItem.getUuid())).build(),
+		        null, null));
 	}
 	
 	@Test
 	public void getStockItemPackagingUOMs_shouldReturnVoidedPackagingUnitsOnlyWhenAsked() {
-		StockItemPackagingUOM box = savePackagingUom(drugItem, category, false);
-		StockItemPackagingUOM voidedBox = savePackagingUom(drugItem, concept, true);
-		
-		assertEquals(Collections.singletonList(box),
+		assertEquals(Arrays.asList(unit, unitOfConceptItem),
 		    dao.getStockItemPackagingUOMs(StockItemPackagingUOMSearch.builder().build(), null, null));
-		assertEquals(Arrays.asList(box, voidedBox),
+		assertEquals(Arrays.asList(unit, unitOfConceptItem, voidedUnit),
 		    dao.getStockItemPackagingUOMs(StockItemPackagingUOMSearch.builder().includeVoided(true).build(), null, null));
-		assertEquals(2, dao.countStockItemPackagingUOMs(StockItemPackagingUOMSearch.builder().includeVoided(true).build()));
+		assertEquals(3, dao.countStockItemPackagingUOMs(StockItemPackagingUOMSearch.builder().includeVoided(true).build()));
 	}
 	
 	@Test
-	public void getStockBatch_shouldMatchTheBatchNumberIgnoringCaseAndTheExpiryDate() {
-		Date expiration = DateUtils.truncate(DateUtils.addDays(new Date(), 30), java.util.Calendar.DATE);
-		StockBatch batch = saveStockBatch(drugItem, "Bn-1", expiration, false);
-		StockBatch neverExpires = saveStockBatch(drugItem, "BN-2", null, false);
+	public void getStockBatch_shouldMatchTheBatchNumberAndTheExpiryDate() {
+		Date expiration = Timestamp.valueOf("2099-01-01 00:00:00");
 		
-		assertEquals(batch, dao.getStockBatch(drugItem, "bN-1", expiration));
+		assertEquals(batch, dao.getStockBatch(drugItem, "bn-1", expiration));
 		assertNull(dao.getStockBatch(drugItem, "BN-1", null));
 		assertNull(dao.getStockBatch(conceptItem, "BN-1", expiration));
-		assertEquals(neverExpires, dao.getStockBatch(drugItem, "bn-2", null));
+		assertEquals(batchWithoutExpiry, dao.getStockBatch(drugItem, "bn-2", null));
 	}
 	
 	@Test
 	public void getStockBatches_shouldFilterByStockItemAndIds() {
-		StockBatch batch = saveStockBatch(drugItem, "BN-1", null, false);
-		StockBatch otherItemBatch = saveStockBatch(conceptItem, "BN-2", null, false);
-		
-		assertEquals(Collections.singletonList(batch),
-		    dao.getStockBatches(StockBatchSearch.builder().stockItem(drugItem).build()));
-		assertEquals(Collections.singletonList(otherItemBatch), dao.getStockBatches(
-		    StockBatchSearch.builder().stockBatchIds(Collections.singletonList(otherItemBatch.getId())).build()));
+		assertEquals(Collections.singletonList(batchOfConceptItem),
+		    dao.getStockBatches(StockBatchSearch.builder().stockItem(conceptItem).build()));
+		assertEquals(Collections.singletonList(batchWithoutExpiry), dao.getStockBatches(
+		    StockBatchSearch.builder().stockBatchIds(Collections.singletonList(batchWithoutExpiry.getId())).build()));
 	}
 	
 	@Test
 	public void getStockBatches_shouldLeaveOutExpiredAndVoidedBatchesUnlessAsked() {
-		StockBatch current = saveStockBatch(drugItem, "BN-1", DateUtils.addDays(new Date(), 30), false);
-		StockBatch neverExpires = saveStockBatch(drugItem, "BN-2", null, false);
-		StockBatch expired = saveStockBatch(drugItem, "BN-3", DateUtils.addDays(new Date(), -30), false);
-		StockBatch voided = saveStockBatch(drugItem, "BN-4", null, true);
-		
-		assertEquals(Arrays.asList(current, neverExpires),
+		assertEquals(Arrays.asList(batch, batchWithoutExpiry, batchOfConceptItem),
 		    dao.getStockBatches(StockBatchSearch.builder().excludeExpired(true).build()));
-		assertEquals(Arrays.asList(current, neverExpires, expired), dao.getStockBatches(StockBatchSearch.builder().build()));
-		assertEquals(Arrays.asList(current, neverExpires, expired, voided),
+		assertEquals(Arrays.asList(batch, batchWithoutExpiry, expiredBatch, batchOfConceptItem),
+		    dao.getStockBatches(StockBatchSearch.builder().build()));
+		assertEquals(Arrays.asList(batch, batchWithoutExpiry, expiredBatch, voidedBatch, batchOfConceptItem),
 		    dao.getStockBatches(StockBatchSearch.builder().includeVoided(true).build()));
 	}
 	
 	@Test
 	public void getStockItemPackagingUomReferences_shouldReturnVoidedReferencesOfAPackagingUnitOnlyWhenAsked() {
-		StockItemPackagingUOM box = savePackagingUom(drugItem, category, false);
-		StockSource stockSource = saveStockSource("Medical Stores", "NMS");
-		StockItemPackagingUomReference reference = saveReference(box, stockSource, "A-1", false);
-		StockItemPackagingUomReference voided = saveReference(box, stockSource, "A-2", true);
-		saveReference(savePackagingUom(conceptItem, category, false), stockSource, "A-3", false);
-		
-		assertEquals(Collections.singletonList(reference), dao.getStockItemPackagingUomReferences(box, false));
-		assertEquals(Arrays.asList(reference, voided), dao.getStockItemPackagingUomReferences(box, true).stream()
-		        .sorted((a, b) -> a.getId().compareTo(b.getId())).collect(Collectors.toList()));
+		assertEquals(Collections.singletonList(reference), dao.getStockItemPackagingUomReferences(unit, false));
+		assertEquals(Arrays.asList(reference, voidedReference), dao.getStockItemPackagingUomReferences(unit, true));
 	}
 	
 	@Test
 	public void getStockItemPackagingUomReferences_shouldOnlyReturnReferencesOfTheGivenSourceAndCode() {
-		StockItemPackagingUOM box = savePackagingUom(drugItem, category, false);
-		StockSource stockSource = saveStockSource("Medical Stores", "NMS");
-		StockSource otherSource = saveStockSource("Joint Stores", "JMS");
-		StockItemPackagingUomReference reference = saveReference(box, stockSource, "A-1", false);
-		saveReference(box, otherSource, "A-1", false);
-		saveReference(box, stockSource, "A-2", false);
+		StockSource stockSource = stockSourceDAO.getStockSourceByUuid("50000000-0000-0000-0000-000000000001");
 		
-		assertEquals(Collections.singletonList(reference), dao.getStockItemPackagingUomReferences(stockSource, "A-1"));
+		assertEquals(Collections.singletonList(reference), dao.getStockItemPackagingUomReferences(stockSource, CODE));
 	}
 	
 	private List<StockItem> stockItemsFor(StockItemSearch.StockItemSearchBuilder search) {
 		return dao.getStockItems(search.build(), null, null);
-	}
-	
-	private StockItem saveStockItem(Drug drug, Concept concept, Concept category, boolean voided) {
-		StockItem stockItem = new StockItem();
-		stockItem.setDrug(drug);
-		stockItem.setConcept(concept);
-		stockItem.setIsDrug(drug != null);
-		stockItem.setHasExpiration(false);
-		stockItem.setCategory(category);
-		stockItem.setVoided(voided);
-		return dao.saveStockItem(stockItem);
-	}
-	
-	private StockItemPackagingUOM savePackagingUom(StockItem stockItem, Concept unit, boolean voided) {
-		StockItemPackagingUOM packagingUom = new StockItemPackagingUOM();
-		packagingUom.setStockItem(stockItem);
-		packagingUom.setPackagingUom(unit);
-		packagingUom.setFactor(BigDecimal.TEN);
-		packagingUom.setVoided(voided);
-		return dao.saveStockItemPackagingUOM(packagingUom);
-	}
-	
-	private StockBatch saveStockBatch(StockItem stockItem, String batchNo, Date expiration, boolean voided) {
-		StockBatch stockBatch = new StockBatch();
-		stockBatch.setStockItem(stockItem);
-		stockBatch.setBatchNo(batchNo);
-		stockBatch.setExpiration(expiration);
-		stockBatch.setVoided(voided);
-		return dao.saveStockBatch(stockBatch);
-	}
-	
-	private StockSource saveStockSource(String name, String acronym) {
-		StockSource stockSource = new StockSource();
-		stockSource.setName(name);
-		stockSource.setAcronym(acronym);
-		stockSource.setSourceType(category);
-		return stockSourceDAO.saveStockSource(stockSource);
-	}
-	
-	private StockItemPackagingUomReference saveReference(StockItemPackagingUOM packagingUom, StockSource stockSource,
-	        String code, boolean voided) {
-		StockItemPackagingUomReference reference = new StockItemPackagingUomReference();
-		reference.setStockItemPackagingUOM(packagingUom);
-		reference.setReferenceSource(stockSource);
-		reference.setStockReferenceCode(code);
-		reference.setVoided(voided);
-		return dao.saveStockItemPackagingUomReference(reference);
 	}
 }

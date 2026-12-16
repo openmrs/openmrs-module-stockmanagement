@@ -12,8 +12,6 @@ package org.openmrs.module.stockmanagement.api.validator;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import java.math.BigDecimal;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Concept;
@@ -29,24 +27,23 @@ import org.springframework.validation.Errors;
 
 public class StockItemValidatorTest extends BaseModuleContextSensitiveTest {
 	
+	private static final String TEST_DATA = "org/openmrs/module/stockmanagement/api/StockItemTestData.xml";
+	
 	private final StockItemValidator validator = new StockItemValidator();
 	
 	@Autowired
 	private StockItemDAO dao;
 	
-	private Drug drug;
-	
-	private Concept concept;
-	
 	@BeforeEach
 	public void setup() {
-		drug = Context.getConceptService().getDrug(3);
-		concept = Context.getConceptService().getConcept(5497);
+		executeDataSet(TEST_DATA);
 	}
 	
 	@Test
 	public void validate_shouldAcceptANewStockItemForADrugThatHasNone() {
-		assertFalse(validate(newStockItem(drug, drug.getConcept())).hasErrors());
+		Drug drugWithoutStockItem = Context.getConceptService().getDrug(2);
+		
+		assertFalse(validate(newStockItem(drugWithoutStockItem, drugWithoutStockItem.getConcept())).hasErrors());
 	}
 	
 	@Test
@@ -57,44 +54,37 @@ public class StockItemValidatorTest extends BaseModuleContextSensitiveTest {
 	
 	@Test
 	public void validate_shouldRejectANewStockItemForADrugThatAlreadyHasOne() {
-		StockItem existing = newStockItem(drug, drug.getConcept());
-		existing.setVoided(true);
-		dao.saveStockItem(existing);
+		Drug drugOfAVoidedStockItem = Context.getConceptService().getDrug(3);
 		
 		assertEquals("stockmanagement.stockitem.drugexists",
-		    validate(newStockItem(drug, drug.getConcept())).getFieldError("drug").getCode());
+		    validate(newStockItem(drugOfAVoidedStockItem, drugOfAVoidedStockItem.getConcept())).getFieldError("drug")
+		            .getCode());
 	}
 	
 	@Test
 	public void validate_shouldRejectANewStockItemForAConceptThatAlreadyHasOneWithoutADrug() {
-		dao.saveStockItem(newStockItem(null, concept));
+		Concept conceptOfAStockItem = Context.getConceptService().getConcept(5497);
 		
 		assertEquals("stockmanagement.stockitem.conceptexists",
-		    validate(newStockItem(null, concept)).getFieldError("concept").getCode());
+		    validate(newStockItem(null, conceptOfAStockItem)).getFieldError("concept").getCode());
 	}
 	
 	@Test
 	public void validate_shouldAcceptANewStockItemForTheConceptOfADrugThatHasAStockItem() {
-		dao.saveStockItem(newStockItem(drug, drug.getConcept()));
+		Concept conceptOfADrugWithAStockItem = Context.getConceptService().getDrug(11).getConcept();
 		
-		assertFalse(validate(newStockItem(null, drug.getConcept())).hasErrors());
+		assertFalse(validate(newStockItem(null, conceptOfADrugWithAStockItem)).hasErrors());
 	}
 	
 	@Test
 	public void validate_shouldAcceptAStockItemThatIsAlreadySaved() {
-		StockItem saved = dao.saveStockItem(newStockItem(drug, drug.getConcept()));
-		
-		assertFalse(validate(saved).hasErrors());
+		assertFalse(validate(dao.getStockItemByUuid("10000000-0000-0000-0000-000000000001")).hasErrors());
 	}
 	
 	@Test
 	public void validate_shouldRejectPackagingUnitsOfAnotherStockItem() {
-		StockItem stockItem = dao.saveStockItem(newStockItem(drug, drug.getConcept()));
-		StockItemPackagingUOM unitOfAnotherItem = new StockItemPackagingUOM();
-		unitOfAnotherItem.setStockItem(dao.saveStockItem(newStockItem(null, concept)));
-		unitOfAnotherItem.setPackagingUom(concept);
-		unitOfAnotherItem.setFactor(BigDecimal.ONE);
-		dao.saveStockItemPackagingUOM(unitOfAnotherItem);
+		StockItem stockItem = dao.getStockItemByUuid("10000000-0000-0000-0000-000000000001");
+		StockItemPackagingUOM unitOfAnotherItem = dao.getStockItemPackagingUOMByUuid("20000000-0000-0000-0000-000000000002");
 		stockItem.setPurchasePriceUoM(unitOfAnotherItem);
 		stockItem.setReorderLevelUOM(unitOfAnotherItem);
 		stockItem.setDispensingUnitPackagingUoM(unitOfAnotherItem);

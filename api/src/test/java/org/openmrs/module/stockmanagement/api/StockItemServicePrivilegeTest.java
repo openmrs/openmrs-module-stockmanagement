@@ -12,14 +12,12 @@ package org.openmrs.module.stockmanagement.api;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.math.BigDecimal;
 import java.nio.file.Paths;
 import java.util.Collections;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
-import org.openmrs.Drug;
 import org.openmrs.Person;
 import org.openmrs.PersonName;
 import org.openmrs.Privilege;
@@ -49,7 +47,9 @@ public class StockItemServicePrivilegeTest extends BaseModuleContextSensitiveTes
 	
 	private static final String PASSWORD = "TestPassword123!";
 	
-	private static final String CODE = "NMS-001";
+	private static final String TEST_DATA = "org/openmrs/module/stockmanagement/api/StockItemTestData.xml";
+	
+	private static final String CODE = "M221680001EP30T";
 	
 	@Autowired
 	private StockItemService service;
@@ -73,45 +73,14 @@ public class StockItemServicePrivilegeTest extends BaseModuleContextSensitiveTes
 	private StockBatch stockBatch;
 	
 	@BeforeEach
-	public void saveAStockItemWithAPackagingUnitReferencesAndABatch() {
-		Drug drug = Context.getConceptService().getDrug(3);
-		
-		stockItem = new StockItem();
-		stockItem.setDrug(drug);
-		stockItem.setConcept(drug.getConcept());
-		stockItem.setIsDrug(true);
-		stockItem.setHasExpiration(false);
-		dao.saveStockItem(stockItem);
-		
-		packagingUom = new StockItemPackagingUOM();
-		packagingUom.setStockItem(stockItem);
-		packagingUom.setPackagingUom(drug.getConcept());
-		packagingUom.setFactor(BigDecimal.TEN);
-		dao.saveStockItemPackagingUOM(packagingUom);
-		
-		stockSource = new StockSource();
-		stockSource.setName("Medical Stores");
-		stockSource.setAcronym("NMS");
-		stockSource.setSourceType(drug.getConcept());
-		stockSourceDAO.saveStockSource(stockSource);
-		
-		itemReference = new StockItemReference();
-		itemReference.setStockItem(stockItem);
-		itemReference.setReferenceSource(stockSource);
-		itemReference.setStockReferenceCode(CODE);
-		dao.saveStockItemReference(itemReference);
-		
-		packagingUomReference = new StockItemPackagingUomReference();
-		packagingUomReference.setStockItemPackagingUOM(packagingUom);
-		packagingUomReference.setReferenceSource(stockSource);
-		packagingUomReference.setStockReferenceCode(CODE);
-		dao.saveStockItemPackagingUomReference(packagingUomReference);
-		
-		stockBatch = new StockBatch();
-		stockBatch.setStockItem(stockItem);
-		stockBatch.setBatchNo("BN-1");
-		dao.saveStockBatch(stockBatch);
-		Context.flushSession();
+	public void setup() {
+		executeDataSet(TEST_DATA);
+		stockItem = dao.getStockItemByUuid("10000000-0000-0000-0000-000000000001");
+		packagingUom = dao.getStockItemPackagingUOMByUuid("20000000-0000-0000-0000-000000000001");
+		stockSource = stockSourceDAO.getStockSourceByUuid("50000000-0000-0000-0000-000000000001");
+		itemReference = dao.getStockItemReferenceByUuid("30000000-0000-0000-0000-000000000001");
+		packagingUomReference = dao.getStockItemPackagingUomReferenceByUuid("40000000-0000-0000-0000-000000000001");
+		stockBatch = dao.getStockBatchByUuid("70000000-0000-0000-0000-000000000001");
 	}
 	
 	@Test
@@ -155,7 +124,7 @@ public class StockItemServicePrivilegeTest extends BaseModuleContextSensitiveTes
 	@Test
 	public void shouldLetAUserWithOnlyTheMutatePrivilegeChangeButNotReadStockItems() {
 		StockItem newStockItem = new StockItem();
-		newStockItem.setDrug(Context.getConceptService().getDrug(11));
+		newStockItem.setDrug(Context.getConceptService().getDrug(2));
 		newStockItem.setConcept(newStockItem.getDrug().getConcept());
 		newStockItem.setIsDrug(true);
 		newStockItem.setHasExpiration(false);

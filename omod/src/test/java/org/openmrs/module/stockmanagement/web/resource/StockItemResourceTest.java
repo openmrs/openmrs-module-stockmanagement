@@ -31,19 +31,21 @@ import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
-import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
-import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
-import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
 import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
 import org.openmrs.web.test.jupiter.BaseModuleWebContextSensitiveTest;
+import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 public class StockItemResourceTest extends BaseModuleWebContextSensitiveTest {
+	
+	private static final String TEST_DATA = "org/openmrs/module/stockmanagement/api/StockItemTestData.xml";
+	
+	private static final String STOCK_ITEM_UUID = "10000000-0000-0000-0000-000000000001";
 	
 	private static final String PASSWORD = "TestPassword123!";
 	
@@ -52,12 +54,10 @@ public class StockItemResourceTest extends BaseModuleWebContextSensitiveTest {
 	@Autowired
 	private StockItemDAO stockItemDAO;
 	
-	@Autowired
-	private StockSourceDAO stockSourceDAO;
-	
 	@BeforeEach
 	public void setup() throws Exception {
 		initializeInMemoryDatabase();
+		executeDataSet(TEST_DATA);
 	}
 	
 	@Test
@@ -83,7 +83,7 @@ public class StockItemResourceTest extends BaseModuleWebContextSensitiveTest {
 	
 	@Test
 	public void save_shouldCreateAStockItemForADrugWithTheConceptOfThatDrug() {
-		Drug drug = Context.getConceptService().getDrug(3);
+		Drug drug = Context.getConceptService().getDrug(2);
 		StockItemDTO dto = new StockItemDTO();
 		dto.setDrugUuid(drug.getUuid());
 		dto.setDispensingUnitUuid(drug.getConcept().getUuid());
@@ -111,8 +111,7 @@ public class StockItemResourceTest extends BaseModuleWebContextSensitiveTest {
 	
 	@Test
 	public void save_shouldRejectASecondStockItemForADrug() {
-		saveStockItem(Context.getConceptService().getDrug(3));
-		Drug drug = Context.getConceptService().getDrug(3);
+		Drug drug = Context.getConceptService().getDrug(11);
 		StockItemDTO dto = new StockItemDTO();
 		dto.setDrugUuid(drug.getUuid());
 		dto.setDispensingUnitUuid(drug.getConcept().getUuid());
@@ -125,14 +124,9 @@ public class StockItemResourceTest extends BaseModuleWebContextSensitiveTest {
 	
 	@Test
 	public void save_shouldUpdateAStockItemAndItsPackagingUnits() {
-		StockItem stockItem = saveStockItem(Context.getConceptService().getDrug(3));
-		StockItemPackagingUOM box = new StockItemPackagingUOM();
-		box.setStockItem(stockItem);
-		box.setPackagingUom(stockItem.getConcept());
-		box.setFactor(BigDecimal.TEN);
-		stockItemDAO.saveStockItemPackagingUOM(box);
-		StockItemDTO dto = resource.getByUniqueId(stockItem.getUuid());
-		dto.setDispensingUnitUuid(stockItem.getConcept().getUuid());
+		StockItemPackagingUOM box = stockItemDAO.getStockItemPackagingUOMByUuid("20000000-0000-0000-0000-000000000001");
+		StockItemDTO dto = resource.getByUniqueId(STOCK_ITEM_UUID);
+		dto.setDispensingUnitUuid(dto.getConceptUuid());
 		dto.setCommonName("Renamed");
 		dto.setPurchasePrice(BigDecimal.valueOf(250));
 		dto.setPurchasePriceUoMUuid(box.getUuid());
@@ -149,27 +143,20 @@ public class StockItemResourceTest extends BaseModuleWebContextSensitiveTest {
 	
 	@Test
 	public void save_shouldSetAPreferredVendorForAUserWithoutTheStockSourcePrivilege() {
-		StockItem stockItem = saveStockItem(null);
-		StockSource stockSource = new StockSource();
-		stockSource.setName("Medical Stores");
-		stockSource.setAcronym("NMS");
-		stockSource.setSourceType(stockItem.getConcept());
-		stockSourceDAO.saveStockSource(stockSource);
-		Context.flushSession();
-		loginWithOnly(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE);
-		StockItemDTO dto = resource.getByUniqueId(stockItem.getUuid());
-		dto.setPreferredVendorUuid(stockSource.getUuid());
+		// the stock item has a category, and a save looks its concept up
+		loginWithOnly(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE,
+		    PrivilegeConstants.GET_CONCEPTS);
+		StockItemDTO dto = resource.getByUniqueId("10000000-0000-0000-0000-000000000002");
+		dto.setPreferredVendorUuid("50000000-0000-0000-0000-000000000001");
 		
 		assertEquals("Medical Stores", resource.save(dto).getPreferredVendorName());
 	}
 	
 	@Test
 	public void doSearch_shouldReturnThePageAtTheGivenPageNumberAndTheTotalCount() {
-		StockItem first = saveStockItem(Context.getConceptService().getDrug(3));
-		saveStockItem(Context.getConceptService().getDrug(2));
-		StockItem third = saveStockItem(null);
 		RequestContext context = new RequestContext();
 		context.setRequest(new MockHttpServletRequest());
+		context.setIncludeAll(true);
 		context.setLimit(2);
 		
 		AlreadyPaged<StockItemDTO> firstPage = (AlreadyPaged<StockItemDTO>) resource.doSearch(context);
@@ -177,37 +164,26 @@ public class StockItemResourceTest extends BaseModuleWebContextSensitiveTest {
 		AlreadyPaged<StockItemDTO> secondPage = (AlreadyPaged<StockItemDTO>) resource.doSearch(context);
 		
 		assertEquals(2, firstPage.getPageOfResults().size());
-		assertEquals(first.getUuid(), firstPage.getPageOfResults().get(0).getUuid());
+		assertEquals(STOCK_ITEM_UUID, firstPage.getPageOfResults().get(0).getUuid());
 		assertTrue(firstPage.hasMoreResults());
 		assertEquals(3L, firstPage.getTotalCount());
 		assertEquals(1, secondPage.getPageOfResults().size());
-		assertEquals(third.getUuid(), secondPage.getPageOfResults().get(0).getUuid());
+		assertEquals("10000000-0000-0000-0000-000000000003", secondPage.getPageOfResults().get(0).getUuid());
 		assertFalse(secondPage.hasMoreResults());
 		assertEquals(3L, secondPage.getTotalCount());
 	}
 	
 	@Test
 	public void doSearch_shouldFilterByDrug() {
-		StockItem stockItem = saveStockItem(Context.getConceptService().getDrug(3));
-		saveStockItem(Context.getConceptService().getDrug(2));
 		MockHttpServletRequest request = new MockHttpServletRequest();
-		request.setParameter("drugUuid", stockItem.getDrug().getUuid());
+		request.setParameter("drugUuid", Context.getConceptService().getDrug(11).getUuid());
 		RequestContext context = new RequestContext();
 		context.setRequest(request);
 		
 		AlreadyPaged<StockItemDTO> page = (AlreadyPaged<StockItemDTO>) resource.doSearch(context);
 		
 		assertEquals(1, page.getPageOfResults().size());
-		assertEquals(stockItem.getUuid(), page.getPageOfResults().get(0).getUuid());
-	}
-	
-	private StockItem saveStockItem(Drug drug) {
-		StockItem stockItem = new StockItem();
-		stockItem.setDrug(drug);
-		stockItem.setConcept(drug == null ? Context.getConceptService().getConcept(5497) : drug.getConcept());
-		stockItem.setIsDrug(drug != null);
-		stockItem.setHasExpiration(false);
-		return stockItemDAO.saveStockItem(stockItem);
+		assertEquals(STOCK_ITEM_UUID, page.getPageOfResults().get(0).getUuid());
 	}
 	
 	private void loginWithOnly(String... privilegeNames) {

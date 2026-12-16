@@ -10,6 +10,11 @@
 package org.openmrs.module.stockmanagement;
 
 import org.apache.commons.lang.StringUtils;
+import org.openmrs.api.LocationService;
+import org.openmrs.module.stockmanagement.api.StockManagementException;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
+import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
+import java.lang.reflect.Array;
 import org.apache.commons.lang.time.DateUtils;
 import org.hibernate.Query;
 import org.junit.Before;
@@ -24,8 +29,6 @@ import org.openmrs.Order;
 import org.openmrs.Patient;
 import org.openmrs.Role;
 import org.openmrs.User;
-import org.openmrs.api.APIException;
-import org.openmrs.api.LocationService;
 import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSession;
@@ -34,24 +37,19 @@ import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
-import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
-import org.openmrs.module.stockmanagement.api.dto.ImportResult;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
-import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
-import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
@@ -65,10 +63,7 @@ import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
-import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.impl.StockManagementServiceImpl;
-import org.openmrs.module.stockmanagement.api.jobs.StockItemImportJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
 import org.openmrs.module.stockmanagement.api.model.BatchJobType;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
@@ -76,38 +71,29 @@ import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
-import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
 import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
 import org.openmrs.module.stockmanagement.api.model.StockOperation;
 import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
 import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockRule;
-import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import java.lang.reflect.Array;
 import java.math.BigDecimal;
-import java.net.URL;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.junit.Assert.assertEquals;
@@ -116,7 +102,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 import org.openmrs.util.OpenmrsUtil;
 import org.apache.commons.lang3.time.DateFormatUtils;
 
@@ -1551,31 +1536,13 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	
 	@Test
 	public void getStockItemByDrug_shouldReturnTheStockItemsOfTheDrugIncludingVoidedOnes() {
-		Drug drug = Context.getConceptService().getDrug(3);
-		StockItem stockItem = newStockItemOf(drug);
-		stockItemDAO.saveStockItem(stockItem);
-		StockItem voided = newStockItemOf(drug);
-		voided.setVoided(true);
-		voided.setVoidReason("Duplicate");
-		stockItemDAO.saveStockItem(voided);
-		StockItem ofAnotherDrug = newStockItemOf(Context.getConceptService().getDrug(11));
-		stockItemDAO.saveStockItem(ofAnotherDrug);
-		Context.flushSession();
+		executeDataSet("org/openmrs/module/stockmanagement/api/StockItemTestData.xml");
+		StockItem ofNyquil = stockItemDAO.getStockItemByUuid("10000000-0000-0000-0000-000000000001");
+		StockItem voidedOfAspirin = stockItemDAO.getStockItemByUuid("10000000-0000-0000-0000-000000000003");
+		StockManagementService service = Context.getService(StockManagementService.class);
 		
-		List<StockItem> found = Context.getService(StockManagementService.class).getStockItemByDrug(3);
-		
-		assertTrue(found.contains(stockItem));
-		assertTrue(found.contains(voided));
-		assertFalse(found.contains(ofAnotherDrug));
-		assertTrue(Context.getService(StockManagementService.class).getStockItemByDrug(null).isEmpty());
-	}
-	
-	private StockItem newStockItemOf(Drug drug) {
-		StockItem stockItem = new StockItem();
-		stockItem.setDrug(drug);
-		stockItem.setConcept(drug.getConcept());
-		stockItem.setIsDrug(true);
-		stockItem.setHasExpiration(false);
-		return stockItem;
+		assertEquals(Collections.singletonList(ofNyquil), service.getStockItemByDrug(11));
+		assertEquals(Collections.singletonList(voidedOfAspirin), service.getStockItemByDrug(3));
+		assertTrue(service.getStockItemByDrug(null).isEmpty());
 	}
 }
