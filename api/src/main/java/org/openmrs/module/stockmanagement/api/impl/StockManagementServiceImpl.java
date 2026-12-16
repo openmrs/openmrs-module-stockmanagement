@@ -42,7 +42,6 @@ import org.openmrs.module.stockmanagement.api.search.StockItemPackagingUOMSearch
 import org.openmrs.module.stockmanagement.api.search.StockItemSearch;
 import org.openmrs.module.stockmanagement.api.utils.StockItemDTOConverter;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
-import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
@@ -123,7 +122,6 @@ import org.openmrs.module.stockmanagement.tasks.StockOperationNotificationTask;
 import org.openmrs.notification.Alert;
 import org.openmrs.notification.Template;
 import org.openmrs.util.OpenmrsConstants;
-import org.springframework.util.Assert;
 
 import javax.mail.Session;
 import java.math.BigDecimal;

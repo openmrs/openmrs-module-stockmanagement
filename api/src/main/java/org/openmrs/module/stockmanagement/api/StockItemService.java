@@ -24,7 +24,6 @@ import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
 import org.openmrs.module.stockmanagement.api.model.StockItemReference;
-import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.search.StockBatchSearch;
 import org.openmrs.module.stockmanagement.api.search.StockItemPackagingUOMSearch;
 import org.openmrs.module.stockmanagement.api.search.StockItemSearch;

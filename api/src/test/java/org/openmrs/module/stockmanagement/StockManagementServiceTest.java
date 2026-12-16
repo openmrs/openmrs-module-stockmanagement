@@ -9,18 +9,11 @@
  */
 package org.openmrs.module.stockmanagement;
 
-import org.apache.commons.lang.StringUtils;
-import org.openmrs.api.LocationService;
-import org.openmrs.module.stockmanagement.api.StockManagementException;
-import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
-import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
-import java.lang.reflect.Array;
 import org.apache.commons.lang.time.DateUtils;
 import org.hibernate.Query;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.openmrs.Concept;
 import org.openmrs.Drug;
@@ -29,7 +22,6 @@ import org.openmrs.Order;
 import org.openmrs.Patient;
 import org.openmrs.Role;
 import org.openmrs.User;
-import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSession;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
