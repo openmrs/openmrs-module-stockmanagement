@@ -172,6 +172,7 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 	}
 	
 	@Test
+	@SuppressWarnings("unchecked")
 	public void search_shouldTreatStartIndexAsRowOffset() {
 		for (int i = 0; i < 3; i++) {
 			resource.save(buildValidScopeDto());
