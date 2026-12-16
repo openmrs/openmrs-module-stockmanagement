@@ -93,6 +93,17 @@ public class StockSourceServiceImplTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
+	public void saveStockSource_shouldIgnoreSpacesAroundTheNameAndAcronymAlreadySaved() {
+		stockSourceService.saveStockSource(newStockSource(" Medical Stores ", " NMS "));
+		
+		ValidationException exception = assertThrows(ValidationException.class,
+		    () -> stockSourceService.saveStockSource(newStockSource()));
+		
+		assertNotNull(exception.getErrors().getFieldError("name"));
+		assertNotNull(exception.getErrors().getFieldError("acronym"));
+	}
+	
+	@Test
 	public void saveStockSource_shouldAcceptANameThatOnlyStartsLikeAnother() {
 		stockSourceService.saveStockSource(newStockSource());
 		
