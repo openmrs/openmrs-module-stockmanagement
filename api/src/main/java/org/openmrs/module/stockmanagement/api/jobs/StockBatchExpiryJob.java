@@ -23,7 +23,6 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.StockLocationTags;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
-import org.openmrs.module.stockmanagement.api.Roles;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
@@ -430,19 +429,10 @@ public class StockBatchExpiryJob extends AbstractTask {
 	        Map<Integer, PartyDTO> partyLocationDTOMap, Map<Integer, List<StockItemInventory>> stockBatchBalances,
 	        StockManagementService stockManagementService) {
 		
-		List<Role> rolesWithPrivileges = new ArrayList<>();
 		UserService userService = Context.getUserService();
-		Role role = userService.getRole(Roles.INVENTORY_MANAGER);
-		if (role != null)
-			rolesWithPrivileges.add(role);
-		role = userService.getRole(Roles.INVENTORY_CLERK);
-		if (role != null)
-			rolesWithPrivileges.add(role);
-		if (rolesWithPrivileges.isEmpty()) {
-			rolesWithPrivileges = userService.getAllRoles().stream()
-			        .filter(p -> p.hasPrivilege(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE))
-			        .collect(Collectors.toList());
-		}
+		List<Role> rolesWithPrivileges = userService.getAllRoles().stream()
+		        .filter(p -> p.hasPrivilege(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE))
+		        .collect(Collectors.toList());
 		if (rolesWithPrivileges.isEmpty()) {
 			return new HashMap<>();
 		}
