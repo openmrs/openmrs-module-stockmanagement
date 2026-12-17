@@ -43,6 +43,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -89,7 +90,7 @@ public class StockBatchExpiryJobTest extends BaseModuleContextSensitiveTest {
 		wardParty.setLocationId(WARD_LOCATION_ID);
 		List<PartyDTO> stockHoldingParties = Arrays.asList(mainStoreParty, wardParty);
 		when(stockManagementService.getAllStockHoldingPartyList()).thenReturn(stockHoldingParties);
-		when(stockManagementService.findParty(any(PartySearchFilter.class)))
+		lenient().when(stockManagementService.findParty(any(PartySearchFilter.class)))
 		        .thenReturn(new Result<>(stockHoldingParties, stockHoldingParties.size()));
 		
 		StockBatchDTO batch = new StockBatchDTO();
@@ -98,7 +99,8 @@ public class StockBatchExpiryJobTest extends BaseModuleContextSensitiveTest {
 		        .thenReturn(Collections.singletonList(batch));
 		when(stockManagementService.getStockBatchLocationInventory(Collections.singletonList(batch.getId())))
 		        .thenReturn(Arrays.asList(inventoryAt(mainStoreParty, batch), inventoryAt(wardParty, batch)));
-		when(stockManagementService.getActiveUsersAssignedForScope(anyInt(), anyList())).thenReturn(Collections.emptyList());
+		lenient().when(stockManagementService.getActiveUsersAssignedForScope(anyInt(), anyList()))
+		        .thenReturn(Collections.emptyList());
 	}
 	
 	@AfterEach
@@ -159,7 +161,7 @@ public class StockBatchExpiryJobTest extends BaseModuleContextSensitiveTest {
 	private void setAvailableRoles(Role... roles) {
 		when(userService.getAllRoles()).thenReturn(Arrays.asList(roles));
 		for (Role role : roles) {
-			when(userService.getRole(role.getRole())).thenReturn(role);
+			lenient().when(userService.getRole(role.getRole())).thenReturn(role);
 		}
 	}
 	
