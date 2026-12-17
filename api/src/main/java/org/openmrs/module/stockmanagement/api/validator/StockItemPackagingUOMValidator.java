@@ -13,7 +13,7 @@ import org.apache.commons.lang.StringUtils;
 import org.openmrs.annotation.Handler;
 import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMDTO;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.springframework.validation.Errors;
@@ -42,7 +42,7 @@ public class StockItemPackagingUOMValidator implements Validator {
 			return;
 		}
 		
-		StockManagementService service = Context.getService(StockManagementService.class);
+		StockItemService service = Context.getService(StockItemService.class);
 		StockItemPackagingUOMDTO object = (StockItemPackagingUOMDTO) target;
 		StockItemPackagingUOM stockItemPackagingUOM = null;
 		if (object.getUuid() != null) {

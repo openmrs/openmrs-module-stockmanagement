@@ -9,13 +9,11 @@
  */
 package org.openmrs.module.stockmanagement;
 
-import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.time.DateUtils;
 import org.hibernate.Query;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.openmrs.Concept;
 import org.openmrs.Drug;
@@ -24,35 +22,26 @@ import org.openmrs.Order;
 import org.openmrs.Patient;
 import org.openmrs.Role;
 import org.openmrs.User;
-import org.openmrs.api.APIException;
-import org.openmrs.api.LocationService;
-import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSession;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
-import org.openmrs.module.stockmanagement.api.StockManagementException;
+import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobDTO;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
-import org.openmrs.module.stockmanagement.api.dto.ImportResult;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
-import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
-import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemTransactionSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
@@ -66,10 +55,7 @@ import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItem;
-import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
 import org.openmrs.module.stockmanagement.api.impl.StockManagementServiceImpl;
-import org.openmrs.module.stockmanagement.api.jobs.StockItemImportJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
 import org.openmrs.module.stockmanagement.api.model.BatchJobType;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
@@ -77,38 +63,29 @@ import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
-import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
 import org.openmrs.module.stockmanagement.api.model.StockItemTransaction;
 import org.openmrs.module.stockmanagement.api.model.StockOperation;
 import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
 import org.openmrs.module.stockmanagement.api.model.StockOperationStatus;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockRule;
-import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import java.lang.reflect.Array;
 import java.math.BigDecimal;
-import java.net.URL;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.junit.Assert.assertEquals;
@@ -117,7 +94,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 import org.openmrs.util.OpenmrsUtil;
 import org.apache.commons.lang3.time.DateFormatUtils;
 
@@ -135,6 +111,9 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
+	
+	@Autowired
+	private StockItemDAO stockItemDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -177,6 +156,7 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void setupMocks() {
 		MockitoAnnotations.initMocks(this);
 		stockManagementService.setStockSourceDAO(stockSourceDAO);
+		stockManagementService.setStockItemDAO(stockItemDAO);
 	}
 	
 	@Test
@@ -490,29 +470,6 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void findStockItemPackagingUOMs_shouldFilterOnAllCriteria() {
-		stockManagementService.setDao(dao());
-		StockItemPackagingUOM so = eu().newStockItemPackagingUOM(dao());
-		so.setVoided(false);
-		daoInstance.saveStockItemPackagingUOM(so);
-		StockItemPackagingUOMSearchFilter filter = new StockItemPackagingUOMSearchFilter();
-		filter.setLimit(10);
-		filter.setStartIndex(0);
-		Result<StockItemPackagingUOMDTO> result = stockManagementService.findStockItemPackagingUOMs(filter);
-		assertThat(result.getData().size(), greaterThanOrEqualTo(1));
-		
-		filter = new StockItemPackagingUOMSearchFilter();
-		filter.setStockItemUuids(Arrays.asList(so.getStockItem().getUuid()));
-		result = stockManagementService.findStockItemPackagingUOMs(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-		
-		filter = new StockItemPackagingUOMSearchFilter();
-		filter.setStockItemIds(Arrays.asList(so.getStockItem().getId()));
-		result = stockManagementService.findStockItemPackagingUOMs(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-	}
-	
-	@Test
 	public void findStockOperationItems_shouldFilterOnAllCriteria() {
 		stockManagementService.setDao(dao());
 		StockOperationItem so = eu().newStockOperationItem(dao());
@@ -585,66 +542,6 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void findStockBatchs_shouldFilterOnAllCriteria() {
-		stockManagementService.setDao(dao());
-		StockBatch so = eu().newStockBatch(dao());
-		so.setVoided(false);
-		daoInstance.saveStockBatch(so);
-		
-		StockBatchSearchFilter filter = new StockBatchSearchFilter();
-		filter.setLimit(10);
-		filter.setStartIndex(0);
-		Result<StockBatchDTO> result = stockManagementService.findStockBatches(filter);
-		assertThat(result.getData().size(), greaterThanOrEqualTo(1));
-		
-		filter = new StockBatchSearchFilter();
-		filter.setStockItemUuid(so.getStockItem().getUuid());
-		result = stockManagementService.findStockBatches(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-		
-		filter = new StockBatchSearchFilter();
-		filter.setStockItemId(so.getStockItem().getId());
-		result = stockManagementService.findStockBatches(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-	}
-	
-	@Test
-	public void findStockItems_shouldFilterOnAllCriteria() {
-		stockManagementService.setDao(dao());
-		StockItem so = eu().newStockItem(dao(), true);
-		so.setVoided(false);
-		daoInstance.saveStockItem(so);
-		
-		StockItemSearchFilter filter = new StockItemSearchFilter();
-		filter.setLimit(10);
-		filter.setStartIndex(0);
-		Result<StockItemDTO> result = stockManagementService.findStockItems(filter);
-		assertThat(result.getData().size(), greaterThanOrEqualTo(1));
-		
-		filter = new StockItemSearchFilter();
-		filter.setDrugs(Arrays.asList(so.getDrug()));
-		result = stockManagementService.findStockItems(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-		
-		filter = new StockItemSearchFilter();
-		filter.setConcepts(Arrays.asList(so.getConcept()));
-		result = stockManagementService.findStockItems(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-		
-		filter = new StockItemSearchFilter();
-		filter.setSearchEitherDrugsOrConcepts(true);
-		filter.setConcepts(Arrays.asList(so.getConcept()));
-		filter.setDrugs(Arrays.asList(so.getDrug()));
-		result = stockManagementService.findStockItems(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-		
-		filter = new StockItemSearchFilter();
-		filter.setUuid(so.getUuid());
-		result = stockManagementService.findStockItems(filter);
-		assertTrue(result.getData().stream().anyMatch(p -> p.getUuid().equalsIgnoreCase(so.getUuid())));
-	}
-	
-	@Test
 	public void findStockOperationLinks_shouldFilterOnAllCriteria() {
 		stockManagementService.setDao(dao());
 		Result<StockOperationLinkDTO> result = stockManagementService.findStockOperationLinks(UUID.randomUUID().toString());
@@ -654,14 +551,14 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void getStockInventory_shouldFilterOnAllCriteria() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		
 		StockItemPackagingUOM packagingUom = entityUtil.newStockItemPackagingUOM(dao(), false, stockItem);
 		packagingUom.setFactor(BigDecimal.valueOf(2));
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		
 		StockBatch stockBatch = eu().newStockBatch(dao(), stockItem);
-		dao().saveStockBatch(stockBatch);
+		stockItemDAO.saveStockBatch(stockBatch);
 		
 		StockItemTransaction so = eu().newStockItemTransaction(dao(), stockItem, stockBatch, packagingUom);
 		so.setQuantity(BigDecimal.valueOf(10));
@@ -689,11 +586,11 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void getStockInventory_shouldReturnAllItemsWhenItemGroupFiltersAreNotRequired() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		StockBatch stockBatch = eu().newStockBatch(dao(), stockItem);
-		dao().saveStockBatch(stockBatch);
+		stockItemDAO.saveStockBatch(stockBatch);
 		StockItemTransaction transaction = eu().newStockItemTransaction(dao(), stockItem, stockBatch, packagingUom);
 		transaction.setQuantity(BigDecimal.TEN);
 		dao().saveStockItemTransaction(transaction);
@@ -710,11 +607,11 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void getStockInventory_shouldApplyRecordPrivilegesWithoutItemGroupFilters() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		StockBatch stockBatch = eu().newStockBatch(dao(), stockItem);
-		dao().saveStockBatch(stockBatch);
+		stockItemDAO.saveStockBatch(stockBatch);
 		StockItemTransaction transaction = eu().newStockItemTransaction(dao(), stockItem, stockBatch, packagingUom);
 		dao().saveStockItemTransaction(transaction);
 		
@@ -748,13 +645,13 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void getStockInventory_shouldPageUnfilteredResultsAndCountThem() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		StockBatch firstBatch = eu().newStockBatch(dao(), stockItem);
-		dao().saveStockBatch(firstBatch);
+		stockItemDAO.saveStockBatch(firstBatch);
 		StockBatch secondBatch = eu().newStockBatch(dao(), stockItem);
-		dao().saveStockBatch(secondBatch);
+		stockItemDAO.saveStockBatch(secondBatch);
 		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, firstBatch, packagingUom));
 		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, secondBatch, packagingUom));
 		
@@ -772,13 +669,13 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void getStockInventory_shouldUseStartIndexAsExactRowOffset() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		StockBatch firstBatch = eu().newStockBatch(dao(), stockItem);
-		dao().saveStockBatch(firstBatch);
+		stockItemDAO.saveStockBatch(firstBatch);
 		StockBatch secondBatch = eu().newStockBatch(dao(), stockItem);
-		dao().saveStockBatch(secondBatch);
+		stockItemDAO.saveStockBatch(secondBatch);
 		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, firstBatch, packagingUom));
 		dao().saveStockItemTransaction(eu().newStockItemTransaction(dao(), stockItem, secondBatch, packagingUom));
 		
@@ -801,11 +698,11 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void getStockInventory_shouldIncludeStockItemUuidForUnfilteredRows() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		StockBatch stockBatch = eu().newStockBatch(dao(), stockItem);
-		dao().saveStockBatch(stockBatch);
+		stockItemDAO.saveStockBatch(stockBatch);
 		StockItemTransaction transaction = eu().newStockItemTransaction(dao(), stockItem, stockBatch, packagingUom);
 		transaction.setQuantity(BigDecimal.TEN);
 		dao().saveStockItemTransaction(transaction);
@@ -822,11 +719,11 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void getStockInventory_shouldPageConsumptionInventory() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		StockBatch stockBatch = eu().newStockBatch(dao(), stockItem);
-		dao().saveStockBatch(stockBatch);
+		stockItemDAO.saveStockBatch(stockBatch);
 		StockItemTransaction transaction = eu().newStockItemTransaction(dao(), stockItem, stockBatch, packagingUom);
 		transaction.setQuantity(BigDecimal.TEN);
 		transaction.setDateCreated(DateUtils.addDays(new Date(), -1));
@@ -903,13 +800,13 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	@Test
 	public void dispenseStockItems() {
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		
 		StockItemPackagingUOM packagingUom = entityUtil.newStockItemPackagingUOM(dao(), false, stockItem);
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		
 		StockBatch stockBatch = eu().newStockBatch(dao(), stockItem);
-		dao().saveStockBatch(stockBatch);
+		stockItemDAO.saveStockBatch(stockBatch);
 		
 		for (int i = 3; i > 0; i--) {
 			StockItemTransaction stockItemTransaction = eu().newStockItemTransaction(dao(), stockItem, stockBatch,
@@ -959,187 +856,14 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void importStockItems() throws Exception {
-		URL resource = getClass().getClassLoader().getResource(EntityUtil.STOCK_ITEMS_IMPORT_CSV);
-		Path path = Paths.get(resource.toURI()).toFile().toPath();
-		StockItemImportJob importJob = new StockItemImportJob(path, false);
-		importJob.execute();
-		ImportResult importResult = (ImportResult) importJob.getResult();
-		if (!importResult.getSuccess()) {
-			throw new Exception(String.join(", ", importResult.getErrors()));
-		}
-		assertTrue(importResult.getSuccess());
-		
-		StockItemSearchFilter stockItemSearchFilter = new StockItemSearchFilter();
-		stockItemSearchFilter.setIncludeVoided(true);
-		Result<StockItemDTO> stockItemDTOs = dao().findStockItems(stockItemSearchFilter);
-		
-		assertEquals(5, stockItemDTOs.getData().size());
-		Optional<StockItemDTO> stockItemOptional = stockItemDTOs.getData().stream().filter(p -> p.getDrugId().equals(2))
-		        .findFirst();
-		assertTrue("Drug Stock item is present", stockItemOptional.isPresent());
-		StockItemDTO stockItem = stockItemOptional.get();
-		assertTrue(stockItem.getHasExpiration());
-		assertEquals(stockItem.getCommonName(), "TEST 2");
-		assertNull(stockItem.getAcronym());
-		assertEquals(stockItem.getPreferredVendorName(), "National Medical Stores");
-		assertEquals(stockItem.getDispensingUnitId(), (Integer) 20);
-		assertEquals(stockItem.getDispensingUnitPackagingConceptId(), (Integer) 20);
-		assertEquals(stockItem.getReorderLevel().compareTo(BigDecimal.valueOf(50)), 0);
-		assertEquals(stockItem.getReorderLevelConceptId(), (Integer) 20);
-		assertEquals(stockItem.getPurchasePrice().compareTo(BigDecimal.valueOf(13)), 0);
-		assertEquals(stockItem.getPurchasePriceConceptId(), (Integer) 20);
-		
-		stockItemOptional = stockItemDTOs.getData().stream().filter(p -> p.getConceptId().equals(5497)).findFirst();
-		assertTrue("Concenpt Stock item is present", stockItemOptional.isPresent());
-		stockItem = stockItemOptional.get();
-		assertFalse(stockItem.getHasExpiration());
-		assertEquals(stockItem.getCommonName(), "TEST 2");
-		assertNull(stockItem.getAcronym());
-		assertEquals(stockItem.getPreferredVendorName(), "Uganda Medical Stores");
-		assertEquals(stockItem.getDispensingUnitId(), (Integer) 20);
-		assertEquals(stockItem.getDispensingUnitPackagingConceptId(), (Integer) 20);
-		assertEquals(stockItem.getReorderLevel().compareTo(BigDecimal.valueOf(50)), 0);
-		assertEquals(stockItem.getReorderLevelConceptId(), (Integer) 20);
-		assertEquals(stockItem.getPurchasePrice().compareTo(BigDecimal.valueOf(13)), 0);
-		assertEquals(stockItem.getPurchasePriceConceptId(), (Integer) 20);
-		
-	}
-	
-	@Test
-	public void importStockItems_shouldPreferAVendorWhoseNameMatchesExactly() throws Exception {
-		saveStockSource("Acme Supplies", "ACS");
-		saveStockSource("Acme", "ACM");
-		Path path = Files.createTempFile("stock-items", ".csv");
-		Files.write(path, Collections.singletonList("2,456,yes,7,6,20,20,1,TEST 2,,Acme,50,20,13,20,ACM-001"));
-		
-		StockItemImportJob importJob = new StockItemImportJob(path, false);
-		importJob.execute();
-		
-		ImportResult importResult = (ImportResult) importJob.getResult();
-		assertTrue(String.join(", ", importResult.getErrors()), importResult.getSuccess());
-		StockItemSearchFilter filter = new StockItemSearchFilter();
-		filter.setIncludeVoided(true);
-		StockItemDTO stockItem = dao().findStockItems(filter).getData().stream().filter(p -> p.getDrugId().equals(2))
-		        .findFirst().get();
-		assertEquals("Acme", stockItem.getPreferredVendorName());
-	}
-	
-	private void saveStockSource(String name, String acronym) {
-		StockSource stockSource = eu().newStockSource(dao());
-		stockSource.setName(name);
-		stockSource.setAcronym(acronym);
-		stockSourceDAO.saveStockSource(stockSource);
-	}
-	
-	private void deleteAllStockItems() {
-		DbSession session = dao().getSession();
-		Query query = session.createQuery("delete from stockmanagement.StockItem");
-		query.executeUpdate();
-	}
-	
-	@Test
-	public void getStockItemByDrug() {
-		deleteAllStockItems();
-		Context.flushSession();
-		Context.flushSession();
-		
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		
-		stockManagementService.setDao(dao());
-		List<StockItem> stockItemLeft = stockManagementService.getStockItemByDrug(stockItem.getDrug().getId());
-		assertNotNull(stockItemLeft);
-		assertTrue(
-		    stockItemLeft.stream().map(StockItem::getUuid).collect(Collectors.toList()).contains(stockItem.getUuid()));
-	}
-	
-	@Test
-	public void getStockItemByConcept() {
-		StockItem stockItem = eu().newStockItem(dao(), true);
-		stockItem.setDrug(null);
-		dao().saveStockItem(stockItem);
-		
-		stockManagementService.setDao(dao());
-		List<StockItem> stockItemLeft = stockManagementService.getStockItemByConcept(stockItem.getConcept().getId());
-		assertNotNull(stockItemLeft);
-		assertTrue(
-		    stockItemLeft.stream().map(StockItem::getUuid).collect(Collectors.toList()).contains(stockItem.getUuid()));
-	}
-	
-	@Test
-	public void getStockItemPackagingUOMByConcept() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setFactor(BigDecimal.valueOf(2));
-		dao().saveStockItemPackagingUOM(packagingUom);
-		
-		StockItemPackagingUOM packagingUomLeft = stockManagementService.getStockItemPackagingUOMByConcept(stockItem.getId(),
-		    packagingUom.getPackagingUom().getConceptId());
-		assertNotNull(packagingUomLeft);
-		assertEquals(packagingUom.getUuid(), packagingUomLeft.getUuid());
-	}
-	
-	@Test
-	public void getStockItemPackagingUOMByConceptStockItemIdAndConceptUuid() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setFactor(BigDecimal.valueOf(2));
-		dao().saveStockItemPackagingUOM(packagingUom);
-		
-		StockItemPackagingUOM packagingUomLeft = stockManagementService.getStockItemPackagingUOMByConcept(stockItem.getId(),
-		    packagingUom.getPackagingUom().getUuid());
-		assertNotNull(packagingUomLeft);
-		assertEquals(packagingUom.getUuid(), packagingUomLeft.getUuid());
-	}
-	
-	@Test
-	public void getStockItemPackagingUOMByConceptByStockItemUuidAndConceptId() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setFactor(BigDecimal.valueOf(2));
-		dao().saveStockItemPackagingUOM(packagingUom);
-		
-		StockItemPackagingUOM packagingUomLeft = stockManagementService
-		        .getStockItemPackagingUOMByConcept(stockItem.getUuid(), packagingUom.getPackagingUom().getConceptId());
-		assertNotNull(packagingUomLeft);
-		assertEquals(packagingUom.getUuid(), packagingUomLeft.getUuid());
-	}
-	
-	@Test
-	public void getStockItemPackagingUOMByConceptByStockItemUuidAndConceptUuid() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setFactor(BigDecimal.valueOf(2));
-		dao().saveStockItemPackagingUOM(packagingUom);
-		
-		StockItemPackagingUOM packagingUomLeft = stockManagementService
-		        .getStockItemPackagingUOMByConcept(stockItem.getUuid(), packagingUom.getPackagingUom().getUuid());
-		assertNotNull(packagingUomLeft);
-		assertEquals(packagingUom.getUuid(), packagingUomLeft.getUuid());
-	}
-	
-	@Test
 	public void getOrderItemsByOrderByOrderIds() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
 		packagingUom.setFactor(BigDecimal.valueOf(2));
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		//Given
 		OrderItem orderItem = eu().newOrderItem(dao(), stockItem, packagingUom);
 		dao().saveOrderItem(orderItem);
@@ -1153,11 +877,11 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void getOrderItemsByEncounterByEncounterIds() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
 		packagingUom.setFactor(BigDecimal.valueOf(2));
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		//Given
 		OrderItem orderItem = eu().newOrderItem(dao(), stockItem, packagingUom);
 		dao().saveOrderItem(orderItem);
@@ -1182,11 +906,11 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void findOrderItems() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
 		packagingUom.setFactor(BigDecimal.valueOf(2));
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		//Given
 		Party party = eu().getParty(dao());
 		
@@ -1468,11 +1192,11 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 	public void findStockRules() {
 		stockManagementService.setDao(dao());
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
 		packagingUom.setFactor(BigDecimal.valueOf(2));
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		
 		StockRule stockRule = eu().newStockRule(dao(), stockItem, packagingUom);
 		stockRule.setVoided(false);
@@ -1771,328 +1495,6 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		assertTrue(result.getData().isEmpty());
 	}
 	
-	private StockSource createNonVoidedStockSource() {
-		StockSource stockSource = eu().newStockSource(dao());
-		stockSource.setVoided(false);
-		stockSourceDAO.saveStockSource(stockSource);
-		return stockSource;
-	}
-	
-	private StockItemPackagingUomReference createReferenceForServiceTests() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setVoided(false);
-		packagingUom.setFactor(BigDecimal.valueOf(30));
-		dao().saveStockItemPackagingUOM(packagingUom);
-		
-		StockSource stockSource = createNonVoidedStockSource();
-		
-		StockItemPackagingUomReference reference = new StockItemPackagingUomReference();
-		reference.setStockItemPackagingUOM(packagingUom);
-		reference.setReferenceSource(stockSource);
-		reference.setStockReferenceCode("M221680001EP30T");
-		reference.setName("UNHTS packaging reference");
-		reference.setDescription("UNHTS packaging reference description");
-		return stockManagementService.saveStockItemPackagingUomReference(reference);
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldSaveReferenceWithAllProperties() {
-		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
-		assertNotNull(savedReference);
-		assertNotNull(savedReference.getUuid());
-		
-		Context.flushSession();
-		Context.clearSession();
-		
-		StockItemPackagingUomReference fetched = stockManagementService
-		        .getStockItemPackagingUomReferenceByUuid(savedReference.getUuid());
-		assertNotNull(fetched);
-		assertEquals("M221680001EP30T", fetched.getStockReferenceCode());
-		assertEquals("UNHTS packaging reference", fetched.getName());
-		assertEquals("UNHTS packaging reference description", fetched.getDescription());
-		assertNotNull(fetched.getStockItemPackagingUOM());
-		assertEquals(0, fetched.getStockItemPackagingUOM().getFactor().compareTo(BigDecimal.valueOf(30)));
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldRejectNonExistentPackagingUom() {
-		stockManagementService.setDao(dao());
-		StockSource stockSource = createNonVoidedStockSource();
-		
-		StockItemPackagingUOM nonExistentPackagingUom = new StockItemPackagingUOM();
-		nonExistentPackagingUom.setUuid("non-existent-packaging-uom-uuid");
-		
-		StockItemPackagingUomReference reference = new StockItemPackagingUomReference();
-		reference.setStockItemPackagingUOM(nonExistentPackagingUom);
-		reference.setReferenceSource(stockSource);
-		reference.setStockReferenceCode("M221680001EP30T");
-		
-		try {
-			stockManagementService.saveStockItemPackagingUomReference(reference);
-			fail("Expected an APIException to be thrown");
-		}
-		catch (APIException e) {
-			assertThat(e.getMessage(), containsString("packaging UOM"));
-		}
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldRejectMissingStockSource() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setVoided(false);
-		dao().saveStockItemPackagingUOM(packagingUom);
-		
-		StockItemPackagingUomReference reference = new StockItemPackagingUomReference();
-		reference.setStockItemPackagingUOM(packagingUom);
-		reference.setStockReferenceCode("M221680001EP30T");
-		
-		try {
-			stockManagementService.saveStockItemPackagingUomReference(reference);
-			fail("Expected an APIException to be thrown");
-		}
-		catch (APIException e) {
-			assertThat(e.getMessage(), containsString("Stock source"));
-		}
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldRejectBlankReferenceCode() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setVoided(false);
-		dao().saveStockItemPackagingUOM(packagingUom);
-		
-		StockSource stockSource = createNonVoidedStockSource();
-		
-		StockItemPackagingUomReference reference = new StockItemPackagingUomReference();
-		reference.setStockItemPackagingUOM(packagingUom);
-		reference.setReferenceSource(stockSource);
-		reference.setStockReferenceCode("   ");
-		
-		try {
-			stockManagementService.saveStockItemPackagingUomReference(reference);
-			fail("Expected an APIException to be thrown");
-		}
-		catch (APIException e) {
-			assertThat(e.getMessage(), containsString("Stock reference code is required"));
-		}
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldRejectDuplicateActiveSourceAndCode() {
-		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
-		
-		StockItemPackagingUomReference duplicate = new StockItemPackagingUomReference();
-		duplicate.setStockItemPackagingUOM(savedReference.getStockItemPackagingUOM());
-		duplicate.setReferenceSource(savedReference.getReferenceSource());
-		duplicate.setStockReferenceCode("M221680001EP30T");
-		
-		try {
-			stockManagementService.saveStockItemPackagingUomReference(duplicate);
-			fail("Expected an APIException to be thrown");
-		}
-		catch (APIException e) {
-			// the search stops finding dormant references, so the message names the reference
-			// that holds the code
-			assertThat(e.getMessage(), containsString("already exists"));
-			assertThat(e.getMessage(), containsString(savedReference.getUuid()));
-		}
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldAllowSameCodeFromDifferentSource() {
-		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
-		
-		StockSource otherSource = createNonVoidedStockSource();
-		StockItemPackagingUomReference otherNamespaceReference = new StockItemPackagingUomReference();
-		otherNamespaceReference.setStockItemPackagingUOM(savedReference.getStockItemPackagingUOM());
-		otherNamespaceReference.setReferenceSource(otherSource);
-		otherNamespaceReference.setStockReferenceCode("M221680001EP30T");
-		
-		StockItemPackagingUomReference saved = stockManagementService
-		        .saveStockItemPackagingUomReference(otherNamespaceReference);
-		assertNotNull(saved);
-		assertNotNull(saved.getUuid());
-	}
-	
-	@Test
-	public void getStockItemPackagingUomByReference_shouldResolvePackagingUomFromSourceAndCode() {
-		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
-		
-		StockItemPackagingUOM resolved = stockManagementService
-		        .getStockItemPackagingUomByReference(savedReference.getReferenceSource(), "M221680001EP30T");
-		assertNotNull(resolved);
-		assertEquals(0, resolved.getFactor().compareTo(BigDecimal.valueOf(30)));
-	}
-	
-	@Test
-	public void getStockItemPackagingUomByReference_shouldReturnNullWhenNoReferenceExists() {
-		stockManagementService.setDao(dao());
-		StockSource stockSource = createNonVoidedStockSource();
-		StockItemPackagingUOM resolved = stockManagementService.getStockItemPackagingUomByReference(stockSource,
-		    "UNKNOWN-CODE");
-		assertNull(resolved);
-	}
-	
-	@Test
-	public void getStockItemPackagingUomReferencesBySourceAndCode_shouldReturnEmptyListForUnknownSource() {
-		stockManagementService.setDao(dao());
-		List<StockItemPackagingUomReference> references = stockManagementService
-		        .getStockItemPackagingUomReferencesBySourceAndCode("unknown-source-uuid", "M221680001EP30T");
-		assertNotNull(references);
-		assertTrue(references.isEmpty());
-	}
-	
-	@Test
-	public void getStockItemPackagingUomReferencesByPackagingUom_shouldReturnReferencesOfThePackagingUom() {
-		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
-		
-		List<StockItemPackagingUomReference> references = stockManagementService
-		        .getStockItemPackagingUomReferencesByPackagingUom(savedReference.getStockItemPackagingUOM().getUuid(),
-		            false);
-		assertNotNull(references);
-		assertEquals(1, references.size());
-		assertEquals(savedReference.getUuid(), references.get(0).getUuid());
-	}
-	
-	@Test
-	public void voidStockItemPackagingUomReference_shouldVoidTheReference() {
-		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
-		
-		stockManagementService.voidStockItemPackagingUomReference(savedReference.getUuid(), "test void",
-		    savedReference.getCreator().getUserId());
-		Context.flushSession();
-		Context.clearSession();
-		
-		StockItemPackagingUomReference voidedReference = stockManagementService
-		        .getStockItemPackagingUomReferenceByUuid(savedReference.getUuid());
-		assertNotNull(voidedReference);
-		assertTrue(voidedReference.getVoided());
-		assertEquals("test void", voidedReference.getVoidReason());
-	}
-	
-	@Test
-	public void voidStockItemPackagingUomReference_shouldBeANoOpWhenAlreadyVoided() {
-		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
-		
-		stockManagementService.voidStockItemPackagingUomReference(savedReference.getUuid(), "test void",
-		    savedReference.getCreator().getUserId());
-		Context.flushSession();
-		Context.clearSession();
-		
-		// a second void must not append the suffix again or replace the original void reason
-		stockManagementService.voidStockItemPackagingUomReference(savedReference.getUuid(), "second void",
-		    savedReference.getCreator().getUserId());
-		Context.flushSession();
-		Context.clearSession();
-		
-		StockItemPackagingUomReference voidedReference = stockManagementService
-		        .getStockItemPackagingUomReferenceByUuid(savedReference.getUuid());
-		assertTrue(voidedReference.getVoided());
-		assertTrue(voidedReference.getStockReferenceCode().endsWith("(voided " + savedReference.getId() + ")")
-		        && !voidedReference.getStockReferenceCode()
-		                .endsWith("(voided " + savedReference.getId() + ") (voided " + savedReference.getId() + ")"));
-		assertEquals("test void", voidedReference.getVoidReason());
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldReuseACodeVoidedInTheSameTransaction() {
-		StockItemPackagingUomReference reference = createReferenceForServiceTests();
-		stockManagementService.voidStockItemPackagingUomReference(reference.getUuid(), "moved",
-		    reference.getCreator().getUserId());
-		
-		StockItemPackagingUomReference replacement = new StockItemPackagingUomReference();
-		replacement.setStockItemPackagingUOM(reference.getStockItemPackagingUOM());
-		replacement.setReferenceSource(reference.getReferenceSource());
-		replacement.setStockReferenceCode("M221680001EP30T");
-		assertNotNull(stockManagementService.saveStockItemPackagingUomReference(replacement).getId());
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldAllowRecreatingAfterVoid() {
-		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
-		
-		stockManagementService.voidStockItemPackagingUomReference(savedReference.getUuid(), "test void",
-		    savedReference.getCreator().getUserId());
-		Context.flushSession();
-		Context.clearSession();
-		
-		// voiding releases the source/code pair, so a replacement reference can reuse it
-		StockItemPackagingUomReference replacement = new StockItemPackagingUomReference();
-		replacement.setStockItemPackagingUOM(savedReference.getStockItemPackagingUOM());
-		replacement.setReferenceSource(savedReference.getReferenceSource());
-		replacement.setStockReferenceCode("M221680001EP30T");
-		StockItemPackagingUomReference recreated = stockManagementService.saveStockItemPackagingUomReference(replacement);
-		assertNotNull(recreated);
-		assertNotNull(recreated.getUuid());
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldRejectDuplicateCodeWhenEditingAnExistingReference() {
-		StockItemPackagingUomReference firstReference = createReferenceForServiceTests();
-		
-		StockItemPackagingUomReference secondReference = new StockItemPackagingUomReference();
-		secondReference.setStockItemPackagingUOM(firstReference.getStockItemPackagingUOM());
-		secondReference.setReferenceSource(firstReference.getReferenceSource());
-		secondReference.setStockReferenceCode("OTHER-CODE");
-		secondReference = stockManagementService.saveStockItemPackagingUomReference(secondReference);
-		
-		// the duplicate check must run without flushing the pending code edit, or the database
-		// unique constraint rejects it before the service's "already exists" message is raised
-		secondReference.setStockReferenceCode("M221680001EP30T");
-		try {
-			stockManagementService.saveStockItemPackagingUomReference(secondReference);
-			fail("Expected an APIException to be thrown");
-		}
-		catch (APIException e) {
-			assertThat(e.getMessage(), containsString("already exists"));
-		}
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldUpdateAnExistingReference() {
-		StockItemPackagingUomReference reference = createReferenceForServiceTests();
-		reference.setName("renamed");
-		stockManagementService.saveStockItemPackagingUomReference(reference);
-		Context.flushSession();
-		Context.clearSession();
-		
-		assertEquals("renamed",
-		    stockManagementService.getStockItemPackagingUomReferenceByUuid(reference.getUuid()).getName());
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldRejectEditingAVoidedReference() {
-		StockItemPackagingUomReference reference = createReferenceForServiceTests();
-		
-		stockManagementService.voidStockItemPackagingUomReference(reference.getUuid(), "test void",
-		    reference.getCreator().getUserId());
-		Context.flushSession();
-		Context.clearSession();
-		
-		StockItemPackagingUomReference voidedReference = stockManagementService
-		        .getStockItemPackagingUomReferenceByUuid(reference.getUuid());
-		voidedReference.setStockReferenceCode("M221680001EP30T");
-		try {
-			stockManagementService.saveStockItemPackagingUomReference(voidedReference);
-			fail("Expected an APIException to be thrown");
-		}
-		catch (APIException e) {
-			assertThat(e.getMessage(), containsString("voided"));
-		}
-	}
-	
 	@Test
 	public void saveUserRoleScope_shouldDefaultNullLocationAndOperationTypeLists() {
 		stockManagementService.setDao(dao());
@@ -2105,219 +1507,6 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		assertNotNull(saved.getRole());
 		assertFalse(saved.getEnabled());
 		assertFalse(saved.getPermanent());
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldRejectAReferenceCodeTooLongToVoid() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setVoided(false);
-		dao().saveStockItemPackagingUOM(packagingUom);
-		StockSource stockSource = createNonVoidedStockSource();
-		
-		// 235 characters is the longest code voiding can still suffix within VARCHAR(255)
-		char[] longestVoidableCode = new char[235];
-		Arrays.fill(longestVoidableCode, 'X');
-		StockItemPackagingUomReference reference = new StockItemPackagingUomReference();
-		reference.setStockItemPackagingUOM(packagingUom);
-		reference.setReferenceSource(stockSource);
-		reference.setStockReferenceCode(new String(longestVoidableCode));
-		assertNotNull(stockManagementService.saveStockItemPackagingUomReference(reference).getId());
-		
-		// one character more and the (voided <id>) suffix would not fit
-		char[] tooLongCode = new char[236];
-		Arrays.fill(tooLongCode, 'X');
-		StockItemPackagingUomReference tooLong = new StockItemPackagingUomReference();
-		tooLong.setStockItemPackagingUOM(packagingUom);
-		tooLong.setReferenceSource(stockSource);
-		tooLong.setStockReferenceCode(new String(tooLongCode));
-		try {
-			stockManagementService.saveStockItemPackagingUomReference(tooLong);
-			fail("Expected an APIException to be thrown");
-		}
-		catch (APIException e) {
-			assertThat(e.getMessage(), containsString("too long"));
-		}
-	}
-	
-	@Test
-	public void voidStockItemPackagingUomReference_shouldRejectALegacyCodeTooLongForTheSuffix() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setVoided(false);
-		dao().saveStockItemPackagingUOM(packagingUom);
-		StockSource stockSource = createNonVoidedStockSource();
-		
-		// a row saved before the save-side length guard existed: inserted through the dao, since
-		// the service would no longer accept a code the (voided <id>) suffix cannot fit
-		StockItemPackagingUomReference legacy = new StockItemPackagingUomReference();
-		legacy.setStockItemPackagingUOM(packagingUom);
-		legacy.setReferenceSource(stockSource);
-		char[] legacyCode = new char[250];
-		Arrays.fill(legacyCode, 'X');
-		legacy.setStockReferenceCode(new String(legacyCode));
-		StockItemPackagingUomReference saved = dao().saveStockItemPackagingUomReference(legacy);
-		
-		try {
-			stockManagementService.voidStockItemPackagingUomReference(saved.getUuid(), "test void",
-			    saved.getCreator().getUserId());
-			fail("Expected an APIException to be thrown");
-		}
-		catch (APIException e) {
-			assertThat(e.getMessage(), containsString("too long"));
-		}
-		
-		// the failed void must not have left the managed entity half-voided (voided set, code
-		// unsuffixed): re-reading after a flush shows the reference as it was
-		Context.flushSession();
-		Context.clearSession();
-		StockItemPackagingUomReference untouched = stockManagementService
-		        .getStockItemPackagingUomReferenceByUuid(saved.getUuid());
-		assertFalse(untouched.getVoided());
-		assertEquals(new String(legacyCode), untouched.getStockReferenceCode());
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldRejectAPackagingUomVoidedInTheDatabase() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setVoided(false);
-		dao().saveStockItemPackagingUOM(packagingUom);
-		dao().voidStockItemPackagingUOM(packagingUom.getUuid(), "test void", Context.getAuthenticatedUser().getUserId());
-		// the bulk-HQL void bypasses the session cache: clear it so the save path reads the row
-		Context.flushSession();
-		Context.clearSession();
-		
-		// a stale detached copy still claims non-voided: the guard must test the fetched row
-		StockItemPackagingUOM staleCopy = new StockItemPackagingUOM();
-		staleCopy.setId(packagingUom.getId());
-		staleCopy.setUuid(packagingUom.getUuid());
-		staleCopy.setVoided(false);
-		
-		StockSource stockSource = createNonVoidedStockSource();
-		StockItemPackagingUomReference reference = new StockItemPackagingUomReference();
-		reference.setStockItemPackagingUOM(staleCopy);
-		reference.setReferenceSource(stockSource);
-		reference.setStockReferenceCode("M221680001EP30T");
-		try {
-			stockManagementService.saveStockItemPackagingUomReference(reference);
-			fail("Expected an APIException to be thrown");
-		}
-		catch (APIException e) {
-			assertThat(e.getMessage(), containsString("voided stock item packaging UOM"));
-		}
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldRejectAStockSourceThatDoesNotExist() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setVoided(false);
-		dao().saveStockItemPackagingUOM(packagingUom);
-		
-		// a fabricated source with a valid-looking id: the uuid existence check must catch it
-		// before it dies at flush on the foreign key
-		StockSource fabricated = new StockSource();
-		fabricated.setId(999999);
-		fabricated.setUuid("non-existent-source-uuid");
-		
-		StockItemPackagingUomReference reference = new StockItemPackagingUomReference();
-		reference.setStockItemPackagingUOM(packagingUom);
-		reference.setReferenceSource(fabricated);
-		reference.setStockReferenceCode("M221680001EP30T");
-		try {
-			stockManagementService.saveStockItemPackagingUomReference(reference);
-			fail("Expected an APIException to be thrown");
-		}
-		catch (APIException e) {
-			assertThat(e.getMessage(), containsString("Stock source is required and must exist"));
-		}
-	}
-	
-	@Test
-	public void getStockItemPackagingUomByReference_shouldNotResolveAReferenceOfAVoidedPackagingUom() {
-		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
-		dao().voidStockItemPackagingUOM(savedReference.getStockItemPackagingUOM().getUuid(), "test void",
-		    savedReference.getCreator().getUserId());
-		Context.flushSession();
-		Context.clearSession();
-		
-		// the reference row stays active, but its packaging UOM is voided: resolving the code
-		// must not hand back a voided packaging entity
-		StockItemPackagingUOM resolved = stockManagementService
-		        .getStockItemPackagingUomByReference(savedReference.getReferenceSource(), "M221680001EP30T");
-		assertNull(resolved);
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldRejectAVoidedStockSource() {
-		stockManagementService.setDao(dao());
-		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
-		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
-		packagingUom.setVoided(false);
-		dao().saveStockItemPackagingUOM(packagingUom);
-		
-		StockSource stockSource = createNonVoidedStockSource();
-		stockSource.setVoided(true);
-		stockSourceDAO.saveStockSource(stockSource);
-		Context.flushSession();
-		Context.clearSession();
-		
-		// the caller's copy still shows the source as active: the guard must test the fetched row
-		stockSource.setVoided(false);
-		StockItemPackagingUomReference reference = new StockItemPackagingUomReference();
-		reference.setStockItemPackagingUOM(packagingUom);
-		reference.setReferenceSource(stockSource);
-		reference.setStockReferenceCode("M221680001EP30T");
-		try {
-			stockManagementService.saveStockItemPackagingUomReference(reference);
-			fail("Expected an APIException to be thrown");
-		}
-		catch (APIException e) {
-			assertThat(e.getMessage(), containsString("voided stock source"));
-		}
-	}
-	
-	@Test
-	public void getStockItemPackagingUomByReference_shouldNotResolveAReferenceOfAVoidedSource() {
-		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
-		StockSource stockSource = savedReference.getReferenceSource();
-		stockSource.setVoided(true);
-		stockSourceDAO.saveStockSource(stockSource);
-		Context.flushSession();
-		Context.clearSession();
-		
-		// the source half of the dormancy filter: the reference row stays active, but resolving
-		// its code must not hand back anything for a voided source
-		StockItemPackagingUOM resolved = stockManagementService.getStockItemPackagingUomByReference(stockSource,
-		    "M221680001EP30T");
-		assertNull(resolved);
-	}
-	
-	@Test
-	public void getStockItemPackagingUomReferencesBySourceAndCode_shouldExcludeReferencesOfAVoidedPackagingUom() {
-		StockItemPackagingUomReference savedReference = createReferenceForServiceTests();
-		dao().voidStockItemPackagingUOM(savedReference.getStockItemPackagingUOM().getUuid(), "test void",
-		    savedReference.getCreator().getUserId());
-		Context.flushSession();
-		Context.clearSession();
-		
-		// the REST search uses the same resolvable filter as the resolve, so a client is never
-		// handed a stockItemPackagingUomUuid that stockitempackaginguom answers 404 for
-		List<StockItemPackagingUomReference> references = stockManagementService
-		        .getStockItemPackagingUomReferencesBySourceAndCode(savedReference.getReferenceSource().getUuid(),
-		            "M221680001EP30T");
-		assertNotNull(references);
-		assertTrue(references.isEmpty());
 	}
 	
 	@Test
@@ -2335,5 +1524,17 @@ public class StockManagementServiceTest extends BaseModuleContextSensitiveTest {
 		// the point of this test is that saving with a null enableDescendants does not throw; the
 		// location rows are persisted separately from the in-memory scope collection
 		assertNotNull(saved.getId());
+	}
+	
+	@Test
+	public void getStockItemByDrug_shouldReturnTheStockItemsOfTheDrugIncludingVoidedOnes() {
+		executeDataSet("org/openmrs/module/stockmanagement/api/StockItemTestData.xml");
+		StockItem ofNyquil = stockItemDAO.getStockItemByUuid("10000000-0000-0000-0000-000000000001");
+		StockItem voidedOfAspirin = stockItemDAO.getStockItemByUuid("10000000-0000-0000-0000-000000000003");
+		StockManagementService service = Context.getService(StockManagementService.class);
+		
+		assertEquals(Collections.singletonList(ofNyquil), service.getStockItemByDrug(11));
+		assertEquals(Collections.singletonList(voidedOfAspirin), service.getStockItemByDrug(3));
+		assertTrue(service.getStockItemByDrug(null).isEmpty());
 	}
 }

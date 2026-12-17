@@ -17,7 +17,7 @@ import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.StockSourceService;
 import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUomReferenceDTO;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
@@ -49,7 +49,7 @@ public class StockItemPackagingUomReferenceResource extends ResourceBase<StockIt
 	
 	@Override
 	public StockItemPackagingUomReferenceDTO getByUniqueId(String uniqueId) {
-		return convertToDTO(getStockManagementService().getStockItemPackagingUomReferenceByUuid(uniqueId));
+		return convertToDTO(getStockItemService().getStockItemPackagingUomReferenceByUuid(uniqueId));
 	}
 	
 	@Override
@@ -61,8 +61,7 @@ public class StockItemPackagingUomReferenceResource extends ResourceBase<StockIt
 			throw new IllegalRequestException("Parameter reason can not exceed 250 characters");
 		}
 		try {
-			getStockManagementService().voidStockItemPackagingUomReference(delegate.getUuid(), reason,
-			    Context.getAuthenticatedUser().getUserId());
+			getStockItemService().voidStockItemPackagingUomReference(delegate.getUuid(), reason);
 		}
 		catch (APIAuthenticationException e) {
 			throw e;
@@ -87,7 +86,7 @@ public class StockItemPackagingUomReferenceResource extends ResourceBase<StockIt
 			List<StockItemPackagingUomReferenceDTO> referenceDTOS = new ArrayList<>();
 			// an unknown packaging UOM uuid yields an empty result rather than a not-found error;
 			// includeAll matches the sibling resources so voided references stay listable for audit
-			for (StockItemPackagingUomReference reference : getStockManagementService()
+			for (StockItemPackagingUomReference reference : getStockItemService()
 			        .getStockItemPackagingUomReferencesByPackagingUom(stockItemPackagingUomUuid,
 			            Boolean.TRUE.equals(context.getIncludeAll()))) {
 				referenceDTOS.add(convertToDTO(reference));
@@ -99,7 +98,7 @@ public class StockItemPackagingUomReferenceResource extends ResourceBase<StockIt
 		String referenceCode = context.getParameter("referenceCode");
 		if (StringUtils.isNotBlank(stockSourceUuid) && StringUtils.isNotBlank(referenceCode)) {
 			List<StockItemPackagingUomReferenceDTO> referenceDTOS = new ArrayList<>();
-			for (StockItemPackagingUomReference reference : getStockManagementService()
+			for (StockItemPackagingUomReference reference : getStockItemService()
 			        .getStockItemPackagingUomReferencesBySourceAndCode(stockSourceUuid, referenceCode)) {
 				referenceDTOS.add(convertToDTO(reference));
 			}
@@ -125,7 +124,7 @@ public class StockItemPackagingUomReferenceResource extends ResourceBase<StockIt
 	public StockItemPackagingUomReferenceDTO save(StockItemPackagingUomReferenceDTO delegate) {
 		StockItemPackagingUomReference reference;
 		try {
-			reference = getStockManagementService().saveStockItemPackagingUomReference(convertFromDTO(delegate));
+			reference = getStockItemService().saveStockItemPackagingUomReference(convertFromDTO(delegate));
 		}
 		catch (APIAuthenticationException e) {
 			throw e;
@@ -248,16 +247,16 @@ public class StockItemPackagingUomReferenceResource extends ResourceBase<StockIt
 	}
 	
 	public StockItemPackagingUomReference convertFromDTO(StockItemPackagingUomReferenceDTO dto) {
-		StockManagementService stockManagementService = Context.getService(StockManagementService.class);
+		StockItemService stockItemService = getStockItemService();
 		if (dto != null) {
 			// only look up the stored reference on an update (a delegate loaded from storage carries
 			// its id); a create carrying an existing uuid must not overwrite that reference
 			StockItemPackagingUomReference reference = dto.getId() == null ? null
-			        : stockManagementService.getStockItemPackagingUomReferenceByUuid(dto.getUuid());
+			        : stockItemService.getStockItemPackagingUomReferenceByUuid(dto.getUuid());
 			if (reference == null) {
 				reference = new StockItemPackagingUomReference();
 				reference.setStockItemPackagingUOM(
-				    stockManagementService.getStockItemPackagingUOMByUuid(dto.getStockItemPackagingUomUuid()));
+				    stockItemService.getStockItemPackagingUOMByUuid(dto.getStockItemPackagingUomUuid()));
 				reference.setReferenceSource(
 				    Context.getService(StockSourceService.class).getStockSourceByUuid(dto.getStockSourceUuid()));
 			}

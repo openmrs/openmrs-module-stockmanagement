@@ -15,12 +15,13 @@ import io.swagger.models.properties.BooleanProperty;
 import io.swagger.models.properties.DecimalProperty;
 import io.swagger.models.properties.StringProperty;
 import org.apache.commons.lang.StringUtils;
+import org.openmrs.Concept;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMSearchFilter;
+import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
+import org.openmrs.module.stockmanagement.api.search.StockItemPackagingUOMSearch;
 import org.openmrs.module.stockmanagement.api.validator.StockItemPackagingUOMValidator;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.RestConstants;
@@ -36,7 +37,8 @@ import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOp
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID
         + "/stockitempackaginguom", supportedClass = StockItemPackagingUOMDTO.class, supportedOpenmrsVersions = { "1.9.*",
@@ -45,31 +47,32 @@ public class StockItemPackagingUOMResource extends ResourceBase<StockItemPackagi
 	
 	@Override
 	public StockItemPackagingUOMDTO getByUniqueId(String uniqueId) {
-		StockItemPackagingUOMSearchFilter filter = new StockItemPackagingUOMSearchFilter();
-		filter.setIncludeVoided(false);
-		filter.setUuid(uniqueId);
-		Result<StockItemPackagingUOMDTO> result = getStockManagementService().findStockItemPackagingUOMs(filter);
-		return result.getData().isEmpty() ? null : result.getData().get(0);
+		List<StockItemPackagingUOM> packagingUnits = getStockItemService().getStockItemPackagingUOMs(
+		    StockItemPackagingUOMSearch.builder().uuids(Collections.singletonList(uniqueId)).build());
+		return packagingUnits.isEmpty() ? null
+		        : getStockItemDTOConverter().toStockItemPackagingUOMDTOs(packagingUnits, false).get(0);
 	}
 	
 	@Override
 	protected void delete(StockItemPackagingUOMDTO delegate, String reason, RequestContext context)
 	        throws ResponseException {
-		getStockManagementService().voidStockItemPackagingUOM(delegate.getUuid(), reason,
-		    Context.getAuthenticatedUser().getUserId());
+		getStockItemService()
+		        .voidStockItemPackagingUOM(getStockItemService().getStockItemPackagingUOMByUuid(delegate.getUuid()), reason);
 	}
 	
 	@Override
 	protected PageableResult doSearch(RequestContext context) {
-		StockItemPackagingUOMSearchFilter filter = new StockItemPackagingUOMSearchFilter();
-		filter.setIncludeVoided(context.getIncludeAll());
-		filter.setStartIndex(context.getStartIndex());
-		filter.setLimit(context.getLimit());
+		StockItemPackagingUOMSearch.StockItemPackagingUOMSearchBuilder search = StockItemPackagingUOMSearch.builder()
+		        .includeVoided(context.getIncludeAll());
 		String param = context.getParameter("stockItemUuid");
 		if (StringUtils.isNotBlank(param)) {
-			filter.setStockItemUuids(Arrays.asList(param));
+			search.stockItemUuids(Collections.singletonList(param));
 		}
-		return toAlreadyPaged(getStockManagementService().findStockItemPackagingUOMs(filter), context);
+		StockItemPackagingUOMSearch packagingUnitSearch = search.build();
+		List<StockItemPackagingUOM> packagingUnits = getStockItemService().getStockItemPackagingUOMs(packagingUnitSearch,
+		    getFirstResult(context), context.getLimit());
+		return toAlreadyPaged(getStockItemDTOConverter().toStockItemPackagingUOMDTOs(packagingUnits, false),
+		    getStockItemService().countStockItemPackagingUOMs(packagingUnitSearch), context);
 	}
 	
 	@Override
@@ -86,8 +89,34 @@ public class StockItemPackagingUOMResource extends ResourceBase<StockItemPackagi
 	public StockItemPackagingUOMDTO save(StockItemPackagingUOMDTO delegate) {
 		// webservices.rest 3.2+ no longer runs the @Handler validator on REST saves
 		validateDelegate(new StockItemPackagingUOMValidator(), delegate, "stockItemPackagingUOMDTO");
-		StockItemPackagingUOM stockItemPackagingUOM = getStockManagementService().saveStockItemPackagingUOM(delegate);
+		StockItemPackagingUOM stockItemPackagingUOM = getStockItemService()
+		        .saveStockItemPackagingUOM(toStockItemPackagingUOM(delegate));
 		return getByUniqueId(stockItemPackagingUOM.getUuid());
+	}
+	
+	private StockItemPackagingUOM toStockItemPackagingUOM(StockItemPackagingUOMDTO dto) {
+		StockItemPackagingUOM stockItemPackagingUOM;
+		if (dto.getUuid() != null) {
+			stockItemPackagingUOM = getStockItemService().getStockItemPackagingUOMByUuid(dto.getUuid());
+			if (stockItemPackagingUOM == null) {
+				throw badRequest("stockmanagement.stockitempackagingunit.notexists");
+			}
+		} else {
+			stockItemPackagingUOM = new StockItemPackagingUOM();
+			StockItem stockItem = getStockItemService().getStockItemByUuid(dto.getStockItemUuid());
+			if (stockItem == null) {
+				throw badRequest("stockmanagement.stockitem.notexists");
+			}
+			stockItemPackagingUOM.setStockItem(stockItem);
+		}
+		
+		Concept concept = Context.getConceptService().getConceptByUuid(dto.getPackagingUomUuid());
+		if (concept == null) {
+			throw badRequest("stockmanagement.stockitempackagingunit.packaginguomnotexist");
+		}
+		stockItemPackagingUOM.setPackagingUom(concept);
+		stockItemPackagingUOM.setFactor(dto.getFactor());
+		return stockItemPackagingUOM;
 	}
 	
 	@Override

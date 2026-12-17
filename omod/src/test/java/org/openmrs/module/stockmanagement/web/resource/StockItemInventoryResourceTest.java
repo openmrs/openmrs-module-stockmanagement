@@ -33,14 +33,13 @@ import javax.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
-import org.openmrs.module.stockmanagement.api.dto.Result;
-import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
 import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.web.StockInventoryPageableResult;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -53,12 +52,16 @@ public class StockItemInventoryResourceTest extends BaseModuleWebContextSensitiv
 	
 	private StockManagementService service;
 	
+	private StockItemService stockItemService;
+	
 	@BeforeEach
 	public void setup() throws Exception {
 		initializeInMemoryDatabase();
 		resource = new StockItemInventoryResource();
 		service = mock(StockManagementService.class);
 		resource.setStockManagementService(service);
+		stockItemService = mock(StockItemService.class);
+		resource.setStockItemService(stockItemService);
 		lenient().when(service.getStockInventory(any(StockItemInventorySearchFilter.class)))
 		        .thenReturn(new StockInventoryResult(new ArrayList<>(), 0));
 	}
@@ -97,7 +100,7 @@ public class StockItemInventoryResourceTest extends BaseModuleWebContextSensitiv
 	public void doSearch_shouldNotPagePerItemSearchesUnlessPagingIsRequested() {
 		StockItem stockItem = new StockItem();
 		stockItem.setId(1);
-		when(service.getStockItemByUuid("item-uuid")).thenReturn(stockItem);
+		when(stockItemService.getStockItemByUuid("item-uuid")).thenReturn(stockItem);
 		RequestContext context = contextWith(Collections.singletonMap("stockItemUuid", "item-uuid"));
 		
 		resource.doSearch(context);
@@ -114,7 +117,7 @@ public class StockItemInventoryResourceTest extends BaseModuleWebContextSensitiv
 	public void doSearch_shouldPagePerItemSearchWhenLimitIsRequested() {
 		StockItem stockItem = new StockItem();
 		stockItem.setId(1);
-		when(service.getStockItemByUuid("item-uuid")).thenReturn(stockItem);
+		when(stockItemService.getStockItemByUuid("item-uuid")).thenReturn(stockItem);
 		Map<String, String> params = new HashMap<>();
 		params.put("stockItemUuid", "item-uuid");
 		params.put("limit", "2");
@@ -201,7 +204,7 @@ public class StockItemInventoryResourceTest extends BaseModuleWebContextSensitiv
 	public void doSearch_shouldNotCapPerItemSearchWhenOnlyTotalCountIsRequested() {
 		StockItem stockItem = new StockItem();
 		stockItem.setId(1);
-		when(service.getStockItemByUuid("item-uuid")).thenReturn(stockItem);
+		when(stockItemService.getStockItemByUuid("item-uuid")).thenReturn(stockItem);
 		Map<String, String> params = new HashMap<>();
 		params.put("stockItemUuid", "item-uuid");
 		params.put("totalCount", "true");
@@ -230,10 +233,9 @@ public class StockItemInventoryResourceTest extends BaseModuleWebContextSensitiv
 	
 	@Test
 	public void doSearch_shouldKeepBatchRestrictionWhenNoItemFilterIsGiven() {
-		StockBatchDTO batch = new StockBatchDTO();
+		StockBatch batch = new StockBatch();
 		batch.setId(11);
-		when(service.findStockBatches(any(StockBatchSearchFilter.class)))
-		        .thenReturn(new Result<>(Collections.singletonList(batch), 1));
+		when(stockItemService.getStockBatchByUuid("batch-uuid")).thenReturn(batch);
 		
 		resource.doSearch(contextWith(Collections.singletonMap("stockBatchUuid", "batch-uuid")));
 		

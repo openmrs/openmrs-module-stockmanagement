@@ -10,9 +10,7 @@
 package org.openmrs.module.stockmanagement.api.jobs;
 
 import com.opencsv.CSVReader;
-import com.opencsv.CSVReaderBaseBuilder;
 import com.opencsv.CSVReaderBuilder;
-import com.opencsv.CSVReaderHeaderAware;
 import com.opencsv.CSVReaderHeaderAwareBuilder;
 import com.opencsv.RFC4180Parser;
 import com.opencsv.RFC4180ParserBuilder;
@@ -21,16 +19,15 @@ import org.openmrs.Concept;
 import org.openmrs.Drug;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.StockSourceService;
 import org.openmrs.module.stockmanagement.api.dto.ImportResult;
-import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUOMSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.openmrs.module.stockmanagement.api.model.StockItemReference;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.StockItemPackagingUOMSearch;
+import org.openmrs.module.stockmanagement.api.search.StockItemSearch;
 import org.openmrs.module.stockmanagement.api.search.StockSourceSearch;
 
 import java.io.File;
@@ -353,30 +350,45 @@ public class StockItemImportJob {
 	
 	@SuppressWarnings({ "unchecked" })
 	private void updateStockItems(Map<Integer, Object[]> stockItems) {
-		StockManagementService stockManagementService = Context.getService(StockManagementService.class);
+		StockItemService stockItemService = Context.getService(StockItemService.class);
 		StockSourceService stockSourceService = Context.getService(StockSourceService.class);
 		
-		List<StockItemDTO> stockItemIds = stockManagementService
-		        .getExistingStockItemIds(stockItems.values().stream().map(p -> {
-			        StockItemSearchFilter.ItemGroupFilter itemGroupFilter = new StockItemSearchFilter.ItemGroupFilter();
-			        if (p[DRUG_ID] != null) {
-				        itemGroupFilter.setDrugId((Integer) p[DRUG_ID]);
-				        itemGroupFilter.setIsDrug(true);
-			        } else {
-				        itemGroupFilter.setConceptId((Integer) p[CONCEPT_ID]);
-				        itemGroupFilter.setIsDrug(false);
-			        }
-			        return itemGroupFilter;
-		        }).collect(Collectors.groupingBy(p -> p)).keySet());
+		List<Integer> conceptIds = stockItems.entrySet().stream()
+		        .map(p -> Arrays.asList(p.getValue()[CONCEPT_ID], p.getValue()[DISPENSING_UNIT],
+		            p.getValue()[DISPENSING_PUOM], p.getValue()[REORDER_LVEL_PUOM], p.getValue()[PURCHASE_PRICE_PUOM],
+		            p.getValue()[CATEGORY]))
+		        .flatMap(Collection::stream).filter(p -> p != null).map(p -> (Integer) p).distinct()
+		        .collect(Collectors.toList());
+		Map<Integer, List<Drug>> drugs = stockItemService.getDrugs(stockItems.values().stream().map(p -> p[DRUG_ID])
+		        .filter(p -> p != null).map(p -> (Integer) p).distinct().collect(Collectors.toList())).stream()
+		        .collect(Collectors.groupingBy(Drug::getDrugId));
+		Map<Integer, List<Concept>> concepts = stockItemService.getConcepts(conceptIds).stream()
+		        .collect(Collectors.groupingBy(Concept::getConceptId));
+		
+		// A row with a drug matches the stock item of that drug, any other row the stock item of its
+		// concept that has no drug.
+		List<StockItem> stockItemIds = new ArrayList<>();
+		if (!drugs.isEmpty()) {
+			stockItemIds.addAll(stockItemService.getStockItems(StockItemSearch.builder().isDrug(true)
+			        .drugs(drugs.values().stream().map(p -> p.get(0)).collect(Collectors.toList())).includeVoided(true)
+			        .build()));
+		}
+		List<Concept> conceptsWithoutDrug = stockItems.values().stream().filter(p -> p[DRUG_ID] == null)
+		        .map(p -> concepts.get(p[CONCEPT_ID])).filter(p -> p != null).map(p -> p.get(0)).distinct()
+		        .collect(Collectors.toList());
+		if (!conceptsWithoutDrug.isEmpty()) {
+			stockItemIds.addAll(stockItemService.getStockItems(
+			    StockItemSearch.builder().isDrug(false).concepts(conceptsWithoutDrug).includeVoided(true).build()));
+		}
 		
 		// Get the rowIds for existing stock items
 		Map<Object, List<Object[]>> rowsToUpdate = stockItems.entrySet().stream()
-		        .map(p -> new Object[] { p.getKey(),
-		                stockItemIds.stream()
-		                        .filter(x -> (p.getValue()[DRUG_ID] != null && p.getValue()[DRUG_ID].equals(x.getDrugId()))
-		                                || (p.getValue()[DRUG_ID] == null && x.getDrugId() == null
-		                                        && p.getValue()[CONCEPT_ID].equals(x.getConceptId())))
-		                        .findFirst() })
+		        .map(p -> new Object[] { p.getKey(), stockItemIds.stream()
+		                .filter(x -> (p.getValue()[DRUG_ID] != null && x.getDrug() != null
+		                        && p.getValue()[DRUG_ID].equals(x.getDrug().getDrugId()))
+		                        || (p.getValue()[DRUG_ID] == null && x.getDrug() == null
+		                                && p.getValue()[CONCEPT_ID].equals(x.getConcept().getConceptId())))
+		                .findFirst() })
 		        .filter(p -> ((Optional<?>) p[1]).isPresent()).collect(Collectors.groupingBy(p -> p[0]));
 		
 		List<Map.Entry<Integer, Object[]>> newStockItems = stockItems.entrySet().stream()
@@ -415,20 +427,6 @@ public class StockItemImportJob {
 			return;
 		}
 		
-		// prefetch the concepts and drugs
-		List<Integer> drugIds = rowsToCreate.stream().map(p -> p.getValue()[DRUG_ID]).filter(p -> p != null)
-		        .map(p -> (Integer) p).distinct().collect(Collectors.toList());
-		List<Integer> conceptIds = stockItems.entrySet().stream()
-		        .map(p -> Arrays.asList(p.getValue()[CONCEPT_ID], p.getValue()[DISPENSING_UNIT],
-		            p.getValue()[DISPENSING_PUOM], p.getValue()[REORDER_LVEL_PUOM], p.getValue()[PURCHASE_PRICE_PUOM],
-		            p.getValue()[CATEGORY]))
-		        .flatMap(Collection::stream).filter(p -> p != null).map(p -> (Integer) p).distinct()
-		        .collect(Collectors.toList());
-		
-		Map<Integer, List<Drug>> drugs = stockManagementService.getDrugs(drugIds).stream()
-		        .collect(Collectors.groupingBy(Drug::getDrugId));
-		Map<Integer, List<Concept>> concepts = stockManagementService.getConcepts(conceptIds).stream()
-		        .collect(Collectors.groupingBy(Concept::getConceptId));
 		Map<String, StockSource> stockSources = new HashMap<>();
 		Concept unknownConcept = null;
 		
@@ -438,37 +436,17 @@ public class StockItemImportJob {
 		Map<Integer, StockItem> prevStockItemConcepts = null;
 		
 		if (!rowsToUpdate.isEmpty()) {
-			stockItemsToUpdate = stockManagementService
-			        .getStockItems(stockItemIds.stream().map(p -> p.getId()).collect(Collectors.toList())).stream()
-			        .collect(Collectors.groupingBy(StockItem::getId));
+			stockItemsToUpdate = stockItemIds.stream().collect(Collectors.groupingBy(StockItem::getId));
 			
 			// Prefetch the stockitempackaging uoms
-			stockItemPackagingUoms = stockManagementService
-			        .getStockItemPackagingUOMs(rowsToUpdate.entrySet().stream().map(p -> {
-				        Integer stockItemId = ((Optional<StockItemDTO>) (p.getValue().get(0)[1])).get().getId();
-				        Object[] updates = stockItems.get(p.getKey());
-				        List<Integer> conceptIdsForUom = new ArrayList<Integer>();
-				        if (DISPENSING_PUOM < updates.length && updates[DISPENSING_PUOM] != null) {
-					        conceptIdsForUom.add((Integer) updates[DISPENSING_PUOM]);
-				        }
-				        if (REORDER_LVEL_PUOM < updates.length && updates[REORDER_LVEL_PUOM] != null) {
-					        if (conceptIdsForUom.isEmpty() || !conceptIdsForUom.get(0).equals(updates[REORDER_LVEL_PUOM])) {
-						        conceptIdsForUom.add((Integer) updates[REORDER_LVEL_PUOM]);
-					        }
-				        }
-				        
-				        if (PURCHASE_PRICE_PUOM < updates.length && updates[PURCHASE_PRICE_PUOM] != null) {
-					        if (conceptIdsForUom.isEmpty() || (!conceptIdsForUom.get(0).equals(updates[PURCHASE_PRICE_PUOM])
-					                && (conceptIdsForUom.size() < 2
-					                        || !conceptIdsForUom.get(1).equals(updates[PURCHASE_PRICE_PUOM])))) {
-						        conceptIdsForUom.add((Integer) updates[PURCHASE_PRICE_PUOM]);
-					        }
-				        }
-				        if (conceptIdsForUom.isEmpty())
-					        return null;
-				        return new StockItemPackagingUOMSearchFilter.ItemGroupFilter(stockItemId, conceptIdsForUom);
-			        }).filter(p -> p != null).collect(Collectors.toList())).stream()
-			        .collect(Collectors.groupingBy(p -> p.getStockItem().getId()));
+			stockItemPackagingUoms = stockItemService
+			        .getStockItemPackagingUOMs(
+			            StockItemPackagingUOMSearch.builder()
+			                    .stockItemIds(rowsToUpdate.values().stream()
+			                            .map(p -> ((Optional<StockItem>) (p.get(0)[1])).get().getId()).distinct()
+			                            .collect(Collectors.toList()))
+			                    .includeVoided(true).build())
+			        .stream().collect(Collectors.groupingBy(p -> p.getStockItem().getId()));
 		}
 		
 		if (!rowsToCreate.isEmpty()) {
@@ -548,7 +526,7 @@ public class StockItemImportJob {
 			} else {
 				List<Object[]> rowToUpdate = rowsToUpdate.get(recordToProcess.getKey());
 				List<StockItem> stockItemCollection = stockItemsToUpdate
-				        .getOrDefault(((Optional<StockItemDTO>) (rowToUpdate.get(0)[1])).get().getId(), null);
+				        .getOrDefault(((Optional<StockItem>) (rowToUpdate.get(0)[1])).get().getId(), null);
 				if (stockItemCollection != null) {
 					stockItem = stockItemCollection.get(0);
 				}
@@ -899,9 +877,9 @@ public class StockItemImportJob {
 				stockItem.setDateChanged(new Date());
 				stockItem.setChangedBy(Context.getAuthenticatedUser());
 				if (saveDispensingStockItemPackagingUOM) {
-					stockManagementService.saveStockItem(stockItem, dispensingStockItemPackagingUOM);
+					stockItemService.saveStockItem(stockItem, dispensingStockItemPackagingUOM);
 				} else {
-					stockManagementService.saveStockItem(stockItem);
+					stockItemService.saveStockItem(stockItem);
 				}
 				if (isVeryNewRecordDrug != null) {
 					if (isVeryNewRecordDrug) {
@@ -915,7 +893,7 @@ public class StockItemImportJob {
 					result.setUpdatedCount(result.getUpdatedCount() + 1);
 				}
 			} else if (saveDispensingStockItemPackagingUOM) {
-				stockManagementService.saveStockItemPackagingUOM(dispensingStockItemPackagingUOM);
+				stockItemService.saveStockItemPackagingUOM(dispensingStockItemPackagingUOM);
 				result.setUpdatedCount(result.getUpdatedCount() + 1);
 			} else {
 				result.setNotChangedCount(result.getNotChangedCount() + 1);

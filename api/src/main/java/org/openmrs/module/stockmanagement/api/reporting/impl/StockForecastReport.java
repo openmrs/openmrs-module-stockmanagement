@@ -19,11 +19,11 @@ import org.openmrs.Location;
 import org.openmrs.Patient;
 import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
+import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.reporting.StockItemInventoryConsumption;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockItemInventoryForecast;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
@@ -41,7 +41,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
-import java.time.Period;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Date;
@@ -161,7 +160,7 @@ public class StockForecastReport extends ReportGenerator {
 			}
 			
 			if (!StringUtils.isBlank(stockItemUuid)) {
-				StockItem stockItem = stockManagementService.getStockItemByUuid(stockItemUuid);
+				StockItem stockItem = Context.getService(StockItemService.class).getStockItemByUuid(stockItemUuid);
 				if (stockItem == null) {
 					stockManagementService.failBatchJob(batchJob.getUuid(), "Report stock item parameter not found");
 					return;

@@ -1,0 +1,66 @@
+<!--
+
+    This Source Code Form is subject to the terms of the Mozilla Public License,
+    v. 2.0. If a copy of the MPL was not distributed with this file, You can
+    obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+    the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
+
+    Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+    graphic logo is a trademark of OpenMRS Inc.
+
+-->
+<!--
+    Stock items with their packaging units, references and batches. Drugs, concepts and locations
+    come from core's standard test dataset: drug 11 is NYQUIL (concept 3, COUGH SYRUP), drug 3 is
+    ASPIRIN (concept 88) and drug 2, which has no stock item here, is Triomune-30 (concept 792).
+-->
+<dataset>
+	<!-- Stock sources: three active ones and a voided one -->
+	<stockmgmt_stock_source stock_source_id="1" name="Medical Stores" acronym="NMS" source_type_id="5089" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="50000000-0000-0000-0000-000000000001"/>
+	<stockmgmt_stock_source stock_source_id="2" name="Joint Stores" acronym="JMS" source_type_id="5089" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="50000000-0000-0000-0000-000000000002"/>
+	<stockmgmt_stock_source stock_source_id="3" name="District Stores" acronym="DS" source_type_id="5089" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="50000000-0000-0000-0000-000000000003"/>
+	<stockmgmt_stock_source stock_source_id="4" name="Closed Stores" acronym="CS" source_type_id="5089" creator="1" date_created="2024-01-01 00:00:00.0" voided="true" uuid="50000000-0000-0000-0000-000000000004"/>
+
+	<!-- The party of location 1, which holds the stock recorded in the transactions below -->
+	<stockmgmt_party party_id="1" location_id="1" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000001"/>
+
+	<!-- Stock items: 1 is of the drug NYQUIL, 2 is of concept 5497 without a drug, 3 is of the drug ASPIRIN and voided -->
+	<stockmgmt_stock_item stock_item_id="1" drug_id="11" concept_id="3" category_id="[NULL]" is_drug="true" has_expiration="false" common_name="Dawa ya kikohozi" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="10000000-0000-0000-0000-000000000001"/>
+	<stockmgmt_stock_item stock_item_id="2" drug_id="[NULL]" concept_id="5497" category_id="5089" is_drug="false" has_expiration="false" common_name="Dawa ya homa" creator="1" date_created="2024-01-02 00:00:00.0" voided="false" uuid="10000000-0000-0000-0000-000000000002"/>
+	<stockmgmt_stock_item stock_item_id="3" drug_id="3" concept_id="88" category_id="[NULL]" is_drug="true" has_expiration="false" common_name="[NULL]" creator="1" date_created="2024-01-03 00:00:00.0" voided="true" uuid="10000000-0000-0000-0000-000000000003"/>
+
+	<!-- Packaging units: 1 and the voided 3 belong to stock item 1, 2 belongs to stock item 2 -->
+	<stockmgmt_stock_item_packaging_uom stock_item_packaging_uom_id="1" stock_item_id="1" packaging_uom_id="5089" factor="30" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="20000000-0000-0000-0000-000000000001"/>
+	<stockmgmt_stock_item_packaging_uom stock_item_packaging_uom_id="2" stock_item_id="2" packaging_uom_id="5089" factor="10" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="20000000-0000-0000-0000-000000000002"/>
+	<stockmgmt_stock_item_packaging_uom stock_item_packaging_uom_id="3" stock_item_id="1" packaging_uom_id="5497" factor="10" creator="1" date_created="2024-01-01 00:00:00.0" voided="true" uuid="20000000-0000-0000-0000-000000000003"/>
+
+	<!-- A stock source's code for stock item 1 -->
+	<stockmgmt_stock_item_reference stock_item_reference_id="1" stock_item_id="1" stock_source_id="1" stock_reference_code="NMS-001" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="30000000-0000-0000-0000-000000000001"/>
+
+	<!--
+	    Stock sources' codes for packaging units. Medical Stores holds code M221680001EP30T for unit 1
+	    (reference 1), and Joint Stores holds the same code for unit 2 (reference 4). Reference 2 is
+	    voided, reference 5 is of the voided unit 3 and reference 6 is of the voided Closed Stores.
+	-->
+	<stockmgmt_stock_item_packaging_uom_reference stock_item_packaging_uom_reference_id="1" stock_item_packaging_uom_id="1" stock_source_id="1" stock_reference_code="M221680001EP30T" name="UNHTS packaging reference" description="UNHTS packaging reference description" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="40000000-0000-0000-0000-000000000001"/>
+	<stockmgmt_stock_item_packaging_uom_reference stock_item_packaging_uom_reference_id="2" stock_item_packaging_uom_id="1" stock_source_id="1" stock_reference_code="A-2" name="[NULL]" description="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="true" uuid="40000000-0000-0000-0000-000000000002"/>
+	<stockmgmt_stock_item_packaging_uom_reference stock_item_packaging_uom_reference_id="3" stock_item_packaging_uom_id="2" stock_source_id="1" stock_reference_code="A-3" name="[NULL]" description="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="40000000-0000-0000-0000-000000000003"/>
+	<stockmgmt_stock_item_packaging_uom_reference stock_item_packaging_uom_reference_id="4" stock_item_packaging_uom_id="2" stock_source_id="2" stock_reference_code="M221680001EP30T" name="[NULL]" description="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="40000000-0000-0000-0000-000000000004"/>
+	<stockmgmt_stock_item_packaging_uom_reference stock_item_packaging_uom_reference_id="5" stock_item_packaging_uom_id="3" stock_source_id="3" stock_reference_code="OF-VOIDED-UNIT" name="[NULL]" description="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="40000000-0000-0000-0000-000000000005"/>
+	<stockmgmt_stock_item_packaging_uom_reference stock_item_packaging_uom_reference_id="6" stock_item_packaging_uom_id="2" stock_source_id="4" stock_reference_code="OF-VOIDED-SOURCE" name="[NULL]" description="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="40000000-0000-0000-0000-000000000006"/>
+
+	<!--
+	    Batches of stock item 1: BN-1 expires in 2099, BN-2 never expires, BN-3 expired in 2000 and
+	    BN-4 is voided. BN-5 is a batch of stock item 2.
+	-->
+	<stockmgmt_stock_batch stock_batch_id="1" stock_item_id="1" batch_no="BN-1" expiration="2099-01-01 00:00:00.0" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="70000000-0000-0000-0000-000000000001"/>
+	<stockmgmt_stock_batch stock_batch_id="2" stock_item_id="1" batch_no="BN-2" expiration="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="70000000-0000-0000-0000-000000000002"/>
+	<stockmgmt_stock_batch stock_batch_id="3" stock_item_id="1" batch_no="BN-3" expiration="2000-01-01 00:00:00.0" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="70000000-0000-0000-0000-000000000003"/>
+	<stockmgmt_stock_batch stock_batch_id="4" stock_item_id="1" batch_no="BN-4" expiration="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="true" uuid="70000000-0000-0000-0000-000000000004"/>
+	<stockmgmt_stock_batch stock_batch_id="5" stock_item_id="2" batch_no="BN-5" expiration="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="70000000-0000-0000-0000-000000000005"/>
+
+	<!-- Stock at location 1: ten of batch BN-1 remain, and the ten of batch BN-2 were used up -->
+	<stockmgmt_stock_item_transaction stock_item_transaction_id="1" party_id="1" stock_item_id="1" stock_batch_id="1" stock_item_packaging_uom_id="1" quantity="10" creator="1" date_created="2024-01-01 00:00:00.0" uuid="80000000-0000-0000-0000-000000000001"/>
+	<stockmgmt_stock_item_transaction stock_item_transaction_id="2" party_id="1" stock_item_id="1" stock_batch_id="2" stock_item_packaging_uom_id="1" quantity="10" creator="1" date_created="2024-01-01 00:00:00.0" uuid="80000000-0000-0000-0000-000000000002"/>
+	<stockmgmt_stock_item_transaction stock_item_transaction_id="3" party_id="1" stock_item_id="1" stock_batch_id="2" stock_item_packaging_uom_id="1" quantity="-10" creator="1" date_created="2024-01-02 00:00:00.0" uuid="80000000-0000-0000-0000-000000000003"/>
+</dataset>

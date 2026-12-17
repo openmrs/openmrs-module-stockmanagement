@@ -29,6 +29,7 @@ import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
@@ -84,6 +85,9 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
+	
+	@Autowired
+	private StockItemDAO stockItemDAO;
 	
 	private StockManagementService stockManagementService;
 	
@@ -773,7 +777,7 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 		stockItem.setVoided(false);
 		stockItem.setCreator(Context.getAuthenticatedUser());
 		stockItem.setDateCreated(new Date());
-		return stockManagementService.saveStockItem(stockItem);
+		return stockItemDAO.saveStockItem(stockItem);
 	}
 	
 	private StockItemPackagingUOM createPackagingUOM(StockItem stockItem, BigDecimal factor) {
@@ -785,7 +789,7 @@ public class StockOperationLifecycleAndScopeRestTest extends BaseModuleWebContex
 		packagingUom.setVoided(false);
 		packagingUom.setCreator(Context.getAuthenticatedUser());
 		packagingUom.setDateCreated(new Date());
-		return stockManagementService.saveStockItemPackagingUOM(packagingUom);
+		return stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 	}
 	
 	private Party createSupplierParty() {

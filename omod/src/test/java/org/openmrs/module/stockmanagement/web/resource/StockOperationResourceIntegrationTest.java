@@ -32,10 +32,10 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationItemDTO;
-import org.openmrs.module.stockmanagement.api.model.LocationType;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.openmrs.module.stockmanagement.api.model.StockOperation;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
@@ -61,6 +61,9 @@ public class StockOperationResourceIntegrationTest extends BaseModuleWebContextS
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
+	
+	@Autowired
+	private StockItemDAO stockItemDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -173,8 +176,8 @@ public class StockOperationResourceIntegrationTest extends BaseModuleWebContextS
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), true);
 		packagingUom.setVoided(false);
 		packagingUom.getStockItem().setVoided(false);
-		dao().saveStockItem(packagingUom.getStockItem());
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItem(packagingUom.getStockItem());
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		StockOperationItemDTO item = new StockOperationItemDTO();
 		item.setStockItemUuid(packagingUom.getStockItem().getUuid());
 		item.setStockItemPackagingUOMUuid(packagingUom.getUuid());

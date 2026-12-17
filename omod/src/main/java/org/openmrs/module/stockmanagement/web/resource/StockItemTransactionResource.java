@@ -17,7 +17,6 @@ import io.swagger.models.properties.DecimalProperty;
 import io.swagger.models.properties.IntegerProperty;
 import io.swagger.models.properties.StringProperty;
 import org.apache.commons.lang.StringUtils;
-import org.apache.commons.lang.time.DateUtils;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.Result;
@@ -68,7 +67,7 @@ public class StockItemTransactionResource extends ResourceBase<StockItemTransact
 		filter.setLimit(context.getLimit());
 		String param = context.getParameter("stockItemUuid");
 		if (StringUtils.isNotBlank(param)) {
-			StockItem stockItem = getStockManagementService().getStockItemByUuid(param);
+			StockItem stockItem = getStockItemService().getStockItemByUuid(param);
 			if (stockItem == null) {
 				return emptyResult(context);
 			}

@@ -23,6 +23,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.ConceptNameDTO;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
@@ -32,13 +33,11 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
 import org.openmrs.module.stockmanagement.api.model.Party;
-import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
@@ -73,6 +72,9 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
+	
+	@Autowired
+	private StockItemDAO stockItemDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -133,35 +135,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void saveStockItemPackagingUOM_shouldSaveAllProperties() {
-		//Given
-		StockItemPackagingUOM stockItemPackagingUOM = eu().newStockItemPackagingUOM(dao());
-		
-		//When
-		dao().saveStockItemPackagingUOM(stockItemPackagingUOM);
-		
-		//Let's clean up the cache to be sure getStockItemPackagingUOMByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		StockItemPackagingUOM savedStockItemPackagingUOM = dao()
-		        .getStockItemPackagingUOMByUuid(stockItemPackagingUOM.getUuid());
-		assertThat(savedStockItemPackagingUOM, hasProperty("uuid", is(stockItemPackagingUOM.getUuid())));
-		assertThat(savedStockItemPackagingUOM, hasProperty("creator", is(stockItemPackagingUOM.getCreator())));
-		assertThat(savedStockItemPackagingUOM, hasProperty("dateCreated", is(stockItemPackagingUOM.getDateCreated())));
-		assertThat(savedStockItemPackagingUOM, hasProperty("changedBy", is(stockItemPackagingUOM.getChangedBy())));
-		assertThat(savedStockItemPackagingUOM, hasProperty("dateChanged", is(stockItemPackagingUOM.getDateChanged())));
-		assertThat(savedStockItemPackagingUOM, hasProperty("voided", is(stockItemPackagingUOM.getVoided())));
-		assertThat(savedStockItemPackagingUOM, hasProperty("dateVoided", is(stockItemPackagingUOM.getDateVoided())));
-		assertThat(savedStockItemPackagingUOM, hasProperty("voidedBy", is(stockItemPackagingUOM.getVoidedBy())));
-		assertThat(savedStockItemPackagingUOM, hasProperty("voidReason", is(stockItemPackagingUOM.getVoidReason())));
-		assertThat(savedStockItemPackagingUOM, hasProperty("factor", is(stockItemPackagingUOM.getFactor())));
-		assertThat(savedStockItemPackagingUOM, hasProperty("packagingUom", is(stockItemPackagingUOM.getPackagingUom())));
-		assertThat(savedStockItemPackagingUOM, hasProperty("stockItem", is(stockItemPackagingUOM.getStockItem())));
-	}
-	
-	@Test
 	public void saveUserRoleScopeOperationType_shouldSaveAllProperties() {
 		//Given
 		UserRoleScopeOperationType userRoleScopeOperationType = eu().newUserRoleScopeOperationType(dao());
@@ -193,67 +166,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		    hasProperty("userRoleScope", is(userRoleScopeOperationType.getUserRoleScope())));
 		assertThat(savedUserRoleScopeOperationType,
 		    hasProperty("stockOperationType", is(userRoleScopeOperationType.getStockOperationType())));
-	}
-	
-	@Test
-	public void saveStockItem_shouldSaveAllProperties() {
-		//Given
-		StockItem stockItem = eu().newStockItem(dao(), true);
-		
-		//When
-		dao().saveStockItem(stockItem);
-		
-		//Let's clean up the cache to be sure getStockItemByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		StockItem savedStockItem = dao().getStockItemByUuid(stockItem.getUuid());
-		assertThat(savedStockItem, hasProperty("uuid", is(stockItem.getUuid())));
-		assertThat(savedStockItem, hasProperty("creator", is(stockItem.getCreator())));
-		assertThat(savedStockItem, hasProperty("dateCreated", is(stockItem.getDateCreated())));
-		assertThat(savedStockItem, hasProperty("changedBy", is(stockItem.getChangedBy())));
-		assertThat(savedStockItem, hasProperty("dateChanged", is(stockItem.getDateChanged())));
-		assertThat(savedStockItem, hasProperty("voided", is(stockItem.getVoided())));
-		assertThat(savedStockItem, hasProperty("dateVoided", is(stockItem.getDateVoided())));
-		assertThat(savedStockItem, hasProperty("voidedBy", is(stockItem.getVoidedBy())));
-		assertThat(savedStockItem, hasProperty("voidReason", is(stockItem.getVoidReason())));
-		assertThat(savedStockItem, hasProperty("concept", is(stockItem.getConcept())));
-		assertThat(savedStockItem, hasProperty("drug", is(stockItem.getDrug())));
-		assertThat(savedStockItem, hasProperty("hasExpiration", is(stockItem.getHasExpiration())));
-		assertThat(savedStockItem, hasProperty("preferredVendor", is(stockItem.getPreferredVendor())));
-		assertThat(savedStockItem, hasProperty("purchasePrice", is(stockItem.getPurchasePrice())));
-		assertThat(savedStockItem, hasProperty("purchasePriceUoM", is(stockItem.getPurchasePriceUoM())));
-		assertThat(savedStockItem, hasProperty("dispensingUnit", is(stockItem.getDispensingUnit())));
-		assertThat(savedStockItem, hasProperty("defaultStockOperationsUoM", is(stockItem.getDefaultStockOperationsUoM())));
-	}
-	
-	@Test
-	public void saveStockBatch_shouldSaveAllProperties() {
-		//Given
-		StockBatch stockBatch = eu().newStockBatch(dao());
-		
-		//When
-		dao().saveStockBatch(stockBatch);
-		
-		//Let's clean up the cache to be sure getStockBatchByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		StockBatch savedStockBatch = dao().getStockBatchByUuid(stockBatch.getUuid());
-		assertThat(savedStockBatch, hasProperty("uuid", is(stockBatch.getUuid())));
-		assertThat(savedStockBatch, hasProperty("creator", is(stockBatch.getCreator())));
-		assertThat(savedStockBatch, hasProperty("dateCreated", is(stockBatch.getDateCreated())));
-		assertThat(savedStockBatch, hasProperty("changedBy", is(stockBatch.getChangedBy())));
-		assertThat(savedStockBatch, hasProperty("dateChanged", is(stockBatch.getDateChanged())));
-		assertThat(savedStockBatch, hasProperty("voided", is(stockBatch.getVoided())));
-		assertThat(savedStockBatch, hasProperty("dateVoided", is(stockBatch.getDateVoided())));
-		assertThat(savedStockBatch, hasProperty("voidedBy", is(stockBatch.getVoidedBy())));
-		assertThat(savedStockBatch, hasProperty("voidReason", is(stockBatch.getVoidReason())));
-		assertThat(savedStockBatch, hasProperty("batchNo", is(stockBatch.getBatchNo())));
-		assertThat(savedStockBatch, hasProperty("expiration", is(stockBatch.getExpiration())));
-		assertThat(savedStockBatch, hasProperty("stockItem", is(stockBatch.getStockItem())));
 	}
 	
 	@Test
@@ -529,11 +441,11 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 	@Test
 	public void saveOrderItem_shouldSaveAllProperties() {
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
 		packagingUom.setFactor(BigDecimal.valueOf(2));
-		dao().saveStockItemPackagingUOM(packagingUom);
+		stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 		//Given
 		OrderItem orderItem = eu().newOrderItem(dao(), stockItem, packagingUom);
 		
@@ -626,100 +538,11 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 	private StockItemPackagingUomReference createNonVoidedReference(StockManagementDao dao, StockSource stockSource) {
 		StockItemPackagingUOM stockItemPackagingUOM = eu().newStockItemPackagingUOM(dao, false);
 		stockItemPackagingUOM.setVoided(false);
-		dao.saveStockItemPackagingUOM(stockItemPackagingUOM);
+		stockItemDAO.saveStockItemPackagingUOM(stockItemPackagingUOM);
 		StockItemPackagingUomReference reference = eu().newStockItemPackagingUomReference(dao, stockItemPackagingUOM,
 		    stockSource);
-		dao.saveStockItemPackagingUomReference(reference);
+		stockItemDAO.saveStockItemPackagingUomReference(reference);
 		return reference;
-	}
-	
-	@Test
-	public void saveStockItemPackagingUomReference_shouldSaveAllProperties() {
-		//Given
-		StockSource stockSource = eu().newStockSource(dao());
-		stockSource.setVoided(false);
-		stockSourceDAO.saveStockSource(stockSource);
-		StockItemPackagingUomReference reference = createNonVoidedReference(dao(), stockSource);
-		
-		//Let's clean up the cache to be sure getStockItemPackagingUomReferenceByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.clearSession();
-		
-		//Then
-		StockItemPackagingUomReference savedReference = dao().getStockItemPackagingUomReferenceByUuid(reference.getUuid());
-		assertThat(savedReference, hasProperty("uuid", is(reference.getUuid())));
-		assertThat(savedReference, hasProperty("stockReferenceCode", is(reference.getStockReferenceCode())));
-		assertThat(savedReference, hasProperty("name", is(reference.getName())));
-		assertThat(savedReference, hasProperty("description", is(reference.getDescription())));
-		assertThat(savedReference, hasProperty("voided", is(false)));
-		assertThat(savedReference, hasProperty("creator", is(reference.getCreator())));
-		assertNotNull(savedReference.getDateCreated());
-		assertThat(savedReference, hasProperty("stockItemPackagingUOM", is(reference.getStockItemPackagingUOM())));
-	}
-	
-	@Test
-	public void getStockItemPackagingUomReferenceByPackagingUom_shouldReturnOnlyNonVoidedReferencesOfThePackagingUom() {
-		//Given
-		StockSource stockSource = eu().newStockSource(dao());
-		stockSource.setVoided(false);
-		stockSourceDAO.saveStockSource(stockSource);
-		StockItemPackagingUomReference reference = createNonVoidedReference(dao(), stockSource);
-		
-		StockItemPackagingUomReference voidedReference = eu().newStockItemPackagingUomReference(dao(),
-		    reference.getStockItemPackagingUOM(), stockSource);
-		voidedReference.setVoided(true);
-		dao().saveStockItemPackagingUomReference(voidedReference);
-		
-		//When
-		List<StockItemPackagingUomReference> references = dao()
-		        .getStockItemPackagingUomReferenceByPackagingUom(reference.getStockItemPackagingUOM(), false);
-		
-		//Then
-		assertThat(references.size(), is(1));
-		assertThat(references.get(0).getUuid(), is(reference.getUuid()));
-	}
-	
-	@Test
-	public void getStockItemPackagingUomReferenceBySourceAndCode_shouldOnlyReturnReferencesOfTheGivenSource() {
-		//Given
-		StockSource stockSource = eu().newStockSource(dao());
-		stockSource.setVoided(false);
-		stockSourceDAO.saveStockSource(stockSource);
-		StockItemPackagingUomReference reference = createNonVoidedReference(dao(), stockSource);
-		
-		StockSource otherSource = eu().newStockSource(dao());
-		otherSource.setVoided(false);
-		stockSourceDAO.saveStockSource(otherSource);
-		StockItemPackagingUomReference otherSourceReference = createNonVoidedReference(dao(), otherSource);
-		otherSourceReference.setStockReferenceCode(reference.getStockReferenceCode());
-		dao().saveStockItemPackagingUomReference(otherSourceReference);
-		
-		//When
-		List<StockItemPackagingUomReference> references = dao().getStockItemPackagingUomReferenceBySourceAndCode(stockSource,
-		    reference.getStockReferenceCode());
-		
-		//Then
-		assertThat(references.size(), is(1));
-		assertThat(references.get(0).getUuid(), is(reference.getUuid()));
-	}
-	
-	@Test
-	public void voidStockItemPackagingUomReference_shouldVoidTheReference() {
-		//Given
-		StockSource stockSource = eu().newStockSource(dao());
-		stockSource.setVoided(false);
-		stockSourceDAO.saveStockSource(stockSource);
-		StockItemPackagingUomReference reference = createNonVoidedReference(dao(), stockSource);
-		
-		//When
-		dao().voidStockItemPackagingUomReference(reference.getUuid(), "test void", reference.getCreator().getUserId());
-		Context.flushSession();
-		Context.clearSession();
-		
-		//Then
-		StockItemPackagingUomReference voidedReference = dao().getStockItemPackagingUomReferenceByUuid(reference.getUuid());
-		assertThat(voidedReference, hasProperty("voided", is(true)));
-		assertThat(voidedReference, hasProperty("voidReason", is("test void")));
 	}
 	
 	@Test

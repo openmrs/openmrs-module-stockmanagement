@@ -11,11 +11,8 @@ package org.openmrs.module.stockmanagement.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.math.BigDecimal;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.openmrs.Drug;
 import org.openmrs.Person;
 import org.openmrs.PersonName;
 import org.openmrs.Privilege;
@@ -23,10 +20,8 @@ import org.openmrs.Role;
 import org.openmrs.User;
 import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
-import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
-import org.openmrs.module.stockmanagement.api.model.StockItem;
-import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
@@ -40,75 +35,43 @@ public class StockSourceLookupPrivilegeTest extends BaseModuleContextSensitiveTe
 	
 	private static final String PASSWORD = "TestPassword123!";
 	
+	private static final String TEST_DATA = "org/openmrs/module/stockmanagement/api/StockItemTestData.xml";
+	
 	private static final String CODE = "M221680001EP30T";
 	
 	@Autowired
-	private StockManagementService stockManagementService;
+	private StockItemService stockItemService;
+	
+	@Autowired
+	private StockItemDAO stockItemDAO;
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
-	
-	private StockItem stockItem;
 	
 	private StockSource stockSource;
 	
 	private StockItemPackagingUomReference reference;
 	
 	@BeforeEach
-	public void saveAStockItemWithAReferenceAndLoginWithOnlyTheStockItemPrivileges() {
-		Drug drug = Context.getConceptService().getDrug(3);
-		
-		stockItem = new StockItem();
-		stockItem.setDrug(drug);
-		stockItem.setConcept(drug.getConcept());
-		stockItem.setIsDrug(true);
-		stockItem.setHasExpiration(false);
-		stockManagementService.saveStockItem(stockItem);
-		
-		StockItemPackagingUOM packagingUom = new StockItemPackagingUOM();
-		packagingUom.setStockItem(stockItem);
-		packagingUom.setPackagingUom(drug.getConcept());
-		packagingUom.setFactor(BigDecimal.valueOf(30));
-		stockManagementService.saveStockItemPackagingUOM(packagingUom);
-		
-		stockSource = new StockSource();
-		stockSource.setName("Medical Stores");
-		stockSource.setAcronym("NMS");
-		stockSource.setSourceType(drug.getConcept());
-		stockSourceDAO.saveStockSource(stockSource);
-		
-		reference = new StockItemPackagingUomReference();
-		reference.setStockItemPackagingUOM(packagingUom);
-		reference.setReferenceSource(stockSource);
-		reference.setStockReferenceCode(CODE);
-		reference.setName("Packaging reference");
-		reference = stockManagementService.saveStockItemPackagingUomReference(reference);
-		Context.flushSession();
+	public void setup() {
+		executeDataSet(TEST_DATA);
+		stockSource = stockSourceDAO.getStockSourceByUuid("50000000-0000-0000-0000-000000000001");
+		reference = stockItemDAO.getStockItemPackagingUomReferenceByUuid("40000000-0000-0000-0000-000000000001");
 		
 		loginWithOnly(Privileges.APP_STOCKMANAGEMENT_STOCKITEMS, Privileges.TASK_STOCKMANAGEMENT_STOCKITEMS_MUTATE);
-	}
-	
-	@Test
-	public void saveStockItem_shouldSetAPreferredVendor() {
-		StockItemDTO dto = new StockItemDTO();
-		dto.setUuid(stockItem.getUuid());
-		dto.setHasExpiration(false);
-		dto.setPreferredVendorUuid(stockSource.getUuid());
-		
-		assertEquals(stockSource, stockManagementService.saveStockItem(dto).getPreferredVendor());
 	}
 	
 	@Test
 	public void saveStockItemPackagingUomReference_shouldUpdateAReference() {
 		reference.setName("Renamed reference");
 		
-		assertEquals("Renamed reference", stockManagementService.saveStockItemPackagingUomReference(reference).getName());
+		assertEquals("Renamed reference", stockItemService.saveStockItemPackagingUomReference(reference).getName());
 	}
 	
 	@Test
 	public void getStockItemPackagingUomReferencesBySourceAndCode_shouldFindAReference() {
 		assertEquals(1,
-		    stockManagementService.getStockItemPackagingUomReferencesBySourceAndCode(stockSource.getUuid(), CODE).size());
+		    stockItemService.getStockItemPackagingUomReferencesBySourceAndCode(stockSource.getUuid(), CODE).size());
 	}
 	
 	private void loginWithOnly(String... privilegeNames) {

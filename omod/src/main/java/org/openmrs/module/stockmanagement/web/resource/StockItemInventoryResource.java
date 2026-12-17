@@ -24,17 +24,15 @@ import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.Result;
-import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
-import org.openmrs.module.stockmanagement.api.dto.StockBatchSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
-import org.openmrs.module.stockmanagement.api.dto.StockItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.StockItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationItemSearchFilter;
 import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.search.StockItemSearch;
 import org.openmrs.module.stockmanagement.web.StockInventoryPageableResult;
 import org.openmrs.module.webservices.rest.web.ConversionUtil;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -106,7 +104,7 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 		StockItemInventorySearchFilter.InventoryGroupBy inventoryGroupBy = null, totalBy = null;
 		param = context.getParameter("stockItemUuid");
 		if (!StringUtils.isBlank(param)) {
-			StockItem stockItem = getStockManagementService().getStockItemByUuid(param);
+			StockItem stockItem = getStockItemService().getStockItemByUuid(param);
 			if (stockItem == null) {
 				return emptyResult(context);
 			}
@@ -155,14 +153,13 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 			}
 			
 			if (drugId != null || conceptId != null) {
-				StockItemSearchFilter stockItemSearchFilter = new StockItemSearchFilter();
-				stockItemSearchFilter.setDrugId(drugId);
-				stockItemSearchFilter.setConceptId(conceptId);
-				Result<StockItemDTO> stockItems = getStockManagementService().findStockItems(stockItemSearchFilter);
-				if (stockItems.getData().isEmpty()) {
+				List<StockItem> stockItems = getStockItemService().getStockItems(
+				    StockItemSearch.builder().drug(drugId == null ? null : Context.getConceptService().getDrug(drugId))
+				            .concept(conceptId == null ? null : Context.getConceptService().getConcept(conceptId)).build());
+				if (stockItems.isEmpty()) {
 					return emptyResult(context);
 				}
-				stockItemIds = stockItems.getData().stream().map(p -> p.getId()).collect(Collectors.toList());
+				stockItemIds = stockItems.stream().map(StockItem::getId).collect(Collectors.toList());
 			} else {
 				
 				param = context.getParameter("stockOperationUuid");
@@ -294,14 +291,11 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 		param = context.getParameter("stockBatchUuid");
 		if (!StringUtils.isBlank(param)) {
 			withBatchInfo = true;
-			StockBatchSearchFilter stockBatchSearchFilter = new StockBatchSearchFilter();
-			stockBatchSearchFilter.setStockBatchUuid(param);
-			stockBatchSearchFilter.setIncludeVoided(true);
-			Result<StockBatchDTO> stockBatches = getStockManagementService().findStockBatches(stockBatchSearchFilter);
-			if (stockBatches.getData().isEmpty()) {
+			StockBatch stockBatch = getStockItemService().getStockBatchByUuid(param);
+			if (stockBatch == null) {
 				return emptyResult(context);
 			}
-			stockBatchId = stockBatches.getData().get(0).getId();
+			stockBatchId = stockBatch.getId();
 		}
 		param = context.getParameter("groupBy");
 		if (!StringUtils.isBlank(param)) {

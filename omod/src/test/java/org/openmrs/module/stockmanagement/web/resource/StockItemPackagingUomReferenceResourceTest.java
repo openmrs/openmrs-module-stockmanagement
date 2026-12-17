@@ -18,7 +18,6 @@ import static org.junit.Assert.fail;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -33,8 +32,9 @@ import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.EntityUtil;
 import org.openmrs.module.stockmanagement.api.Privileges;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemPackagingUomReferenceDTO;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
@@ -69,6 +69,9 @@ public class StockItemPackagingUomReferenceResourceTest extends BaseModuleWebCon
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
+	
+	@Autowired
+	private StockItemDAO stockItemDAO;
 	
 	private StockManagementDao daoInstance;
 	
@@ -133,11 +136,11 @@ public class StockItemPackagingUomReferenceResourceTest extends BaseModuleWebCon
 	
 	private StockItemPackagingUOM createNonVoidedPackagingUom() {
 		StockItem stockItem = eu().newStockItem(dao(), false);
-		dao().saveStockItem(stockItem);
+		stockItemDAO.saveStockItem(stockItem);
 		StockItemPackagingUOM packagingUom = eu().newStockItemPackagingUOM(dao(), false, stockItem);
 		packagingUom.setVoided(false);
 		packagingUom.setFactor(BigDecimal.valueOf(30));
-		return dao().saveStockItemPackagingUOM(packagingUom);
+		return stockItemDAO.saveStockItemPackagingUOM(packagingUom);
 	}
 	
 	private StockItemPackagingUomReferenceDTO createReferenceViaResource() {
@@ -165,8 +168,8 @@ public class StockItemPackagingUomReferenceResourceTest extends BaseModuleWebCon
 		// StockOperationResource, this resource converts it via the APIException branch to
 		// IllegalRequestException, a 400 on every REST version; rethrowing it as-is was a 500
 		// on REST 3.0/3.1
-		StockManagementService service = mock(StockManagementService.class);
-		resource.setStockManagementService(service);
+		StockItemService service = mock(StockItemService.class);
+		resource.setStockItemService(service);
 		when(service.saveStockItemPackagingUomReference(any(StockItemPackagingUomReference.class)))
 		        .thenThrow(new ValidationException("name is too long"));
 		
@@ -183,8 +186,8 @@ public class StockItemPackagingUomReferenceResourceTest extends BaseModuleWebCon
 	public void save_shouldReturnSafeGenericErrorWhenUnexpectedExceptionOccurs() {
 		// e.g. the check-then-insert race lost on the unique constraint: the client must get the
 		// safe generic message, never the raw exception or its cause
-		StockManagementService service = mock(StockManagementService.class);
-		resource.setStockManagementService(service);
+		StockItemService service = mock(StockItemService.class);
+		resource.setStockItemService(service);
 		when(service.saveStockItemPackagingUomReference(any(StockItemPackagingUomReference.class)))
 		        .thenThrow(new NullPointerException());
 		
@@ -450,7 +453,7 @@ public class StockItemPackagingUomReferenceResourceTest extends BaseModuleWebCon
 		char[] legacyCode = new char[250];
 		Arrays.fill(legacyCode, 'X');
 		legacy.setStockReferenceCode(new String(legacyCode));
-		StockItemPackagingUomReference saved = dao().saveStockItemPackagingUomReference(legacy);
+		StockItemPackagingUomReference saved = stockItemDAO.saveStockItemPackagingUomReference(legacy);
 		
 		StockItemPackagingUomReferenceDTO dto = resource.getByUniqueId(saved.getUuid());
 		try {
@@ -493,7 +496,7 @@ public class StockItemPackagingUomReferenceResourceTest extends BaseModuleWebCon
 		reference.setStockItemPackagingUOM(packagingUom);
 		reference.setReferenceSource(stockSource);
 		reference.setStockReferenceCode("M221680001EP30T");
-		reference = dao().saveStockItemPackagingUomReference(reference);
+		reference = stockItemDAO.saveStockItemPackagingUomReference(reference);
 		StockItemPackagingUomReferenceDTO dto = resource.convertToDTO(reference);
 		
 		// swap the clerk role (which carries the mutate task privilege) for a view-only role, then
@@ -553,7 +556,7 @@ public class StockItemPackagingUomReferenceResourceTest extends BaseModuleWebCon
 		reference.setReferenceSource(stockSource);
 		reference.setStockReferenceCode("M221680001EP30T");
 		reference.setName("UNHTS packaging reference");
-		reference = dao().saveStockItemPackagingUomReference(reference);
+		reference = stockItemDAO.saveStockItemPackagingUomReference(reference);
 		
 		StockItemPackagingUomReferenceDTO dto = resource.convertToDTO(reference);
 		assertEquals(reference.getUuid(), dto.getUuid());
