@@ -19,6 +19,7 @@ import org.openmrs.Location;
 import org.openmrs.Patient;
 import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
@@ -148,9 +149,9 @@ public class StockForecastReport extends ReportGenerator {
 					stockManagementService.failBatchJob(batchJob.getUuid(), "Report location parameter not found");
 					return;
 				}
-				Integer partyId = stockManagementService.getOrCreatePartyByLocation(location).getId();
+				Integer partyId = Context.getService(PartyService.class).getOrCreateParty(location).getId();
 				if (childLocations != null && childLocations) {
-					partyIds = stockManagementService.getCompletePartyList(location.getLocationId()).stream()
+					partyIds = Context.getService(PartyService.class).getPartiesByLocationAndDescendants(location).stream()
 					        .map(p -> p.getId()).collect(Collectors.toList());
 				} else {
 					partyIds = new ArrayList<>();

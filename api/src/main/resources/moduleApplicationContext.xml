@@ -32,6 +32,7 @@
             <bean class="org.openmrs.module.stockmanagement.api.impl.StockManagementServiceImpl">
                 <property name="stockSourceDAO" ref="stockmanagement.StockSourceDAO" />
                 <property name="stockItemDAO" ref="stockmanagement.StockItemDAO" />
+                <property name="partyDAO" ref="stockmanagement.PartyDAO" />
                 <property name="dao" ref="stockmanagement.StockManagementDao" />
             </bean>
         </property>
@@ -53,13 +54,30 @@
         <constructor-arg ref="sessionFactory" />
     </bean>
 
+    <bean id="stockmanagement.PartyDAO"
+            class="org.openmrs.module.stockmanagement.api.db.hibernate.HibernatePartyDAO">
+        <constructor-arg ref="sessionFactory" />
+    </bean>
+
+    <bean id="stockmanagement.PartyService"
+            class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
+        <property name="transactionManager" ref="transactionManager" />
+        <property name="target">
+            <bean class="org.openmrs.module.stockmanagement.api.impl.PartyServiceImpl">
+                <constructor-arg ref="stockmanagement.PartyDAO" />
+            </bean>
+        </property>
+        <property name="preInterceptors" ref="serviceInterceptors" />
+        <property name="transactionAttributeSource" ref="transactionAttributeSource" />
+    </bean>
+
     <bean id="stockmanagement.StockSourceService"
             class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
         <property name="transactionManager" ref="transactionManager" />
         <property name="target">
             <bean class="org.openmrs.module.stockmanagement.api.impl.StockSourceServiceImpl">
                 <constructor-arg ref="stockmanagement.StockSourceDAO" />
-                <constructor-arg ref="stockmanagement.StockManagementService" />
+                <constructor-arg ref="stockmanagement.PartyService" />
             </bean>
         </property>
         <property name="preInterceptors" ref="serviceInterceptors" />
@@ -80,6 +98,7 @@
                 <constructor-arg ref="stockmanagement.StockItemDAO" />
                 <constructor-arg ref="stockmanagement.StockSourceDAO" />
                 <constructor-arg ref="stockmanagement.StockManagementDao" />
+                <constructor-arg ref="stockmanagement.PartyDAO" />
             </bean>
         </property>
         <property name="preInterceptors" ref="serviceInterceptors" />
@@ -111,6 +130,15 @@
             <list>
                 <value>org.openmrs.module.stockmanagement.api.StockItemService</value>
                 <ref bean="stockmanagement.StockItemService" />
+            </list>
+        </property>
+    </bean>
+
+    <bean parent="serviceContext">
+        <property name="moduleService">
+            <list>
+                <value>org.openmrs.module.stockmanagement.api.PartyService</value>
+                <ref bean="stockmanagement.PartyService" />
             </list>
         </property>
     </bean>

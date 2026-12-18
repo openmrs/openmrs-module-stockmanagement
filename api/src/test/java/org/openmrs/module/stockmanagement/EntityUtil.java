@@ -27,6 +27,7 @@ import java.util.Random;
 
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
@@ -193,7 +194,7 @@ public class EntityUtil {
 			party1.setLocation(location);
 			party1.setCreator(getUser());
 			party1.setDateCreated(getRandomDate());
-			dao.saveParty(party1);
+			Context.getRegisteredComponent("stockmanagement.PartyDAO", PartyDAO.class).saveParty(party1);
 		}
 		return party1;
 	}

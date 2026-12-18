@@ -32,6 +32,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.api.impl.BaseOpenmrsService;
 import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.dto.ImportResult;
@@ -60,6 +61,8 @@ public class StockItemServiceImpl extends BaseOpenmrsService implements StockIte
 	private final StockSourceDAO stockSourceDAO;
 	
 	private final StockManagementDao stockManagementDao;
+	
+	private final PartyDAO partyDAO;
 	
 	@Override
 	@Transactional(readOnly = true)
@@ -349,7 +352,7 @@ public class StockItemServiceImpl extends BaseOpenmrsService implements StockIte
 		if (stockBatches.isEmpty() || search.getLocation() == null) {
 			return stockBatches;
 		}
-		Party party = stockManagementDao.getPartyByLocation(search.getLocation());
+		Party party = partyDAO.getPartyByLocation(search.getLocation());
 		if (party == null) {
 			return Collections.emptyList();
 		}

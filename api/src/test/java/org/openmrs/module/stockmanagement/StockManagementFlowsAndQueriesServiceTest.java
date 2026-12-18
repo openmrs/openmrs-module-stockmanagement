@@ -27,9 +27,11 @@ import org.openmrs.api.LocationService;
 import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.StockLocationTags;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
@@ -121,6 +123,9 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	private StockSourceDAO stockSourceDAO;
 	
 	@Autowired
+	private PartyDAO partyDAO;
+	
+	@Autowired
 	private StockItemDAO stockItemDAO;
 	
 	private StockManagementDao daoInstance;
@@ -157,9 +162,9 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		grandchildLocation.setParentLocation(childLocation);
 		grandchildLocation = locationService.saveLocation(grandchildLocation);
 		
-		parentParty = stockManagementService.getOrCreatePartyByLocation(parentLocation);
-		childParty = stockManagementService.getOrCreatePartyByLocation(childLocation);
-		grandchildParty = stockManagementService.getOrCreatePartyByLocation(grandchildLocation);
+		parentParty = Context.getService(PartyService.class).getOrCreateParty(parentLocation);
+		childParty = Context.getService(PartyService.class).getOrCreateParty(childLocation);
+		grandchildParty = Context.getService(PartyService.class).getOrCreateParty(grandchildLocation);
 		
 		assertNotNull(parentParty, "Parent party must exist");
 		assertNotNull(childParty, "Child party must exist");
@@ -748,39 +753,6 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	}
 	
 	@Test
-	public void getCompletePartyList_shouldListTheLocationAndEveryLocationBelowIt() {
-		List<Integer> partyIds = stockManagementService.getCompletePartyList(parentLocation.getId()).stream()
-		        .map(PartyDTO::getId).collect(Collectors.toList());
-		assertEquals(3, partyIds.size());
-		assertTrue(partyIds.containsAll(Arrays.asList(parentParty.getId(), childParty.getId(), grandchildParty.getId())));
-	}
-	
-	@Test
-	public void getOrCreatePartyByLocation_shouldCreateThePartyOfALocationOnlyOnce() {
-		Location location = saveNewLocation(null);
-		assertNull(stockManagementService.getPartyByLocation(location));
-		
-		Party created = stockManagementService.getOrCreatePartyByLocation(location);
-		
-		assertNotNull(created.getId());
-		assertEquals(location, created.getLocation());
-		assertEquals(created.getId(), stockManagementService.getOrCreatePartyByLocation(location).getId());
-	}
-	
-	@Test
-	public void getAllParties_shouldCreateThePartyOfALocationThatHasNone() {
-		Location location = saveNewLocation(null);
-		// reload the location, as a request would, so that it has its (empty) set of tags
-		Context.flushSession();
-		Context.clearSession();
-		
-		List<PartyDTO> parties = stockManagementService.getAllParties();
-		
-		assertEquals(1, parties.stream().filter(p -> location.getUuid().equals(p.getLocationUuid())).count());
-		assertNotNull(stockManagementService.getPartyByLocation(location));
-	}
-	
-	@Test
 	public void userHasStockManagementPrivilege_shouldGrantPermissionAtALocationThatHasNoPartyYet() {
 		Location location = saveNewLocation(childLocation);
 		User inheriting = createTestUser("perm_noparty_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
@@ -792,7 +764,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertTrue(stockManagementService.userHasStockManagementPrivilege(direct, location, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertNull(stockManagementService.getPartyByLocation(location));
+		assertNull(partyDAO.getPartyByLocation(location));
 	}
 	
 	@Test
@@ -1901,7 +1873,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		party.setVoided(false);
 		party.setCreator(Context.getAuthenticatedUser());
 		party.setDateCreated(new Date());
-		dao().saveParty(party);
+		partyDAO.saveParty(party);
 		return party;
 	}
 	

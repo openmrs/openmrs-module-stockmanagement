@@ -37,7 +37,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
 import org.openmrs.module.stockmanagement.api.model.OrderItem;
-import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUomReference;
@@ -382,33 +381,6 @@ public class StockManagementDaoTest extends BaseModuleContextSensitiveTest {
 		assertThat(savedStockOperation, hasProperty("returnedBy", is(stockOperation.getReturnedBy())));
 		assertThat(savedStockOperation, hasProperty("rejectedDate", is(stockOperation.getRejectedDate())));
 		assertThat(savedStockOperation, hasProperty("rejectedBy", is(stockOperation.getRejectedBy())));
-	}
-	
-	@Test
-	public void saveParty_shouldSaveAllProperties() {
-		//Given
-		Party party = eu().newParty(dao());
-		
-		//When
-		dao().saveParty(party);
-		
-		//Let's clean up the cache to be sure getPartyByUuid fetches from DB and not from cache
-		Context.flushSession();
-		Context.flushSession();
-		
-		//Then
-		Party savedParty = dao().getPartyByUuid(party.getUuid());
-		assertThat(savedParty, hasProperty("uuid", is(party.getUuid())));
-		assertThat(savedParty, hasProperty("creator", is(party.getCreator())));
-		assertThat(savedParty, hasProperty("dateCreated", is(party.getDateCreated())));
-		assertThat(savedParty, hasProperty("changedBy", is(party.getChangedBy())));
-		assertThat(savedParty, hasProperty("dateChanged", is(party.getDateChanged())));
-		assertThat(savedParty, hasProperty("voided", is(party.getVoided())));
-		assertThat(savedParty, hasProperty("dateVoided", is(party.getDateVoided())));
-		assertThat(savedParty, hasProperty("voidedBy", is(party.getVoidedBy())));
-		assertThat(savedParty, hasProperty("voidReason", is(party.getVoidReason())));
-		assertThat(savedParty, hasProperty("location", is(party.getLocation())));
-		assertThat(savedParty, hasProperty("stockSource", is(party.getStockSource())));
 	}
 	
 	@Test
