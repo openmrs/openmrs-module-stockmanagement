@@ -1,0 +1,46 @@
+<!--
+
+    This Source Code Form is subject to the terms of the Mozilla Public License,
+    v. 2.0. If a copy of the MPL was not distributed with this file, You can
+    obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+    the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
+
+    Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+    graphic logo is a trademark of OpenMRS Inc.
+
+-->
+<!--
+    Locations 1 (Unknown Location), 2 (Xanadu) and 3 (Never Never Land, retired) come from core's
+    standard test dataset.
+-->
+<dataset>
+	<!-- Location 100 is below location 1, location 101 is below location 100, location 102 has no parent -->
+	<location location_id="100" name="Xanadu Store" parent_location="1" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="90000000-0000-0000-0000-000000000100"/>
+	<location location_id="101" name="Xanadu Dispensary" parent_location="100" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="90000000-0000-0000-0000-000000000101"/>
+	<location location_id="102" name="Closed Store" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="90000000-0000-0000-0000-000000000102"/>
+
+	<!-- Stock sources: 1 has a party, 2 has none -->
+	<stockmgmt_stock_source stock_source_id="1" name="Medical Stores" acronym="NMS" source_type_id="5089" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="50000000-0000-0000-0000-000000000001"/>
+	<stockmgmt_stock_source stock_source_id="2" name="Joint Stores" acronym="JMS" source_type_id="5089" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="50000000-0000-0000-0000-000000000002"/>
+
+	<!-- Parties: 1 is of location 1, 2 is of stock source 1, 3 is of location 102 and voided, 4 is of location 100, 5 is of location 101. Locations 2 and 3 have none. -->
+	<stockmgmt_party party_id="1" location_id="1" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000001"/>
+	<stockmgmt_party party_id="2" location_id="[NULL]" stock_source_id="1" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000002"/>
+	<stockmgmt_party party_id="3" location_id="102" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="true" uuid="60000000-0000-0000-0000-000000000003"/>
+	<stockmgmt_party party_id="4" location_id="100" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000004"/>
+	<stockmgmt_party party_id="5" location_id="101" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000005"/>
+
+	<!-- Users, both with the password "test": partyreader holds only the party read privilege, stockitemuser holds only the stock items privilege -->
+	<privilege privilege="Task: stockmanagement.party.read" description="View parties" uuid="70000000-0000-0000-0000-000000000001"/>
+	<privilege privilege="App: stockmanagement.stockItems" description="View stock items" uuid="70000000-0000-0000-0000-000000000002"/>
+	<role role="Party Reader" description="Holds only the party read privilege" uuid="71000000-0000-0000-0000-000000000001"/>
+	<role role="Stock Item User" description="Holds only the stock items privilege" uuid="71000000-0000-0000-0000-000000000002"/>
+	<role_privilege role="Party Reader" privilege="Task: stockmanagement.party.read"/>
+	<role_privilege role="Stock Item User" privilege="App: stockmanagement.stockItems"/>
+	<person person_id="9001" gender="F" dead="false" creator="1" birthdate_estimated="0" date_created="2024-01-01 00:00:00.0" voided="false" uuid="72000000-0000-0000-0000-000000000001"/>
+	<person person_id="9002" gender="F" dead="false" creator="1" birthdate_estimated="0" date_created="2024-01-01 00:00:00.0" voided="false" uuid="72000000-0000-0000-0000-000000000002"/>
+	<users user_id="9001" person_id="9001" system_id="9001-1" username="partyreader" password="f1feccee0f5b7fa1ff89628d020618677606906ee67c398d285b7b4fcf913989d71ccdeb4e542c70d1474bfb45a2440f2dba543a70dcade5123098b3b94142c5" salt="c788c6ad82a157b712392ca695dfcf2eed193d7f" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="73000000-0000-0000-0000-000000000001"/>
+	<users user_id="9002" person_id="9002" system_id="9002-1" username="stockitemuser" password="f1feccee0f5b7fa1ff89628d020618677606906ee67c398d285b7b4fcf913989d71ccdeb4e542c70d1474bfb45a2440f2dba543a70dcade5123098b3b94142c5" salt="c788c6ad82a157b712392ca695dfcf2eed193d7f" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="73000000-0000-0000-0000-000000000002"/>
+	<user_role user_id="9001" role="Party Reader"/>
+	<user_role user_id="9002" role="Stock Item User"/>
+</dataset>

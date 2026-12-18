@@ -9,12 +9,19 @@
  */
 package org.openmrs.module.stockmanagement.web.resource;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import io.swagger.models.Model;
 import io.swagger.models.ModelImpl;
 import io.swagger.models.properties.ArrayProperty;
 import io.swagger.models.properties.StringProperty;
+import org.openmrs.Location;
+import org.openmrs.LocationTag;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
+import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.annotation.Resource;
@@ -49,7 +56,34 @@ public class PartyResource extends ResourceBase<PartyDTO> {
 	
 	@Override
 	protected PageableResult doGetAll(RequestContext context) throws ResponseException {
-		return toAlreadyPaged(getStockManagementService().getAllParties(), context);
+		List<PartyDTO> parties = new ArrayList<>();
+		for (Party party : getPartyService().getAllParties()) {
+			parties.add(toPartyDTO(party));
+		}
+		return toAlreadyPaged(parties, context);
+	}
+	
+	private PartyDTO toPartyDTO(Party party) {
+		PartyDTO partyDTO = new PartyDTO();
+		partyDTO.setUuid(party.getUuid());
+		partyDTO.setTags(new ArrayList<>());
+		Location location = party.getLocation();
+		if (location != null) {
+			partyDTO.setLocationUuid(location.getUuid());
+			partyDTO.setName(location.getName());
+			for (LocationTag tag : location.getTags()) {
+				partyDTO.getTags().add(tag.getName());
+			}
+		}
+		StockSource stockSource = party.getStockSource();
+		if (stockSource != null) {
+			partyDTO.setStockSourceUuid(stockSource.getUuid());
+			partyDTO.setAcronym(stockSource.getAcronym());
+			if (location == null) {
+				partyDTO.setName(stockSource.getName());
+			}
+		}
+		return partyDTO;
 	}
 	
 	@Override

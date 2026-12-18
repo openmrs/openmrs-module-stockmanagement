@@ -1,0 +1,27 @@
+<!--
+
+    This Source Code Form is subject to the terms of the Mozilla Public License,
+    v. 2.0. If a copy of the MPL was not distributed with this file, You can
+    obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+    the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
+
+    Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+    graphic logo is a trademark of OpenMRS Inc.
+
+-->
+<!--
+    A party of a tagged location and a party of a stock source. Location 1 (Unknown Location) comes
+    from core's standard test dataset.
+-->
+<dataset>
+	<!-- Location 100 carries the tag Main Store -->
+	<location location_id="100" name="Xanadu Store" parent_location="1" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="90000000-0000-0000-0000-000000000100"/>
+	<location_tag location_tag_id="100" name="Main Store" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="91000000-0000-0000-0000-000000000100"/>
+	<location_tag_map location_id="100" location_tag_id="100"/>
+
+	<stockmgmt_stock_source stock_source_id="1" name="Medical Stores" acronym="NMS" source_type_id="5089" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="50000000-0000-0000-0000-000000000001"/>
+
+	<!-- Parties: 1 is of location 100, 2 is of stock source 1 -->
+	<stockmgmt_party party_id="1" location_id="100" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000001"/>
+	<stockmgmt_party party_id="2" location_id="[NULL]" stock_source_id="1" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000002"/>
+</dataset>

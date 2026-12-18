@@ -504,7 +504,7 @@ public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 				canReceiveItems = false;
 				isRequisitionAndCanIssueStock = false;
 			} else {
-				Party party = getStockManagementService().getPartyByUuid(stockOperationDTO.getDestinationUuid());
+				Party party = getPartyService().getPartyByUuid(stockOperationDTO.getDestinationUuid());
 				if (party == null || party.getLocation() == null) {
 					canReceiveItems = false;
 					isRequisitionAndCanIssueStock = false;

@@ -191,7 +191,7 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 				if (location == null) {
 					return emptyResult(context);
 				}
-				Party party = getStockManagementService().getPartyByLocation(location);
+				Party party = getPartyService().getPartyByLocation(location);
 				if (party == null) {
 					return emptyResult(context);
 				}
@@ -236,10 +236,10 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 							param = context.getParameter("emptyBatchLocationUuid");
 							if (!StringUtils.isBlank(param)) {
 								Location emptyBatchlocation = Context.getLocationService().getLocationByUuid(param);
-								if (location == null) {
+								if (emptyBatchlocation == null) {
 									return emptyResult(context);
 								}
-								Party party = getStockManagementService().getPartyByLocation(emptyBatchlocation);
+								Party party = getPartyService().getPartyByLocation(emptyBatchlocation);
 								if (party == null) {
 									return emptyResult(context);
 								}
@@ -255,7 +255,7 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 			if (partyIds != null) {
 				unRestrictedPartyIds = partyIds;
 			} else if (partyUuid != null) {
-				Party party = getStockManagementService().getPartyByUuid(partyUuid);
+				Party party = getPartyService().getPartyByUuid(partyUuid);
 				if (party == null) {
 					return emptyResult(context);
 				}

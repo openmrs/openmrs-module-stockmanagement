@@ -33,6 +33,7 @@ import javax.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
@@ -222,7 +223,9 @@ public class StockItemInventoryResourceTest extends BaseModuleWebContextSensitiv
 	public void doSearch_shouldKeepPartyRestrictionWhenNoItemFilterIsGiven() {
 		Party party = new Party();
 		party.setId(7);
-		when(service.getPartyByUuid("party-uuid")).thenReturn(party);
+		PartyService partyService = mock(PartyService.class);
+		when(partyService.getPartyByUuid("party-uuid")).thenReturn(party);
+		resource.setPartyService(partyService);
 		
 		resource.doSearch(contextWith(Collections.singletonMap("partyUuid", "party-uuid")));
 		
