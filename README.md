@@ -148,6 +148,8 @@ When the module starts, it registers any of its three tasks that is missing, set
 - **Stock Rules Evaluation Job** (`org.openmrs.module.stockmanagement.api.jobs.StockRuleEvaluationJob`) runs daily, checks stock rules and notifies users when a quantity is at or below its threshold. It does nothing while `stockmanagement.enableStockRuleJob` is `false`.
 - **Stock Batch Expiry Job** (`org.openmrs.module.stockmanagement.api.jobs.StockBatchExpiryJob`) runs daily and notifies users about batches that are about to expire. It does nothing while `stockmanagement.enableStockBatchJob` is `false`. It notifies users who have an active user role scope at the batch's location or at a Main Store location with a role that has `Task: stockmanagement.stockoperations.mutate` or a non-retired child of such a role.
 
+Before upgrading, administrators should check that each intended recipient has `Task: stockmanagement.stockoperations.mutate` through an active user role scope at the relevant location. Users who relied on `Inventory Manager` or `Inventory Clerk` alone will stop receiving expiry alerts without warning after upgrading if none of their roles in those scopes grants this privilege.
+
 Up to 3.0.0 the module registered the two alert tasks with a daily interval but not to start with OpenMRS, and a task that is already registered is left as it is. So on a database that ran 3.0.0 or earlier, tick Start on startup for Stock Rules Evaluation Job and Stock Batch Expiry Job, for example on the Manage Scheduler page of the Legacy UI, so they run again after a restart.
 
 ## REST API
