@@ -869,7 +869,6 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		Context.getUserService().saveUser(wardManager);
 		grantScope(wardManager, inventoryManager, childLocation, false, StockOperationType.RECEIPT);
 		
-		Context.flushSession();
 		sessionFactory.getCurrentSession().refresh(wardManager);
 		String mutate = Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE;
 		assertTrue(wardManager.hasRole(supervisor.getRole()));
