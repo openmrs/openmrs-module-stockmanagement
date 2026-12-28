@@ -32,7 +32,6 @@ import org.openmrs.module.stockmanagement.api.utils.SmtpUtil;
 import org.openmrs.notification.Alert;
 import org.openmrs.notification.Template;
 import org.openmrs.scheduler.tasks.AbstractTask;
-import org.openmrs.util.OpenmrsConstants;
 
 import javax.mail.Session;
 import java.math.BigDecimal;
@@ -49,6 +48,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.time.DateFormatUtils;
+import org.openmrs.util.PrivilegeConstants;
 
 public class StockBatchExpiryJob extends AbstractTask {
 	
@@ -425,12 +425,25 @@ public class StockBatchExpiryJob extends AbstractTask {
 		}
 	}
 	
+	private List<Role> getAllRoles() {
+		UserService userService = Context.getUserService();
+		if (Context.hasPrivilege(PrivilegeConstants.MANAGE_ROLES)) {
+			return userService.getAllRoles();
+		}
+		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_ROLES);
+		try {
+			return userService.getAllRoles();
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_ROLES);
+		}
+	}
+	
 	private Map<Integer, List<Integer>> getUsersToBeNotified(List<Integer> mainStoreLocationIds,
 	        Map<Integer, PartyDTO> partyLocationDTOMap, Map<Integer, List<StockItemInventory>> stockBatchBalances,
 	        StockManagementService stockManagementService) {
 		
-		UserService userService = Context.getUserService();
-		List<Role> rolesWithPrivileges = userService.getAllRoles().stream()
+		List<Role> rolesWithPrivileges = getAllRoles().stream()
 		        .filter(p -> p.hasPrivilege(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE))
 		        .collect(Collectors.toList());
 		if (rolesWithPrivileges.isEmpty()) {

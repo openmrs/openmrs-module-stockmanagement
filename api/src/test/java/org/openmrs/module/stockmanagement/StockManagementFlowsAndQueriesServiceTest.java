@@ -10,6 +10,7 @@
 package org.openmrs.module.stockmanagement;
 
 import org.apache.commons.lang.time.DateUtils;
+import org.hibernate.criterion.Restrictions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Concept;
@@ -63,6 +64,9 @@ import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.jobs.StockBatchExpiryJob;
+import org.openmrs.scheduler.SchedulerService;
+import org.openmrs.scheduler.TaskDefinition;
+import org.openmrs.scheduler.TaskFactory;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,6 +86,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import org.openmrs.util.OpenmrsUtil;
@@ -860,7 +865,20 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		User supervisorWithBothLocations = createTestUser("expiry_inherited", supervisorChild);
 		grantScope(supervisorWithBothLocations, supervisorChild, parentLocation, true, StockOperationType.RECEIPT);
 		User wardManager = createTestUser("expiry_manager", inventoryManager);
+		wardManager.addRole(supervisor);
+		Context.getUserService().saveUser(wardManager);
 		grantScope(wardManager, inventoryManager, childLocation, false, StockOperationType.RECEIPT);
+		
+		Context.flushSession();
+		sessionFactory.getCurrentSession().refresh(wardManager);
+		String mutate = Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE;
+		assertTrue(wardManager.hasRole(supervisor.getRole()));
+		assertTrue(wardManager.hasPrivilege(mutate));
+		assertFalse(inventoryManager.hasPrivilege(mutate));
+		UserRoleScope managerScope = (UserRoleScope) sessionFactory.getCurrentSession().createCriteria(UserRoleScope.class)
+		        .add(Restrictions.eq("user", wardManager)).add(Restrictions.eq("voided", false)).uniqueResult();
+		assertNotNull(managerScope);
+		assertEquals(inventoryManager, managerScope.getRole());
 		
 		receiveExpiringStock();
 		runExpiryJob();
@@ -900,6 +918,43 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		assertAll(() -> assertBatchAlertCount(0L, wardManager), () -> assertBatchAlertCount(0L, clerkUser));
 	}
 	
+	@Test
+	public void stockBatchExpiryJob_shouldSaveAlertWhenSchedulerOperatorLacksManageRoles() throws Exception {
+		Role inventoryClerk = createRoleWithPrivileges("Inventory Clerk",
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
+		createRoleWithPrivileges("Inventory Manager");
+		User wardClerk = createTestUser("expiry_clerk", inventoryClerk);
+		grantScope(wardClerk, inventoryClerk, childLocation, false, StockOperationType.RECEIPT);
+		Role operatorRole = createRoleWithPrivileges("Expiry Job Operator", PrivilegeConstants.MANAGE_SCHEDULER,
+		    PrivilegeConstants.GET_ROLES, PrivilegeConstants.GET_GLOBAL_PROPERTIES, PrivilegeConstants.GET_LOCATIONS,
+		    PrivilegeConstants.GET_USERS, PrivilegeConstants.MANAGE_ALERTS);
+		User operator = createTestUser("expiry_operator", operatorRole);
+		
+		SchedulerService schedulerService = Context.getSchedulerService();
+		TaskDefinition task = new TaskDefinition();
+		task.setName("Manual Stock Batch Expiry Job");
+		task.setTaskClass(StockBatchExpiryJob.class.getName());
+		task.setRepeatInterval(86400L);
+		task.setStartOnStartup(false);
+		schedulerService.saveTaskDefinition(task);
+		receiveExpiringStock();
+		assertBatchAlertCount(0L, wardClerk);
+		
+		Context.authenticate(clerkUser.getUsername(), "TestPassword123!");
+		assertThrows(APIAuthenticationException.class, () -> schedulerService.getTaskByUuid(task.getUuid()));
+		
+		Context.authenticate(operator.getUsername(), "TestPassword123!");
+		assertEquals(operator, Context.getAuthenticatedUser());
+		assertFalse(Context.hasPrivilege(PrivilegeConstants.MANAGE_ROLES));
+		TaskDefinition registeredTask = schedulerService.getTaskByUuid(task.getUuid());
+		assertNotNull(registeredTask);
+		TaskFactory.getInstance().createInstance(registeredTask).execute();
+		assertEquals(operator, Context.getAuthenticatedUser());
+		assertFalse(Context.hasPrivilege(PrivilegeConstants.MANAGE_ROLES));
+		
+		assertBatchAlertCount(1L, wardClerk);
+	}
+	
 	private void tagStockLocation(Location location, String tagName) {
 		LocationService locationService = Context.getLocationService();
 		LocationTag tag = locationService.getLocationTagByName(tagName);
@@ -924,7 +979,6 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	
 	private void runExpiryJob() {
 		new StockBatchExpiryJob().execute();
-		Context.flushSession();
 	}
 	
 	private void assertBatchAlertCount(long expected, User user) {
