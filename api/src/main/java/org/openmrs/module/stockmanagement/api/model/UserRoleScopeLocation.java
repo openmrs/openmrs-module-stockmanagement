@@ -10,8 +10,6 @@
 package org.openmrs.module.stockmanagement.api.model;
 
 import org.openmrs.Location;
-import org.openmrs.Role;
-import org.openmrs.User;
 
 import javax.persistence.Column;
 import javax.persistence.Entity;
@@ -23,7 +21,6 @@ import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 import java.io.Serializable;
-import java.util.Date;
 
 /**
  * The persistent class for the stockmgmt_user_role_scope_location database table.

@@ -23,7 +23,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang.time.DateUtils;
@@ -31,12 +30,8 @@ import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Location;
-import org.openmrs.Person;
-import org.openmrs.PersonName;
 import org.openmrs.Role;
 import org.openmrs.User;
-import org.openmrs.api.LocationService;
-import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.db.UserRoleScopeDAO;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
@@ -50,6 +45,8 @@ import org.openmrs.util.OpenmrsUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 
 public class HibernateUserRoleScopeDAOTest extends BaseModuleContextSensitiveTest {
+	
+	private static final String TEST_DATA = "org/openmrs/module/stockmanagement/api/UserRoleScopeTestData.xml";
 	
 	@Autowired
 	private UserRoleScopeDAO dao;
@@ -71,26 +68,13 @@ public class HibernateUserRoleScopeDAOTest extends BaseModuleContextSensitiveTes
 	
 	@BeforeEach
 	public void setup() {
-		UserService userService = Context.getUserService();
-		providerRole = userService.getRole("Provider");
-		secondRole = new Role("Stock Viewer", "Read scopes");
-		userService.saveRole(secondRole);
-		
-		aliceUser = createUser("alice_store", "Alice", "Middle", "Kowalski", providerRole);
-		PersonName extraName = new PersonName("Ally", null, "Alternate");
-		aliceUser.getPerson().addName(extraName);
-		Context.getPersonService().savePerson(aliceUser.getPerson());
-		bobUser = createUser("bob_clerk", "Bob", null, "Smith", secondRole);
-		
-		LocationService locationService = Context.getLocationService();
-		parentLocation = new Location();
-		parentLocation.setName("Main Store " + UUID.randomUUID());
-		parentLocation = locationService.saveLocation(parentLocation);
-		
-		childLocation = new Location();
-		childLocation.setName("Sub Clinic " + UUID.randomUUID());
-		childLocation.setParentLocation(parentLocation);
-		childLocation = locationService.saveLocation(childLocation);
+		executeDataSet(TEST_DATA);
+		providerRole = Context.getUserService().getRole("Provider");
+		secondRole = Context.getUserService().getRole("Stock Viewer");
+		aliceUser = Context.getUserService().getUserByUuid("93000000-0000-0000-0000-000000000001");
+		bobUser = Context.getUserService().getUserByUuid("93000000-0000-0000-0000-000000000002");
+		parentLocation = Context.getLocationService().getLocationByUuid("94000000-0000-0000-0000-000000000001");
+		childLocation = Context.getLocationService().getLocationByUuid("94000000-0000-0000-0000-000000000002");
 	}
 	
 	@Test
@@ -321,18 +305,5 @@ public class HibernateUserRoleScopeDAOTest extends BaseModuleContextSensitiveTes
 		ops.add(scopeOp);
 		scope.setUserRoleScopeOperationTypes(ops);
 		return scope;
-	}
-	
-	private User createUser(String username, String givenName, String middleName, String familyName, Role role) {
-		Person person = new Person();
-		person.setGender("F");
-		person.addName(new PersonName(givenName, middleName, familyName));
-		person = Context.getPersonService().savePerson(person);
-		
-		User user = new User();
-		user.setPerson(person);
-		user.setUsername(username);
-		user.addRole(role);
-		return Context.getUserService().createUser(user, "TestPassword123!");
 	}
 }

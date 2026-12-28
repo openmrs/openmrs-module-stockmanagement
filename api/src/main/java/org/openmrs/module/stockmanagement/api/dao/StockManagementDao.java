@@ -24,7 +24,6 @@ import org.hibernate.transform.AliasToBeanResultTransformer;
 import org.hibernate.type.IntegerType;
 import org.openmrs.DrugOrder;
 import org.openmrs.Location;
-import org.openmrs.User;
 import org.openmrs.api.ConceptNameType;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.hibernate.DbSession;

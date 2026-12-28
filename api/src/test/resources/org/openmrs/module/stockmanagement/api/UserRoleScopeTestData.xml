@@ -1,0 +1,32 @@
+<!--
+
+    This Source Code Form is subject to the terms of the Mozilla Public License,
+    v. 2.0. If a copy of the MPL was not distributed with this file, You can
+    obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+    the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
+
+    Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+    graphic logo is a trademark of OpenMRS Inc.
+
+-->
+<!--
+    Users, roles, and a two-level location hierarchy for HibernateUserRoleScopeDAOTest.
+    Reuses the Provider role from core's standard test dataset.
+-->
+<dataset>
+	<role role="Stock Viewer" description="Read scopes" uuid="90000000-0000-0000-0000-000000000001"/>
+
+	<person person_id="1001" gender="F" dead="false" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="91000000-0000-0000-0000-000000000001"/>
+	<person_name person_name_id="10001" preferred="true" person_id="1001" given_name="Alice" middle_name="Middle" family_name="Kowalski" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="92000000-0000-0000-0000-000000000001"/>
+	<person_name person_name_id="10002" preferred="false" person_id="1001" given_name="Ally" family_name="Alternate" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="92000000-0000-0000-0000-000000000002"/>
+	<users user_id="1001" person_id="1001" system_id="1001-1" username="alice_store" password="" salt="" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="93000000-0000-0000-0000-000000000001"/>
+	<user_role user_id="1001" role="Provider"/>
+
+	<person person_id="1002" gender="F" dead="false" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="91000000-0000-0000-0000-000000000002"/>
+	<person_name person_name_id="10003" preferred="true" person_id="1002" given_name="Bob" family_name="Smith" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="92000000-0000-0000-0000-000000000003"/>
+	<users user_id="1002" person_id="1002" system_id="1002-1" username="bob_clerk" password="" salt="" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="93000000-0000-0000-0000-000000000002"/>
+	<user_role user_id="1002" role="Stock Viewer"/>
+
+	<location location_id="1001" name="Main Store" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="94000000-0000-0000-0000-000000000001"/>
+	<location location_id="1002" name="Sub Clinic" parent_location="1001" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="94000000-0000-0000-0000-000000000002"/>
+</dataset>
