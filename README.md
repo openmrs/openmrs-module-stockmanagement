@@ -223,9 +223,9 @@ On a standalone server, replace the `.omod` in the `modules` folder of the appli
 
 ## Contributing
 
-- Tickets are in the [O3 project](https://openmrs.atlassian.net/browse/O3) in Jira.
+- Tickets are in the [SM project](https://openmrs.atlassian.net/browse/SM) in Jira.
 - Branch off `master`, or off `core-3.x` for changes that only apply to Platform 3. A fix that both lines need gets a pull request against each branch, and one against `3.x` too if it should ship in a 3.x release.
-- Pull requests are usually squash-merged. The squash commit takes the PR title, or the commit title when the PR has only one commit, so give both the title the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) asks for, `O3-1234: Title of the Jira issue`, for example `O3-6307: Modernise the build`.
+- Pull requests are usually squash-merged. The squash commit takes the PR title, or the commit title when the PR has only one commit, so give both the title the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) asks for, `SM-1234: Title of the Jira issue`, for example `SM-2: Modernise the build`.
 - Add or update tests for the behaviour you change. CI runs the build on every pull request to `master` and `core-3.x`.
 - Report security issues privately. See [SECURITY.md](SECURITY.md).
 
