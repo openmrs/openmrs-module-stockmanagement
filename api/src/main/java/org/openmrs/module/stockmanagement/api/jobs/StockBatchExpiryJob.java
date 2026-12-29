@@ -427,9 +427,6 @@ public class StockBatchExpiryJob extends AbstractTask {
 	
 	private List<Role> getAllRoles() {
 		UserService userService = Context.getUserService();
-		if (Context.hasPrivilege(PrivilegeConstants.MANAGE_ROLES)) {
-			return userService.getAllRoles();
-		}
 		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_ROLES);
 		try {
 			return userService.getAllRoles();

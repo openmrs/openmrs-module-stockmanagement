@@ -150,7 +150,7 @@ When the module starts, it registers any of its three tasks that is missing, set
 
 Up through 3.x, if either the `Inventory Manager` or `Inventory Clerk` role existed, only users scoped to one of those roles or a child role received expiry alerts, regardless of privilege. After upgrading such a server to 4.0.0, users scoped to other roles that have or inherit `Task: stockmanagement.stockoperations.mutate` start receiving alerts. Users whose scoped roles neither have nor inherit that privilege stop receiving alerts without warning. Before upgrading, check that each intended recipient has the privilege through an active user role scope covering the relevant location. The privilege also allows users to create and update stock operations, and to change stock levels with them, for example by completing a receipt.
 
-Up to 3.0.0 the module registered the two alert tasks with a daily interval but not to start with OpenMRS, and a task that is already registered is left as it is. So on a database that ran 3.0.0 or earlier, tick Start on startup for Stock Rules Evaluation Job and Stock Batch Expiry Job, for example on the Manage Scheduler page of the Legacy UI, so they run again after a restart.
+Up to 3.0.0 the module registered the two alert tasks with a daily interval but not to start with OpenMRS, and a task that is already registered is left as it is. So on a database that ran 3.0.0 or earlier, tick Start on startup for Stock Rules Evaluation Job and Stock Batch Expiry Job, for example on the Manage Scheduler page of the Legacy UI, so they run again after a restart. On such a database the description of Stock Batch Expiry Job also still names the inventory manager and clerk, but who is notified now depends on the privilege above.
 
 ## REST API
 
