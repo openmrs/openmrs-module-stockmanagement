@@ -19,6 +19,7 @@ import org.openmrs.User;
 import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
+import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleCurrentQuantity;
@@ -514,14 +515,20 @@ public class StockRuleEvaluationJob extends AbstractTask {
 			return result;
 		
 		UserRoleScopeService userRoleScopeService = Context.getService(UserRoleScopeService.class);
-		for (Map.Entry<Integer, Pair<Integer, List<String>>> recordToFetch : recordsToFetch) {
-			if (recordToFetch.getValue().getRight().isEmpty()) {
-				result.putIfAbsent(recordToFetch.getKey(), null);
-			} else {
-				List<Integer> usersAssigned = userRoleScopeService.getActiveUsersAssignedForScope(
-				    recordToFetch.getValue().getLeft(), recordToFetch.getValue().getRight());
-				result.putIfAbsent(recordToFetch.getKey(), usersAssigned.isEmpty() ? null : usersAssigned);
+		Context.addProxyPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES);
+		try {
+			for (Map.Entry<Integer, Pair<Integer, List<String>>> recordToFetch : recordsToFetch) {
+				if (recordToFetch.getValue().getRight().isEmpty()) {
+					result.putIfAbsent(recordToFetch.getKey(), null);
+				} else {
+					List<Integer> usersAssigned = userRoleScopeService.getActiveUsersAssignedForScope(
+					    recordToFetch.getValue().getLeft(), recordToFetch.getValue().getRight());
+					result.putIfAbsent(recordToFetch.getKey(), usersAssigned.isEmpty() ? null : usersAssigned);
+				}
 			}
+		}
+		finally {
+			Context.removeProxyPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES);
 		}
 		
 		return result;

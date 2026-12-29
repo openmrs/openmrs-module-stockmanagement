@@ -481,11 +481,18 @@ public class StockBatchExpiryJob extends AbstractTask {
 		List<Integer> locationsToFetch = new ArrayList<>(mainStoreLocationIds);
 		locationsToFetch.addAll(partyDTOList.stream().map(p -> p.getLocationId()).collect(Collectors.toList()));
 		UserRoleScopeService userRoleScopeService = Context.getService(UserRoleScopeService.class);
-		for (Integer recordToFetch : locationsToFetch) {
-			if (!result.containsKey(recordToFetch)) {
-				List<Integer> usersAssigned = userRoleScopeService.getActiveUsersAssignedForScope(recordToFetch, rolesToUse);
-				result.putIfAbsent(recordToFetch, usersAssigned);
+		Context.addProxyPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES);
+		try {
+			for (Integer recordToFetch : locationsToFetch) {
+				if (!result.containsKey(recordToFetch)) {
+					List<Integer> usersAssigned = userRoleScopeService.getActiveUsersAssignedForScope(recordToFetch,
+					    rolesToUse);
+					result.putIfAbsent(recordToFetch, usersAssigned);
+				}
 			}
+		}
+		finally {
+			Context.removeProxyPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES);
 		}
 		
 		return result;

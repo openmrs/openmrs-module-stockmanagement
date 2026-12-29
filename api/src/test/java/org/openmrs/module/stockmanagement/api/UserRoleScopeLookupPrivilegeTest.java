@@ -14,10 +14,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +38,10 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockOperationSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleDTO;
+import org.openmrs.module.stockmanagement.api.dto.StockRuleNotificationUser;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleSearchFilter;
+import org.openmrs.module.stockmanagement.api.jobs.StockBatchExpiryJob;
+import org.openmrs.module.stockmanagement.api.jobs.StockRuleEvaluationJob;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.model.StockItemPackagingUOM;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
@@ -154,6 +161,41 @@ public class UserRoleScopeLookupPrivilegeTest extends BaseModuleContextSensitive
 		
 		assertFalse(Context.hasPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES));
 		assertEquals(0, stockManagementService.findBatchJobs(new BatchJobSearchFilter()).getData().size());
+	}
+	
+	@Test
+	@SuppressWarnings("unchecked")
+	public void scheduledJobs_shouldLookUpActiveUsersWithoutUserRoleScopePrivilege() throws Exception {
+		Role targetRole = createRole("Expiry Target Role", Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
+		User targetUser = createUserAndGrantScope("job_target_", targetRole, StockOperationType.RECEIPT);
+		Role operatorRole = createRole("Job Operator Role", PrivilegeConstants.GET_ROLES, PrivilegeConstants.MANAGE_ROLES);
+		User operator = createUserAndGrantScope("job_operator_", operatorRole, StockOperationType.RECEIPT);
+		Context.flushSession();
+		Context.logout();
+		Context.authenticate(operator.getUsername(), PASSWORD);
+		
+		assertFalse(Context.hasPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES));
+		
+		Method expiryLookup = StockBatchExpiryJob.class.getDeclaredMethod("getUsersToBeNotified", List.class, Map.class,
+		    Map.class, StockManagementService.class);
+		expiryLookup.setAccessible(true);
+		Map<Integer, List<Integer>> expiryUsers = (Map<Integer, List<Integer>>) expiryLookup.invoke(
+		    new StockBatchExpiryJob(), Collections.singletonList(scopedLocation.getId()), new HashMap<>(), new HashMap<>(),
+		    stockManagementService);
+		assertEquals(Collections.singletonList(targetUser.getUserId()), expiryUsers.get(scopedLocation.getId()));
+		assertFalse(Context.hasPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES));
+		
+		StockRuleNotificationUser ruleNotification = new StockRuleNotificationUser();
+		ruleNotification.setLocationId(scopedLocation.getId());
+		ruleNotification.setAlertRole(targetRole.getRole());
+		Method ruleLookup = StockRuleEvaluationJob.class.getDeclaredMethod("getUsersToBeNotified", List.class,
+		    StockManagementService.class);
+		ruleLookup.setAccessible(true);
+		Map<Integer, List<Integer>> ruleUsers = (Map<Integer, List<Integer>>) ruleLookup.invoke(new StockRuleEvaluationJob(),
+		    Collections.singletonList(ruleNotification), stockManagementService);
+		assertEquals(Collections.singletonList(targetUser.getUserId()),
+		    ruleUsers.get(ruleNotification.getAlertRoleLocationHashCode()));
+		assertFalse(Context.hasPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES));
 	}
 	
 	private Role createRole(String baseName, String... privileges) {
