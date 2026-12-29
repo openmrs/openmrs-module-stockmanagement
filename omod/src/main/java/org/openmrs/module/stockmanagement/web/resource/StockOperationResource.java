@@ -67,7 +67,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -80,8 +79,6 @@ import java.util.stream.Collectors;
 public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 	
 	private static final Log log = LogFactory.getLog(StockOperationResource.class);
-	
-	private Map<String, SimpleObject> permissionCache;
 	
 	public StockOperationResource() {
 	}
@@ -465,9 +462,6 @@ public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 	
 	@PropertyGetter("permission")
 	public SimpleObject getPermission(StockOperationDTO stockOperationDTO) {
-		if (permissionCache != null && permissionCache.containsKey(stockOperationDTO.getUuid()))
-			return permissionCache.get(stockOperationDTO.getUuid());
-		
 		SimpleObject simpleObject = new SimpleObject();
 		simpleObject.add("canView", true);
 		
@@ -544,11 +538,6 @@ public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 		simpleObject.add("canDisplayReceivedItems", canDisplayReceivedItems);
 		simpleObject.add("isRequisitionAndCanIssueStock", isRequisitionAndCanIssueStock);
 		simpleObject.add("canUpdateBatchInformation", canUpdateBatchInformation);
-		
-		if (permissionCache == null) {
-			permissionCache = new HashMap<>();
-			permissionCache.put(stockOperationDTO.getUuid(), simpleObject);
-		}
 		return simpleObject;
 	}
 	
