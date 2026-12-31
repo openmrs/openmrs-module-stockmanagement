@@ -19,7 +19,9 @@ import org.openmrs.User;
 import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
+import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleCurrentQuantity;
 import org.openmrs.module.stockmanagement.api.dto.StockRuleNotificationUser;
 import org.openmrs.module.stockmanagement.api.utils.SmtpUtil;
@@ -101,7 +103,7 @@ public class StockRuleEvaluationJob extends AbstractTask {
 		}
 		
 		log.debug("Getting the users to notify");
-		Map<Integer, List<Integer>> usersToNotify = getUsersToBeNotified(rules, stockManagementService);
+		Map<Integer, List<Integer>> usersToNotify = getUsersToBeNotified(rules);
 		if (usersToNotify.isEmpty() || !usersToNotify.entrySet().stream().anyMatch(p -> p.getValue() != null)) {
 			log.debug("No person to notify for the configured stock rules");
 			processRulesNoRecipientsAtAll(rules, stockManagementService);
@@ -457,8 +459,7 @@ public class StockRuleEvaluationJob extends AbstractTask {
 		        });
 	}
 	
-	private Map<Integer, List<Integer>> getUsersToBeNotified(List<StockRuleNotificationUser> rules,
-	        StockManagementService stockManagementService) {
+	private Map<Integer, List<Integer>> getUsersToBeNotified(List<StockRuleNotificationUser> rules) {
 		// Get users assigned the scope of the role and location.
 		Map<Integer, Pair<Integer, List<String>>> roleLocationUsersToNotify = new HashMap<>();
 		for (StockRuleNotificationUser stockRuleNotificationUser : rules) {
@@ -512,14 +513,21 @@ public class StockRuleEvaluationJob extends AbstractTask {
 		if (recordsToFetch.isEmpty())
 			return result;
 		
-		for (Map.Entry<Integer, Pair<Integer, List<String>>> recordToFetch : recordsToFetch) {
-			if (recordToFetch.getValue().getRight().isEmpty()) {
-				result.putIfAbsent(recordToFetch.getKey(), null);
-			} else {
-				List<Integer> usersAssigned = stockManagementService.getActiveUsersAssignedForScope(
-				    recordToFetch.getValue().getLeft(), recordToFetch.getValue().getRight());
-				result.putIfAbsent(recordToFetch.getKey(), usersAssigned.isEmpty() ? null : usersAssigned);
+		UserRoleScopeService userRoleScopeService = Context.getService(UserRoleScopeService.class);
+		Context.addProxyPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES);
+		try {
+			for (Map.Entry<Integer, Pair<Integer, List<String>>> recordToFetch : recordsToFetch) {
+				if (recordToFetch.getValue().getRight().isEmpty()) {
+					result.putIfAbsent(recordToFetch.getKey(), null);
+				} else {
+					List<Integer> usersAssigned = userRoleScopeService.getActiveUsersAssignedForScope(
+					    recordToFetch.getValue().getLeft(), recordToFetch.getValue().getRight());
+					result.putIfAbsent(recordToFetch.getKey(), usersAssigned.isEmpty() ? null : usersAssigned);
+				}
 			}
+		}
+		finally {
+			Context.removeProxyPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES);
 		}
 		
 		return result;

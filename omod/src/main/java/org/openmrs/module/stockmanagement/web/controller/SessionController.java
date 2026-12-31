@@ -11,8 +11,7 @@ package org.openmrs.module.stockmanagement.web.controller;
 
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
-import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
 import org.openmrs.module.stockmanagement.web.resource.PrivilegeScopeResource;
 import org.openmrs.module.webservices.rest.SimpleObject;
@@ -26,11 +25,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.context.request.WebRequest;
-import org.openmrs.module.webservices.rest.web.representation.CustomRepresentation;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Controller that lets a client check the status of their session, and log out. (Authenticating is
@@ -48,8 +42,8 @@ public class SessionController {
 		boolean authenticated = Context.isAuthenticated();
 		SimpleObject session = new SimpleObject();
 		if (authenticated) {
-			StockManagementService stockManagementService = Context.getService(StockManagementService.class);
-			SessionInfo sessionInfo = stockManagementService.getCurrentUserSessionInfo();
+			UserRoleScopeService userRoleScopeService = Context.getService(UserRoleScopeService.class);
+			SessionInfo sessionInfo = userRoleScopeService.getCurrentUserSessionInfo();
 			session.add("privileges", ConversionUtil.convertToRepresentation(sessionInfo.getPrivileges(),
 			    Representation.DEFAULT, new PrivilegeScopeResource()));
 		}

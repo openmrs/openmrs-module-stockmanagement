@@ -14,6 +14,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.api.context.UserContext;
 import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.utils.StockItemDTOConverter;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -33,6 +34,8 @@ public abstract class ResourceBase<T> extends DelegatingCrudResource<T> {
 	
 	private StockManagementService stockManagementService;
 	
+	private UserRoleScopeService userRoleScopeService;
+	
 	private StockItemService stockItemService;
 	
 	protected StockManagementService getStockManagementService() {
@@ -47,6 +50,21 @@ public abstract class ResourceBase<T> extends DelegatingCrudResource<T> {
 	 */
 	protected void setStockManagementService(StockManagementService stockManagementService) {
 		this.stockManagementService = stockManagementService;
+	}
+	
+	protected UserRoleScopeService getUserRoleScopeService() {
+		if (userRoleScopeService == null) {
+			userRoleScopeService = Context.getService(UserRoleScopeService.class);
+		}
+		return userRoleScopeService;
+	}
+	
+	/**
+	 * Exposes the user role scope service for tests; production code resolves it lazily from the
+	 * context.
+	 */
+	protected void setUserRoleScopeService(UserRoleScopeService userRoleScopeService) {
+		this.userRoleScopeService = userRoleScopeService;
 	}
 	
 	protected StockItemService getStockItemService() {

@@ -9,10 +9,11 @@
  */
 package org.openmrs.module.stockmanagement.api.model;
 
-import org.openmrs.Location;
+import org.hibernate.annotations.BatchSize;
 import org.openmrs.Role;
 import org.openmrs.User;
 
+import javax.persistence.CascadeType;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.FetchType;
@@ -22,16 +23,16 @@ import javax.persistence.Id;
 import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.OneToMany;
+import javax.persistence.OrderBy;
 import javax.persistence.Table;
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.util.Date;
 import java.util.Set;
 
 /**
  * The persistent class for the stockmgmt_user_role_scope database table.
  */
-@Entity(name = "stockmanagement.UserRoleScope")
+@Entity
 @Table(name = "stockmgmt_user_role_scope")
 public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData implements Serializable {
 	
@@ -60,10 +61,14 @@ public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData impleme
 	@Column(name = "enabled")
 	private boolean enabled;
 	
-	@OneToMany(mappedBy = "userRoleScope")
+	@OneToMany(mappedBy = "userRoleScope", cascade = CascadeType.ALL)
+	@OrderBy("id")
+	@BatchSize(size = 50)
 	private Set<UserRoleScopeLocation> userRoleScopeLocations;
 	
-	@OneToMany(mappedBy = "userRoleScope")
+	@OneToMany(mappedBy = "userRoleScope", cascade = CascadeType.ALL)
+	@OrderBy("id")
+	@BatchSize(size = 50)
 	private Set<UserRoleScopeOperationType> userRoleScopeOperationTypes;
 	
 	public UserRoleScope() {

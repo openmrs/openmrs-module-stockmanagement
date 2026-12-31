@@ -481,8 +481,7 @@ public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 		Boolean userHasEditPermissions = null;
 		
 		if (canEdit || canApprove) {
-			HashSet<PrivilegeScope> privilegeScopes = getStockManagementService().getPrivilegeScopes(
-			    Context.getAuthenticatedUser(),
+			HashSet<PrivilegeScope> privilegeScopes = getUserRoleScopeService().getCurrentUserPrivilegeScopes(
 			    Context.getLocationService().getLocationByUuid(stockOperationDTO.getAtLocationUuid()),
 			    stockOperationDTO.getStockOperationType(),
 			    Arrays.asList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE,
@@ -510,15 +509,15 @@ public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 					isRequisitionAndCanIssueStock = false;
 				}
 				if (canReceiveItems) {
-					HashSet<PrivilegeScope> privilegeScopes = getStockManagementService().getPrivilegeScopes(
-					    Context.getAuthenticatedUser(), party.getLocation(), stockOperationDTO.getStockOperationType(),
+					HashSet<PrivilegeScope> privilegeScopes = getUserRoleScopeService().getCurrentUserPrivilegeScopes(
+					    party.getLocation(), stockOperationDTO.getStockOperationType(),
 					    Arrays.asList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_RECEIVEITEMS));
 					canReceiveItems = canReceiveItems && privilegeScopes.stream().anyMatch(
 					    p -> p.getPrivilege().equals(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_RECEIVEITEMS));
 				}
 				if (isRequisitionAndCanIssueStock) {
-					HashSet<PrivilegeScope> privilegeScopes = getStockManagementService().getPrivilegeScopes(
-					    Context.getAuthenticatedUser(), party.getLocation(), StockOperationType.STOCK_ISSUE,
+					HashSet<PrivilegeScope> privilegeScopes = getUserRoleScopeService().getCurrentUserPrivilegeScopes(
+					    party.getLocation(), StockOperationType.STOCK_ISSUE,
 					    Arrays.asList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 					isRequisitionAndCanIssueStock = isRequisitionAndCanIssueStock && privilegeScopes.stream()
 					        .anyMatch(p -> p.getPrivilege().equals(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
@@ -528,8 +527,7 @@ public class StockOperationResource extends ResourceBase<StockOperationDTO> {
 		
 		if (canUpdateBatchInformation) {
 			if (userHasEditPermissions == null) {
-				HashSet<PrivilegeScope> privilegeScopes = getStockManagementService().getPrivilegeScopes(
-				    Context.getAuthenticatedUser(),
+				HashSet<PrivilegeScope> privilegeScopes = getUserRoleScopeService().getCurrentUserPrivilegeScopes(
 				    Context.getLocationService().getLocationByUuid(stockOperationDTO.getAtLocationUuid()),
 				    stockOperationDTO.getStockOperationType(),
 				    Arrays.asList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));

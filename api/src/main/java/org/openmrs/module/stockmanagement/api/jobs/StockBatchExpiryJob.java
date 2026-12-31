@@ -25,6 +25,7 @@ import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.Roles;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
+import org.openmrs.module.stockmanagement.api.UserRoleScopeService;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
@@ -33,7 +34,6 @@ import org.openmrs.module.stockmanagement.api.utils.SmtpUtil;
 import org.openmrs.notification.Alert;
 import org.openmrs.notification.Template;
 import org.openmrs.scheduler.tasks.AbstractTask;
-import org.openmrs.util.OpenmrsConstants;
 
 import javax.mail.Session;
 import java.math.BigDecimal;
@@ -480,12 +480,19 @@ public class StockBatchExpiryJob extends AbstractTask {
 		partyDTOList.forEach(p -> partyLocationDTOMap.putIfAbsent(p.getId(), p));
 		List<Integer> locationsToFetch = new ArrayList<>(mainStoreLocationIds);
 		locationsToFetch.addAll(partyDTOList.stream().map(p -> p.getLocationId()).collect(Collectors.toList()));
-		for (Integer recordToFetch : locationsToFetch) {
-			if (!result.containsKey(recordToFetch)) {
-				List<Integer> usersAssigned = stockManagementService.getActiveUsersAssignedForScope(recordToFetch,
-				    rolesToUse);
-				result.putIfAbsent(recordToFetch, usersAssigned);
+		UserRoleScopeService userRoleScopeService = Context.getService(UserRoleScopeService.class);
+		Context.addProxyPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES);
+		try {
+			for (Integer recordToFetch : locationsToFetch) {
+				if (!result.containsKey(recordToFetch)) {
+					List<Integer> usersAssigned = userRoleScopeService.getActiveUsersAssignedForScope(recordToFetch,
+					    rolesToUse);
+					result.putIfAbsent(recordToFetch, usersAssigned);
+				}
 			}
+		}
+		finally {
+			Context.removeProxyPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES);
 		}
 		
 		return result;
