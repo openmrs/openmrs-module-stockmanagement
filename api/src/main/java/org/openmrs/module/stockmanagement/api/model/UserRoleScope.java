@@ -9,6 +9,7 @@
  */
 package org.openmrs.module.stockmanagement.api.model;
 
+import org.hibernate.annotations.BatchSize;
 import org.openmrs.Role;
 import org.openmrs.User;
 
@@ -22,6 +23,7 @@ import javax.persistence.Id;
 import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.OneToMany;
+import javax.persistence.OrderBy;
 import javax.persistence.Table;
 import java.io.Serializable;
 import java.util.Date;
@@ -60,9 +62,13 @@ public class UserRoleScope extends org.openmrs.BaseChangeableOpenmrsData impleme
 	private boolean enabled;
 	
 	@OneToMany(mappedBy = "userRoleScope", cascade = CascadeType.ALL)
+	@OrderBy("id")
+	@BatchSize(size = 50)
 	private Set<UserRoleScopeLocation> userRoleScopeLocations;
 	
 	@OneToMany(mappedBy = "userRoleScope", cascade = CascadeType.ALL)
+	@OrderBy("id")
+	@BatchSize(size = 50)
 	private Set<UserRoleScopeOperationType> userRoleScopeOperationTypes;
 	
 	public UserRoleScope() {

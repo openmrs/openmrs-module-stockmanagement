@@ -716,7 +716,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		
 		// Check scopes at child location
 		HashSet<PrivilegeScope> scopes = userRoleScopeService.getCurrentUserPrivilegeScopes(childLocation,
-		    StockOperationType.RECEIPT, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
+		    StockOperationType.RECEIPT, Collections.singletonList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertNotNull(scopes);
 		assertFalse(scopes.isEmpty(), "Scopes should not be empty at child location");
 		assertTrue(scopes.stream().anyMatch(s -> childLocation.getUuid().equals(s.getLocationUuid())),

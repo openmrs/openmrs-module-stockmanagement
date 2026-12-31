@@ -87,8 +87,6 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		assertAllowed(() -> userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
 		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
 		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
-		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
 		    Collections.singletonList(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)));
 		assertAllowed(() -> userRoleScopeService.getCurrentUserRecordPrivilegeFilters(location, StockOperationType.RECEIPT,
 		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
@@ -118,8 +116,6 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		
 		assertAllowed(() -> userRoleScopeService.getCurrentUserSessionInfo());
 		assertAllowed(() -> userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
-		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
 		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
 		assertAllowed(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
 		    Collections.singletonList(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)));
@@ -152,8 +148,6 @@ public class UserRoleScopeServicePrivilegeTest extends BaseModuleContextSensitiv
 		    Collections.singletonList("Provider")));
 		assertRefused(() -> userRoleScopeService.getCurrentUserSessionInfo());
 		assertRefused(() -> userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
-		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
-		assertRefused(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
 		    Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS));
 		assertRefused(() -> userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
 		    Collections.singletonList(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)));

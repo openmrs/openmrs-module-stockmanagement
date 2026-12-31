@@ -91,13 +91,6 @@ public interface UserRoleScopeService extends OpenmrsService {
 	        String stockManagementPrivilege);
 	
 	/**
-	 * @return the matching privilege scopes for the currently authenticated user
-	 */
-	@Authorized()
-	HashSet<PrivilegeScope> getCurrentUserPrivilegeScopes(Location location, StockOperationType stockOperationType,
-	        String stockManagementPrivilege);
-	
-	/**
 	 * @return the matching privilege scopes for the currently authenticated user across any of the
 	 *         given privileges
 	 */

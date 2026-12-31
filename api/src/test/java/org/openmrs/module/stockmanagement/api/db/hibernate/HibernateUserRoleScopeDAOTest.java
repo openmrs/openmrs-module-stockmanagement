@@ -160,7 +160,7 @@ public class HibernateUserRoleScopeDAOTest extends BaseModuleContextSensitiveTes
 	}
 	
 	@Test
-	public void getUserRoleScopes_shouldFilterByUserRoleLocationOperationTypeEnabledAndVoided() {
+	public void getUserRoleScopes_shouldFilterByLocationOperationTypeAndVoided() {
 		UserRoleScope activeReceipt = dao.saveUserRoleScope(
 		    buildScope(aliceUser, providerRole, parentLocation, true, StockOperationType.RECEIPT, true, true, false));
 		UserRoleScope disabledAdjustment = dao.saveUserRoleScope(
@@ -178,19 +178,31 @@ public class HibernateUserRoleScopeDAOTest extends BaseModuleContextSensitiveTes
 		assertEquals(3, uuidsFor(UserRoleScopeSearch.builder()).size());
 		assertEquals(4, uuidsFor(UserRoleScopeSearch.builder().includeVoided(true)).size());
 		assertEquals(Arrays.asList(voidedScope.getUuid(), activeReceipt.getUuid()),
-		    uuidsFor(UserRoleScopeSearch.builder().user(aliceUser).includeVoided(true)));
-		assertEquals(Arrays.asList(voidedChildLocScope.getUuid(), disabledAdjustment.getUuid()),
-		    uuidsFor(UserRoleScopeSearch.builder().user(bobUser)));
-		assertEquals(Collections.singletonList(disabledAdjustment.getUuid()),
-		    uuidsFor(UserRoleScopeSearch.builder().role(secondRole)));
+		    uuidsFor(UserRoleScopeSearch.builder().query("alice_store").includeVoided(true)));
 		assertEquals(Collections.singletonList(activeReceipt.getUuid()),
 		    uuidsFor(UserRoleScopeSearch.builder().location(parentLocation)));
 		assertEquals(Collections.singletonList(disabledAdjustment.getUuid()),
 		    uuidsFor(UserRoleScopeSearch.builder().operationType(StockOperationType.ADJUSTMENT)));
-		assertEquals(Collections.singletonList(disabledAdjustment.getUuid()),
-		    uuidsFor(UserRoleScopeSearch.builder().enabled(false)));
-		assertEquals(Arrays.asList(voidedChildLocScope.getUuid(), activeReceipt.getUuid()),
-		    uuidsFor(UserRoleScopeSearch.builder().enabled(true)));
+		
+		// a removed operation type stops matching too
+		disabledAdjustment.getUserRoleScopeOperationTypes().iterator().next().setVoided(true);
+		Context.flushSession();
+		assertTrue(uuidsFor(UserRoleScopeSearch.builder().operationType(StockOperationType.ADJUSTMENT)).isEmpty());
+	}
+	
+	@Test
+	public void scopeLookups_shouldSkipAVoidedScopeWhoseLocationsAreNotVoided() {
+		dao.saveUserRoleScope(
+		    buildScope(aliceUser, providerRole, parentLocation, true, StockOperationType.RECEIPT, true, true, true));
+		dao.saveUserRoleScope(
+		    buildScope(aliceUser, providerRole, childLocation, false, StockOperationType.RECEIPT, true, true, true));
+		Context.flushSession();
+		
+		assertTrue(dao.getFlattenedUserRoleScopesByUser(aliceUser, Collections.singleton(providerRole), childLocation, null)
+		        .isEmpty());
+		assertTrue(
+		    dao.getActiveUsersAssignedForScope(childLocation.getId(), Collections.singletonList(providerRole.getRole()))
+		            .isEmpty());
 	}
 	
 	@Test

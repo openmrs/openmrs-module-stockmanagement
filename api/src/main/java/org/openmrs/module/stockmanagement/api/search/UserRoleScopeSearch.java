@@ -12,8 +12,6 @@ package org.openmrs.module.stockmanagement.api.search;
 import lombok.Builder;
 import lombok.Data;
 import org.openmrs.Location;
-import org.openmrs.Role;
-import org.openmrs.User;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 
 /**
@@ -29,15 +27,9 @@ public class UserRoleScopeSearch {
 	 */
 	private String query;
 	
-	private User user;
-	
-	private Role role;
-	
 	private Location location;
 	
 	private StockOperationType operationType;
-	
-	private Boolean enabled;
 	
 	private boolean includeVoided;
 }

@@ -127,12 +127,6 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 				}
 			}
 		}
-		if (search.getUser() != null) {
-			predicates.add(cb.equal(root.get("user"), search.getUser()));
-		}
-		if (search.getRole() != null) {
-			predicates.add(cb.equal(root.get("role"), search.getRole()));
-		}
 		if (search.getLocation() != null) {
 			Subquery<Integer> locationSub = query.subquery(Integer.class);
 			Root<UserRoleScopeLocation> locRoot = locationSub.from(UserRoleScopeLocation.class);
@@ -146,9 +140,6 @@ public class HibernateUserRoleScopeDAO implements UserRoleScopeDAO {
 			opSub.select(cb.literal(1)).where(cb.equal(opRoot.get("userRoleScope"), root), cb.isFalse(opRoot.get("voided")),
 			    cb.equal(opRoot.get("stockOperationType"), search.getOperationType()));
 			predicates.add(cb.exists(opSub));
-		}
-		if (search.getEnabled() != null) {
-			predicates.add(cb.equal(root.get("enabled"), search.getEnabled()));
 		}
 		if (!search.getIncludeVoided()) {
 			predicates.add(cb.isFalse(root.get("voided")));

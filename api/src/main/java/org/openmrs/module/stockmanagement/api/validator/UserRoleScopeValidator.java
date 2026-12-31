@@ -38,8 +38,8 @@ public class UserRoleScopeValidator implements Validator {
 			errors.rejectValue("role", "stockmanagement.userrolescopes.role.required");
 		}
 		
-		if (!userRoleScope.getPermanent() && userRoleScope.getActiveFrom() != null && userRoleScope.getActiveTo() != null
-		        && userRoleScope.getActiveFrom().after(userRoleScope.getActiveTo())) {
+		if (!userRoleScope.getVoided() && !userRoleScope.getPermanent() && userRoleScope.getActiveFrom() != null
+		        && userRoleScope.getActiveTo() != null && userRoleScope.getActiveFrom().after(userRoleScope.getActiveTo())) {
 			errors.rejectValue("activeFrom", "stockmanagement.userrolescopes.activefrom.after.to");
 		}
 		

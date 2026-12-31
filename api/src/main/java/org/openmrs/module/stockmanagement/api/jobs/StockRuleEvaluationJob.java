@@ -103,7 +103,7 @@ public class StockRuleEvaluationJob extends AbstractTask {
 		}
 		
 		log.debug("Getting the users to notify");
-		Map<Integer, List<Integer>> usersToNotify = getUsersToBeNotified(rules, stockManagementService);
+		Map<Integer, List<Integer>> usersToNotify = getUsersToBeNotified(rules);
 		if (usersToNotify.isEmpty() || !usersToNotify.entrySet().stream().anyMatch(p -> p.getValue() != null)) {
 			log.debug("No person to notify for the configured stock rules");
 			processRulesNoRecipientsAtAll(rules, stockManagementService);
@@ -459,8 +459,7 @@ public class StockRuleEvaluationJob extends AbstractTask {
 		        });
 	}
 	
-	private Map<Integer, List<Integer>> getUsersToBeNotified(List<StockRuleNotificationUser> rules,
-	        StockManagementService stockManagementService) {
+	private Map<Integer, List<Integer>> getUsersToBeNotified(List<StockRuleNotificationUser> rules) {
 		// Get users assigned the scope of the role and location.
 		Map<Integer, Pair<Integer, List<String>>> roleLocationUsersToNotify = new HashMap<>();
 		for (StockRuleNotificationUser stockRuleNotificationUser : rules) {

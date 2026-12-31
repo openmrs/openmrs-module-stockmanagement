@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
@@ -54,6 +55,7 @@ import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
 import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
 import org.openmrs.module.webservices.rest.web.resource.impl.BasePageableResult;
 import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
+import org.openmrs.util.OpenmrsUtil;
 import org.openmrs.web.test.jupiter.BaseModuleWebContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -388,6 +390,62 @@ public class UserRoleScopeResourceTest extends BaseModuleWebContextSensitiveTest
 		assertTrue(beyondEndResult.getPageOfResults().isEmpty());
 		assertEquals(2L, beyondEndResult.getTotalCount());
 		assertFalse(beyondEndResult.hasMoreResults());
+	}
+	
+	@Test
+	public void save_shouldKeepTheOrderSentWhenAnUpdateAddsSeveralOperationTypes() {
+		UserRoleScopeDTO scope = resource.save(buildValidScopeDto());
+		Context.flushSession();
+		Context.clearSession();
+		List<String> sent = Arrays.stream(StockOperationType.values()).filter(type -> type != StockOperationType.ADJUSTMENT)
+		        .map(StockOperationType::getOperationType).collect(Collectors.toList());
+		scope.setOperationTypes(sent.stream().map(type -> {
+			UserRoleScopeOperationTypeDTO dto = new UserRoleScopeOperationTypeDTO();
+			dto.setOperationType(type);
+			return dto;
+		}).collect(Collectors.toList()));
+		
+		assertEquals(sent, resource.save(scope).getOperationTypes().stream()
+		        .map(UserRoleScopeOperationTypeDTO::getOperationType).collect(Collectors.toList()));
+	}
+	
+	@Test
+	public void save_shouldSaveDatesRoleAndFlags() {
+		Date from = OpenmrsUtil.firstSecondOfDay(new Date());
+		UserRoleScopeDTO dto = buildValidScopeDto();
+		dto.setPermanent(false);
+		dto.setActiveFrom(from);
+		dto.setActiveTo(DateUtils.addDays(from, 5));
+		dto.getLocations().get(0).setEnableDescendants(true);
+		
+		UserRoleScopeDTO saved = resource.save(dto);
+		assertTrue(saved.getEnabled());
+		assertEquals(from, saved.getActiveFrom());
+		assertEquals(dto.getActiveTo(), saved.getActiveTo());
+		assertTrue(saved.getLocations().get(0).getEnableDescendants());
+		
+		saved.setRole("Anonymous");
+		assertEquals("Anonymous", resource.save(saved).getRole());
+	}
+	
+	@Test
+	public void save_shouldAddBackWhatAnEarlierUpdateRemoved() {
+		UserRoleScopeDTO scope = resource.save(buildValidScopeDto());
+		List<UserRoleScopeLocationDTO> locations = scope.getLocations();
+		List<UserRoleScopeOperationTypeDTO> operationTypes = scope.getOperationTypes();
+		UserRoleScopeDTO other = buildValidScopeDto("Other", Context.getLocationService().getLocation(2),
+		    StockOperationType.RECEIPT);
+		scope.setLocations(other.getLocations());
+		scope.setOperationTypes(other.getOperationTypes());
+		scope = resource.save(scope);
+		
+		scope.setLocations(locations);
+		scope.setOperationTypes(operationTypes);
+		scope = resource.save(scope);
+		assertEquals(1, scope.getLocations().size());
+		assertEquals(locations.get(0).getLocationUuid(), scope.getLocations().get(0).getLocationUuid());
+		assertEquals(1, scope.getOperationTypes().size());
+		assertEquals(operationTypes.get(0).getOperationType(), scope.getOperationTypes().get(0).getOperationType());
 	}
 	
 	@SuppressWarnings("unchecked")

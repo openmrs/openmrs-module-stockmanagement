@@ -133,14 +133,6 @@ public class UserRoleScopeServiceImpl extends BaseOpenmrsService implements User
 	@Override
 	@Transactional(readOnly = true)
 	public HashSet<PrivilegeScope> getCurrentUserPrivilegeScopes(Location location, StockOperationType stockOperationType,
-	        String stockManagementPrivilege) {
-		return getPrivilegeScopesInternal(Context.getAuthenticatedUser(), location, stockOperationType,
-		    stockManagementPrivilege == null ? null : Collections.singletonList(stockManagementPrivilege));
-	}
-	
-	@Override
-	@Transactional(readOnly = true)
-	public HashSet<PrivilegeScope> getCurrentUserPrivilegeScopes(Location location, StockOperationType stockOperationType,
 	        List<String> stockManagementPrivileges) {
 		return getPrivilegeScopesInternal(Context.getAuthenticatedUser(), location, stockOperationType,
 		    stockManagementPrivileges);
@@ -152,13 +144,7 @@ public class UserRoleScopeServiceImpl extends BaseOpenmrsService implements User
 	        StockOperationType stockOperationType, String stockManagementPrivilege) {
 		HashSet<RecordPrivilegeFilter> target = new HashSet<>();
 		User user = Context.getAuthenticatedUser();
-		if (user == null) {
-			return target;
-		}
 		Set<Role> allRoles = user.getAllRoles();
-		if (allRoles == null || allRoles.isEmpty()) {
-			return target;
-		}
 		List<PrivilegeScope> privilegeScopes = dao.getFlattenedUserRoleScopesByUser(user, allRoles, location,
 		    stockOperationType);
 		Map<String, List<PrivilegeScope>> roleGroups = privilegeScopes.stream()
@@ -195,13 +181,7 @@ public class UserRoleScopeServiceImpl extends BaseOpenmrsService implements User
 	private HashSet<PrivilegeScope> getPrivilegeScopesInternal(User user, Location location,
 	        StockOperationType stockOperationType, List<String> stockManagementPrivileges) {
 		HashSet<PrivilegeScope> target = new HashSet<>();
-		if (user == null) {
-			return target;
-		}
 		Set<Role> allRoles = user.getAllRoles();
-		if (allRoles == null || allRoles.isEmpty()) {
-			return target;
-		}
 		List<PrivilegeScope> privilegeScopes = dao.getFlattenedUserRoleScopesByUser(user, allRoles, location,
 		    stockOperationType);
 		Map<String, List<PrivilegeScope>> roleGroups = privilegeScopes.stream()
@@ -230,9 +210,8 @@ public class UserRoleScopeServiceImpl extends BaseOpenmrsService implements User
 	
 	private List<String> getMatchingPrivileges(Role role, List<String> stockManagementPrivileges) {
 		Stream<Privilege> direct = role.getPrivileges() != null ? role.getPrivileges().stream() : Stream.empty();
-		Stream<Privilege> inherited = role.getAllParentRoles() != null ? role.getAllParentRoles().stream()
-		        .filter(p -> p.getPrivileges() != null).map(Role::getPrivileges).flatMap(Collection::stream)
-		        : Stream.empty();
+		Stream<Privilege> inherited = role.getAllParentRoles().stream().filter(p -> p.getPrivileges() != null)
+		        .map(Role::getPrivileges).flatMap(Collection::stream);
 		return Stream.concat(direct, inherited).map(Privilege::getPrivilege).filter(
 		    p -> stockManagementPrivileges == null || (stockManagementPrivileges.contains(p) && Privileges.ALL.contains(p)))
 		        .distinct().collect(Collectors.toList());

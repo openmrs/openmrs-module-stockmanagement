@@ -12,6 +12,7 @@ package org.openmrs.module.stockmanagement.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
@@ -117,6 +118,7 @@ public class UserRoleScopeLookupPrivilegeTest extends BaseModuleContextSensitive
 		assertFalse(Context.hasPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES));
 		assertTrue(StockOperationType.RECEIPT.getProcessor().userCanProcess(clerk, scopedLocation));
 		assertFalse(StockOperationType.RECEIPT.getProcessor().userCanProcess(clerk, otherLocation));
+		assertFalse(StockOperationType.ADJUSTMENT.getProcessor().userCanProcess(clerk, scopedLocation));
 		assertEquals(0, stockManagementService.findStockOperations(new StockOperationSearchFilter()).getData().size());
 		assertEquals(2, userRoleScopeService.getCurrentUserSessionInfo().getPrivileges().size());
 	}
@@ -149,6 +151,12 @@ public class UserRoleScopeLookupPrivilegeTest extends BaseModuleContextSensitive
 		StockRuleDTO saved = stockManagementService.saveStockRule(ruleDto);
 		assertNotNull(saved.getUuid());
 		assertEquals(1, stockManagementService.findStockRules(new StockRuleSearchFilter()).getData().size());
+		
+		// a rule at a location outside the user's scopes can neither be created nor changed
+		ruleDto.setLocationUuid(otherLocation.getUuid());
+		assertThrows(StockManagementException.class, () -> stockManagementService.saveStockRule(ruleDto));
+		stockManagementService.getStockRuleByUuid(saved.getUuid()).setLocation(otherLocation);
+		assertThrows(StockManagementException.class, () -> stockManagementService.saveStockRule(saved));
 	}
 	
 	@Test
@@ -188,11 +196,10 @@ public class UserRoleScopeLookupPrivilegeTest extends BaseModuleContextSensitive
 		StockRuleNotificationUser ruleNotification = new StockRuleNotificationUser();
 		ruleNotification.setLocationId(scopedLocation.getId());
 		ruleNotification.setAlertRole(targetRole.getRole());
-		Method ruleLookup = StockRuleEvaluationJob.class.getDeclaredMethod("getUsersToBeNotified", List.class,
-		    StockManagementService.class);
+		Method ruleLookup = StockRuleEvaluationJob.class.getDeclaredMethod("getUsersToBeNotified", List.class);
 		ruleLookup.setAccessible(true);
 		Map<Integer, List<Integer>> ruleUsers = (Map<Integer, List<Integer>>) ruleLookup.invoke(new StockRuleEvaluationJob(),
-		    Collections.singletonList(ruleNotification), stockManagementService);
+		    Collections.singletonList(ruleNotification));
 		assertEquals(Collections.singletonList(targetUser.getUserId()),
 		    ruleUsers.get(ruleNotification.getAlertRoleLocationHashCode()));
 		assertFalse(Context.hasPrivilege(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES));

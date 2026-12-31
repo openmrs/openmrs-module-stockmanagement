@@ -18,10 +18,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.UUID;
 
+import org.apache.commons.lang.time.DateUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -129,9 +131,10 @@ public class UserRoleScopeServiceImplTest extends BaseModuleContextSensitiveTest
 		Context.clearSession();
 		
 		assertFalse(userRoleScopeService.getUserRoleScope(saved.getId()).getEnabled());
-		assertEquals(1, userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().user(targetUser).build()).get(0)
-		        .getUserRoleScopeLocations().size());
-		UserRoleScopeSearch search = UserRoleScopeSearch.builder().user(targetUser).build();
+		assertEquals(1,
+		    userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().query(targetUser.getUsername()).build())
+		            .get(0).getUserRoleScopeLocations().size());
+		UserRoleScopeSearch search = UserRoleScopeSearch.builder().query(targetUser.getUsername()).build();
 		assertEquals(1L, userRoleScopeService.countUserRoleScopes(search));
 		assertEquals(1, userRoleScopeService.getUserRoleScopes(search, 0, 1).size());
 		assertTrue(userRoleScopeService.getUserRoleScopes(search, 1, 1).isEmpty());
@@ -152,7 +155,8 @@ public class UserRoleScopeServiceImplTest extends BaseModuleContextSensitiveTest
 		assertEquals("Role revoked", reloaded.getVoidReason());
 		assertTrue(reloaded.getUserRoleScopeLocations().iterator().next().getVoided());
 		assertTrue(reloaded.getUserRoleScopeOperationTypes().iterator().next().getVoided());
-		assertTrue(userRoleScopeService.getUserRoleScopes(UserRoleScopeSearch.builder().user(targetUser).build()).isEmpty());
+		assertTrue(userRoleScopeService
+		        .getUserRoleScopes(UserRoleScopeSearch.builder().query(targetUser.getUsername()).build()).isEmpty());
 		Context.authenticate(targetUser.getUsername(), PASSWORD);
 		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
@@ -165,6 +169,20 @@ public class UserRoleScopeServiceImplTest extends BaseModuleContextSensitiveTest
 		
 		assertThrows(ValidationException.class,
 		    () -> userRoleScopeService.voidUserRoleScope(scope, StringUtils.repeat("a", 256)));
+	}
+	
+	@Test
+	public void voidUserRoleScope_shouldVoidAScopeWhoseDatesAreReversed() {
+		UserRoleScope scope = buildCompleteScope(targetUser, stockRole, location, StockOperationType.RECEIPT);
+		userRoleScopeService.saveUserRoleScope(scope);
+		// an older version could store dates that a save now refuses
+		scope.setPermanent(false);
+		scope.setActiveFrom(DateUtils.addDays(new Date(), 1));
+		scope.setActiveTo(new Date());
+		
+		userRoleScopeService.voidUserRoleScope(scope, "No longer needed");
+		
+		assertTrue(scope.getVoided());
 	}
 	
 	@Test
@@ -182,6 +200,10 @@ public class UserRoleScopeServiceImplTest extends BaseModuleContextSensitiveTest
 		
 		existing.setEnabled(false);
 		assertThrows(StockManagementException.class, () -> userRoleScopeService.saveUserRoleScope(existing));
+		
+		// deleting it is still allowed
+		userRoleScopeService.voidUserRoleScope(existing, "No longer needed");
+		assertTrue(existing.getVoided());
 	}
 	
 	@Test
@@ -193,14 +215,13 @@ public class UserRoleScopeServiceImplTest extends BaseModuleContextSensitiveTest
 		// Current authenticated user (admin) has no scopes assigned
 		assertFalse(userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertTrue(userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT, (String) null)
-		        .isEmpty());
+		assertTrue(userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT, null).isEmpty());
 		
 		Context.authenticate(targetUser.getUsername(), PASSWORD);
 		assertTrue(userRoleScopeService.currentUserHasStockManagementPrivilege(location, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertEquals(1, userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
-		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE).size());
+		    Collections.singletonList(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE)).size());
 		
 		// non-stock privileges are ignored when explicit privilege filtering is requested
 		assertTrue(userRoleScopeService.getCurrentUserPrivilegeScopes(location, StockOperationType.RECEIPT,
