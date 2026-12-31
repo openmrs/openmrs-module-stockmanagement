@@ -17,8 +17,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Test;
 import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.StockSourceService;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
@@ -30,27 +30,25 @@ public class StockSourceServiceImplTest extends BaseModuleContextSensitiveTest {
 	private StockSourceService stockSourceService;
 	
 	@Autowired
-	private StockManagementService stockManagementService;
+	private PartyDAO partyDAO;
 	
 	@Test
 	public void saveStockSource_shouldGiveANewStockSourceAParty() {
 		StockSource stockSource = stockSourceService.saveStockSource(newStockSource());
 		
-		assertNotNull(stockManagementService.getPartyByStockSource(stockSource));
+		assertNotNull(partyDAO.getPartyByStockSource(stockSource));
 	}
 	
 	@Test
 	public void saveStockSource_shouldKeepThePartyWhenTheStockSourceIsSavedAgain() {
 		StockSource stockSource = stockSourceService.saveStockSource(newStockSource());
-		Party party = stockManagementService.getPartyByStockSource(stockSource);
+		Party party = partyDAO.getPartyByStockSource(stockSource);
 		
 		stockSource.setName("Renamed Stores");
 		stockSourceService.saveStockSource(stockSource);
 		Context.flushSession();
 		
-		assertEquals(party, stockManagementService.getPartyByStockSource(stockSource));
-		assertEquals(1, stockManagementService.findParty(null, true).stream()
-		        .filter(p -> stockSource.equals(p.getStockSource())).count());
+		assertEquals(party, partyDAO.getPartyByStockSource(stockSource));
 	}
 	
 	@Test

@@ -18,6 +18,7 @@ import org.openmrs.Concept;
 import org.openmrs.Location;
 import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
@@ -25,8 +26,10 @@ import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockItemInventoryExpiryForecast;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
 import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.module.stockmanagement.api.utils.PropertiesUtil;
 
@@ -42,6 +45,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Properties;
@@ -144,10 +148,18 @@ public class StockExpiryForecastReport extends ReportGenerator {
 					stockManagementService.failBatchJob(batchJob.getUuid(), "Report location parameter not found");
 					return;
 				}
-				Integer partyId = stockManagementService.getOrCreatePartyByLocation(location).getId();
+				Party party = Context.getService(PartyService.class).getPartyByLocation(location);
+				if (party == null) {
+					stockManagementService.failBatchJob(batchJob.getUuid(),
+					    "Party related to report location parameter not found");
+					return;
+				}
+				Integer partyId = party.getId();
 				if (childLocations != null && childLocations) {
-					partyIds = stockManagementService.getCompletePartyList(location.getLocationId()).stream()
-					        .map(p -> p.getId()).collect(Collectors.toList());
+					partyIds = Context.getService(PartyService.class)
+					        .getParties(PartySearch.builder().locations(Collections.singletonList(location))
+					                .includeDescendantLocations(true).build())
+					        .stream().map(p -> p.getId()).collect(Collectors.toList());
 				} else {
 					partyIds = new ArrayList<>();
 					partyIds.add(partyId);

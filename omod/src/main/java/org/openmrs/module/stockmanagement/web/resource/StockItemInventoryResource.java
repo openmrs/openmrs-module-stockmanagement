@@ -20,9 +20,9 @@ import org.openmrs.Concept;
 import org.openmrs.Drug;
 import org.openmrs.Location;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.stockmanagement.StockLocationTags;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
-import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.Result;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
@@ -32,6 +32,7 @@ import org.openmrs.module.stockmanagement.api.dto.StockOperationItemSearchFilter
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
 import org.openmrs.module.stockmanagement.api.search.StockItemSearch;
 import org.openmrs.module.stockmanagement.web.StockInventoryPageableResult;
 import org.openmrs.module.webservices.rest.web.ConversionUtil;
@@ -49,6 +50,7 @@ import org.openmrs.module.webservices.rest.web.response.ResponseException;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
@@ -191,7 +193,7 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 				if (location == null) {
 					return emptyResult(context);
 				}
-				Party party = getStockManagementService().getPartyByLocation(location);
+				Party party = getPartyService().getPartyByLocation(location);
 				if (party == null) {
 					return emptyResult(context);
 				}
@@ -204,8 +206,11 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 						return emptyResult(context);
 					}
 					
-					List<PartyDTO> partyList = getStockManagementService()
-					        .getCompleteStockDispensingLocationPartyList(location.getLocationId());
+					List<Party> partyList = getPartyService().getParties(
+					    PartySearch.builder().locations(Collections.singletonList(location)).includeDescendantLocations(true)
+					            .locationTags(Arrays.asList(StockLocationTags.MAIN_PHARMACY_LOCATION_TAG,
+					                StockLocationTags.DISPENSARY_LOCATION_TAG))
+					            .build());
 					partyIds = partyList.stream().map(p -> p.getId()).collect(Collectors.toList());
 					
 					boolean includeDefaultMainPharmacy = true;
@@ -215,7 +220,9 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 						includeDefaultMainPharmacy = false;
 					}
 					if (includeDefaultMainPharmacy) {
-						List<PartyDTO> mainPharmacies = getStockManagementService().getMainPharmacyPartyList();
+						List<Party> mainPharmacies = getPartyService().getParties(PartySearch.builder()
+						        .locationTags(Collections.singletonList(StockLocationTags.MAIN_PHARMACY_LOCATION_TAG))
+						        .build());
 						if (!mainPharmacies.isEmpty()) {
 							partyIds.addAll(mainPharmacies.stream().map(p -> p.getId()).collect(Collectors.toList()));
 						}
@@ -236,10 +243,10 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 							param = context.getParameter("emptyBatchLocationUuid");
 							if (!StringUtils.isBlank(param)) {
 								Location emptyBatchlocation = Context.getLocationService().getLocationByUuid(param);
-								if (location == null) {
+								if (emptyBatchlocation == null) {
 									return emptyResult(context);
 								}
-								Party party = getStockManagementService().getPartyByLocation(emptyBatchlocation);
+								Party party = getPartyService().getPartyByLocation(emptyBatchlocation);
 								if (party == null) {
 									return emptyResult(context);
 								}
@@ -255,7 +262,7 @@ public class StockItemInventoryResource extends ResourceBase<StockItemInventory>
 			if (partyIds != null) {
 				unRestrictedPartyIds = partyIds;
 			} else if (partyUuid != null) {
-				Party party = getStockManagementService().getPartyByUuid(partyUuid);
+				Party party = getPartyService().getPartyByUuid(partyUuid);
 				if (party == null) {
 					return emptyResult(context);
 				}

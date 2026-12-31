@@ -22,18 +22,18 @@ import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.StockLocationTags;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.Roles;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
-import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
-import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.StockBatchDTO;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
+import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
 import org.openmrs.module.stockmanagement.api.utils.SmtpUtil;
 import org.openmrs.notification.Alert;
 import org.openmrs.notification.Template;
 import org.openmrs.scheduler.tasks.AbstractTask;
-import org.openmrs.util.OpenmrsConstants;
 
 import javax.mail.Session;
 import java.math.BigDecimal;
@@ -111,8 +111,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 		
 		Map<Integer, Location> locationMap = new HashMap<>();
 		Map<Integer, String> stockItemNameMap = new HashMap<>();
-		Map<Integer, PartyDTO> partyDTOLocationMap = new HashMap<>();
-		Map<Integer, PartyDTO> locationPartyDTOMap = new HashMap<>();
+		Map<Integer, Party> partyLocationMap = new HashMap<>();
+		Map<Integer, Party> locationPartyMap = new HashMap<>();
 		Map<Integer, Boolean> batchNumbersNotified = new HashMap<>();
 		
 		List<Integer> mainStoreLocationIds = new ArrayList<>();
@@ -127,14 +127,15 @@ public class StockBatchExpiryJob extends AbstractTask {
 		}
 		
 		log.debug("Getting the users to notify");
-		Map<Integer, List<Integer>> usersToNotify = getUsersToBeNotified(mainStoreLocationIds, partyDTOLocationMap,
+		Map<Integer, List<Integer>> usersToNotify = getUsersToBeNotified(mainStoreLocationIds, partyLocationMap,
 		    stockBatchBalance, stockManagementService);
 		if (usersToNotify.isEmpty() || usersToNotify.entrySet().stream().allMatch(p -> p.getValue().isEmpty())) {
 			log.debug("No person to notify for the stock batch number that are expiring");
 			return;
 		}
-		partyDTOLocationMap.entrySet()
-		        .forEach(p -> locationPartyDTOMap.putIfAbsent(p.getValue().getLocationId(), p.getValue()));
+		for (Party party : partyLocationMap.values()) {
+			locationPartyMap.putIfAbsent(party.getLocation().getLocationId(), party);
+		}
 		
 		log.debug("Processing alerts");
 		Map<Pair<Integer, Integer>, List<StockItemInventory>> partyStockItemMap = stockBatchBalance.entrySet().stream()
@@ -142,12 +143,12 @@ public class StockBatchExpiryJob extends AbstractTask {
 		            p -> Pair.of(p.getPartyId(), p.getStockItemId()), LinkedHashMap::new, Collectors.toList()));
 		Map<Integer, User> users = new HashMap<>();
 		Map<Integer, List<Pair<Integer, Integer>>> userLocationsToNotify = processAlerts(stockBatchBalance,
-		    stockBatchNumbers, usersToNotify, mainStoreLocationIds, locationMap, partyDTOLocationMap, locationPartyDTOMap,
+		    stockBatchNumbers, usersToNotify, mainStoreLocationIds, locationMap, partyLocationMap, locationPartyMap,
 		    stockItemNameMap, partyStockItemMap, users, batchNumbersNotified, stockManagementService);
 		log.debug("Processing mail notifications");
 		
 		boolean sentEmails = processMailNotifications(stockBatchBalance, stockBatchNumbers, usersToNotify,
-		    mainStoreLocationIds, locationMap, partyDTOLocationMap, locationPartyDTOMap, stockItemNameMap, partyStockItemMap,
+		    mainStoreLocationIds, locationMap, partyLocationMap, locationPartyMap, stockItemNameMap, partyStockItemMap,
 		    users, userLocationsToNotify, batchNumbersNotified, stockManagementService);
 		if (!batchNumbersNotified.isEmpty()) {
 			stockManagementService.updateStockBatchExpiryNotificationDate(batchNumbersNotified.keySet(), new Date());
@@ -157,10 +158,10 @@ public class StockBatchExpiryJob extends AbstractTask {
 	private Map<Integer, List<Pair<Integer, Integer>>> processAlerts(
 	        Map<Integer, List<StockItemInventory>> stockBatchBalance, Map<Integer, StockBatchDTO> stockBatchNumbers,
 	        Map<Integer, List<Integer>> locationUsersToNotify, List<Integer> mainStoreLocationIds,
-	        Map<Integer, Location> locationMap, Map<Integer, PartyDTO> partyLocationDTOMap,
-	        Map<Integer, PartyDTO> locationPartyDTOMap, Map<Integer, String> stockItemNames,
-	        Map<Pair<Integer, Integer>, List<StockItemInventory>> partyStockItemMap, Map<Integer, User> users,
-	        Map<Integer, Boolean> batchNumbersNotified, StockManagementService stockManagementService) {
+	        Map<Integer, Location> locationMap, Map<Integer, Party> partyLocationMap, Map<Integer, Party> locationPartyMap,
+	        Map<Integer, String> stockItemNames, Map<Pair<Integer, Integer>, List<StockItemInventory>> partyStockItemMap,
+	        Map<Integer, User> users, Map<Integer, Boolean> batchNumbersNotified,
+	        StockManagementService stockManagementService) {
 		Map<Integer, List<Pair<Integer, Integer>>> userLocationsToNotify = locationUsersToNotify.entrySet().stream()
 		        .map(p -> {
 			        return p.getValue().stream().map(x -> Pair.of(x, p.getKey()));
@@ -169,8 +170,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 		Map<Integer, Alert> alertMap = new HashMap<>();
 		for (Map.Entry<Integer, List<Pair<Integer, Integer>>> userLocationToNotify : userLocationsToNotify.entrySet()) {
 			List<Integer> partyIds = userLocationToNotify.getValue().stream().map(p -> {
-				PartyDTO partyDTO = locationPartyDTOMap.get(p.getRight());
-				return partyDTO != null ? partyDTO.getId() : null;
+				Party party = locationPartyMap.get(p.getRight());
+				return party != null ? party.getId() : null;
 			}).filter(p -> p != null).collect(Collectors.toList());
 			List<Map.Entry<Pair<Integer, Integer>, List<StockItemInventory>>> userPartyStockItemMap = partyStockItemMap
 			        .entrySet().stream().filter(p -> partyIds.contains(p.getKey().getLeft())).collect(Collectors.toList());
@@ -195,8 +196,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 			for (Map.Entry<Pair<Integer, Integer>, List<StockItemInventory>> partyStockItems : userPartyStockItemMap) {
 				if (maxAlerts == 0)
 					break;
-				PartyDTO partyDTO = partyLocationDTOMap.get(partyStockItems.getKey().getLeft());
-				if (partyDTO == null)
+				Party party = partyLocationMap.get(partyStockItems.getKey().getLeft());
+				if (party == null)
 					continue;
 				for (StockItemInventory stockItemInventory : partyStockItems.getValue()) {
 					if (maxAlerts == 0)
@@ -209,7 +210,7 @@ public class StockBatchExpiryJob extends AbstractTask {
 							continue;
 						String alertLine = String.format("Batch %1$s for %2$s at %3$s with %4$s %5$s expires on %6$s",
 						    stockBatchDTO.getBatchNo(), stockItemNames.getOrDefault(stockItemInventory.getStockItemId(), ""),
-						    partyDTO.getName(),
+						    party.getLocation().getName(),
 						    new DecimalFormat(ModuleConstants.QUANTITY_FORMAT).format(stockItemInventory.getQuantity()),
 						    stockItemInventory.getQuantityUoM(), stockBatchDTO.getExpiration() == null ? null
 						            : DateFormatUtils.format(stockBatchDTO.getExpiration(), "dd-MMM-yyyy"));
@@ -233,11 +234,11 @@ public class StockBatchExpiryJob extends AbstractTask {
 	@SuppressWarnings({ "unchecked" })
 	private boolean processMailNotifications(Map<Integer, List<StockItemInventory>> stockBatchBalance,
 	        Map<Integer, StockBatchDTO> stockBatchNumbers, Map<Integer, List<Integer>> locationUsersToNotify,
-	        List<Integer> mainStoreLocationIds, Map<Integer, Location> locationMap,
-	        Map<Integer, PartyDTO> partyLocationDTOMap, Map<Integer, PartyDTO> locationPartyDTOMap,
-	        Map<Integer, String> stockItemNames, Map<Pair<Integer, Integer>, List<StockItemInventory>> partyStockItemMap,
-	        Map<Integer, User> users, Map<Integer, List<Pair<Integer, Integer>>> userLocationsToNotify,
-	        Map<Integer, Boolean> batchNumbersNotified, StockManagementService stockManagementService) {
+	        List<Integer> mainStoreLocationIds, Map<Integer, Location> locationMap, Map<Integer, Party> partyLocationMap,
+	        Map<Integer, Party> locationPartyMap, Map<Integer, String> stockItemNames,
+	        Map<Pair<Integer, Integer>, List<StockItemInventory>> partyStockItemMap, Map<Integer, User> users,
+	        Map<Integer, List<Pair<Integer, Integer>>> userLocationsToNotify, Map<Integer, Boolean> batchNumbersNotified,
+	        StockManagementService stockManagementService) {
 		if (!SmtpUtil.hasSmptHostSetup()) {
 			log.error("Stock Batch Job: Not processing mail notifications since smtp settings are not setup");
 			return false;
@@ -313,8 +314,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 			}
 			
 			List<Integer> partyIds = isProcessingAllLocations ? null : userIdLocationMapping.getValue().stream().map(p -> {
-				PartyDTO partyDTO = locationPartyDTOMap.get(p.getRight());
-				return partyDTO != null ? partyDTO.getId() : null;
+				Party party = locationPartyMap.get(p.getRight());
+				return party != null ? party.getId() : null;
 			}).filter(p -> p != null).collect(Collectors.toList());
 			Collection<Map.Entry<Pair<Integer, Integer>, List<StockItemInventory>>> userPartyStockItemMap = isProcessingAllLocations
 			        ? partyStockItemMap.entrySet()
@@ -335,8 +336,8 @@ public class StockBatchExpiryJob extends AbstractTask {
 					hasMore = true;
 					break;
 				}
-				PartyDTO partyDTO = partyLocationDTOMap.get(partyItems.getKey());
-				if (partyDTO == null)
+				Party party = partyLocationMap.get(partyItems.getKey());
+				if (party == null)
 					continue;
 				if (locationCount > 0) {
 					stringBuilder
@@ -344,7 +345,7 @@ public class StockBatchExpiryJob extends AbstractTask {
 				}
 				stringBuilder.append(String.format(
 				    "<tr><td colspan='9' style='padding: 0.5rem 0.5rem 0.5rem 0.5rem; font-size: 95%%;border-bottom:solid 1px grey;'>Location: <b>%1s</b></td></tr>",
-				    partyDTO.getName()));
+				    party.getLocation().getName()));
 				// Stock items inventory
 				int stockItemsCount = 0;
 				for (Map.Entry<Pair<Integer, Integer>, List<StockItemInventory>> stockItem : partyItems.getValue()) {
@@ -427,7 +428,7 @@ public class StockBatchExpiryJob extends AbstractTask {
 	}
 	
 	private Map<Integer, List<Integer>> getUsersToBeNotified(List<Integer> mainStoreLocationIds,
-	        Map<Integer, PartyDTO> partyLocationDTOMap, Map<Integer, List<StockItemInventory>> stockBatchBalances,
+	        Map<Integer, Party> partyLocationMap, Map<Integer, List<StockItemInventory>> stockBatchBalances,
 	        StockManagementService stockManagementService) {
 		
 		List<Role> rolesWithPrivileges = new ArrayList<>();
@@ -474,12 +475,13 @@ public class StockBatchExpiryJob extends AbstractTask {
 		
 		List<Integer> partyIds = stockBatchBalances.entrySet().stream().map(p -> p.getValue()).flatMap(Collection::stream)
 		        .map(p -> p.getPartyId()).distinct().collect(Collectors.toList());
-		PartySearchFilter partySearchFilter = new PartySearchFilter();
-		partySearchFilter.setPartyIds(partyIds);
-		List<PartyDTO> partyDTOList = stockManagementService.findParty(partySearchFilter).getData();
-		partyDTOList.forEach(p -> partyLocationDTOMap.putIfAbsent(p.getId(), p));
 		List<Integer> locationsToFetch = new ArrayList<>(mainStoreLocationIds);
-		locationsToFetch.addAll(partyDTOList.stream().map(p -> p.getLocationId()).collect(Collectors.toList()));
+		for (Party party : Context.getService(PartyService.class).getParties(PartySearch.builder().ids(partyIds).build())) {
+			if (party.getLocation() != null) {
+				partyLocationMap.putIfAbsent(party.getId(), party);
+				locationsToFetch.add(party.getLocation().getLocationId());
+			}
+		}
 		for (Integer recordToFetch : locationsToFetch) {
 			if (!result.containsKey(recordToFetch)) {
 				List<Integer> usersAssigned = stockManagementService.getActiveUsersAssignedForScope(recordToFetch,
@@ -493,7 +495,11 @@ public class StockBatchExpiryJob extends AbstractTask {
 	
 	private void removeItemsWithoutStock(Map<Integer, StockBatchDTO> stockBatchDTOs,
 	        Map<Integer, List<StockItemInventory>> stockBatchBalance, StockManagementService stockManagementService) {
-		List<PartyDTO> allStockHoldingAreas = stockManagementService.getAllStockHoldingPartyList();
+		List<Party> allStockHoldingAreas = Context.getService(PartyService.class)
+		        .getParties(PartySearch.builder()
+		                .locationTags(Arrays.asList(StockLocationTags.MAIN_STORE_LOCATION_TAG,
+		                    StockLocationTags.MAIN_PHARMACY_LOCATION_TAG, StockLocationTags.DISPENSARY_LOCATION_TAG))
+		                .build());
 		if (allStockHoldingAreas.isEmpty()) {
 			log.error("Found no locations tagged with tags for stock holding areas");
 			stockBatchDTOs.clear();

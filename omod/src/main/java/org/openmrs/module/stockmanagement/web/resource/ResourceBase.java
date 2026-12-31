@@ -12,6 +12,7 @@ package org.openmrs.module.stockmanagement.web.resource;
 import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.UserContext;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.Result;
@@ -34,6 +35,8 @@ public abstract class ResourceBase<T> extends DelegatingCrudResource<T> {
 	private StockManagementService stockManagementService;
 	
 	private StockItemService stockItemService;
+	
+	private PartyService partyService;
 	
 	protected StockManagementService getStockManagementService() {
 		if (stockManagementService == null) {
@@ -61,6 +64,17 @@ public abstract class ResourceBase<T> extends DelegatingCrudResource<T> {
 	 */
 	protected void setStockItemService(StockItemService stockItemService) {
 		this.stockItemService = stockItemService;
+	}
+	
+	protected PartyService getPartyService() {
+		if (partyService == null) {
+			partyService = Context.getService(PartyService.class);
+		}
+		return partyService;
+	}
+	
+	protected void setPartyService(PartyService partyService) {
+		this.partyService = partyService;
 	}
 	
 	protected StockItemDTOConverter getStockItemDTOConverter() {

@@ -83,7 +83,6 @@ import org.openmrs.module.stockmanagement.api.model.StockOperationItem;
 import org.openmrs.module.stockmanagement.api.model.StockOperationLink;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
 import org.openmrs.module.stockmanagement.api.model.StockRule;
-import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScope;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeLocation;
 import org.openmrs.module.stockmanagement.api.model.UserRoleScopeOperationType;
@@ -651,20 +650,8 @@ public class StockManagementDao extends DaoBase {
 		return query.list();
 	}
 	
-	public Party getPartyByUuid(String uuid) {
-		return (Party) getSession().createCriteria(Party.class).add(Restrictions.eq("uuid", uuid)).uniqueResult();
-	}
-	
 	public Party getPartyById(Integer id) {
 		return (Party) getSession().createCriteria(Party.class).add(Restrictions.eq("id", id)).uniqueResult();
-	}
-	
-	public Party getPartyByStockSource(StockSource stockSource) {
-		if (stockSource == null)
-			return null;
-		Criteria criteria = getSession().createCriteria(Party.class);
-		criteria.add(Restrictions.eq("stockSource", stockSource));
-		return (Party) criteria.uniqueResult();
 	}
 	
 	public void deleteParty(Party party) {
@@ -680,46 +667,6 @@ public class StockManagementDao extends DaoBase {
 		Criteria criteria = getSession().createCriteria(Party.class);
 		criteria.add(Restrictions.eq("location", location));
 		return (Party) criteria.uniqueResult();
-	}
-	
-	public List<Location> getLocationsWithoutParty() {
-		return getSession().createQuery(
-		    "SELECT l FROM Location l WHERE NOT EXISTS (SELECT p.id FROM stockmanagement.Party p WHERE p.location = l)")
-		        .list();
-	}
-	
-	public List<Party> getPartyListByLocations(Collection<Location> locations) {
-		if (locations == null || locations.isEmpty())
-			return new ArrayList<>();
-		Criteria criteria = getSession().createCriteria(Party.class);
-		criteria.add(Restrictions.in("location", locations));
-		return criteria.list();
-	}
-	
-	public Party saveParty(Party party) {
-		getSession().saveOrUpdate(party);
-		return party;
-	}
-	
-	public List<Party> findParty(Boolean hasLocation, Boolean hasStockSource) {
-		Criteria criteria = getSession().createCriteria(Party.class);
-		if (hasLocation != null) {
-			if (hasLocation.booleanValue()) {
-				criteria.add(Restrictions.isNotNull("location"));
-			} else {
-				criteria.add(Restrictions.isNull("location"));
-			}
-		}
-		
-		if (hasStockSource != null) {
-			if (hasStockSource.booleanValue()) {
-				criteria.add(Restrictions.isNotNull("stockSource"));
-			} else {
-				criteria.add(Restrictions.isNull("stockSource"));
-			}
-		}
-		
-		return criteria.list();
 	}
 	
 	public List<Integer> getActiveUsersAssignedForScope(Integer locationId, List<String> roles) {
@@ -891,17 +838,6 @@ public class StockManagementDao extends DaoBase {
 			}
 		}
 		return new ArrayList<>(result);
-	}
-	
-	public List<PartyDTO> getAllParties() {
-		StringBuilder hqlQuery = new StringBuilder(
-		        "SELECT p.uuid as uuid, l.uuid as locationUuid, ss.uuid as stockSourceUuid,"
-		                + " coalesce(l.name, ss.name) as name, ss.acronym as acronym\n"
-		                + " FROM stockmanagement.Party p left join\n" + "   p.location l left join\n"
-		                + "   p.stockSource ss");
-		Query query = getSession().createQuery(hqlQuery.toString());
-		query = query.setResultTransformer(new AliasToBeanResultTransformer(PartyDTO.class));
-		return query.list();
 	}
 	
 	public Map<Integer, String> getPartyNames(List<Integer> partyIds) {

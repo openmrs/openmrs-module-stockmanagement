@@ -1,0 +1,69 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public License,
+ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ * obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+ * the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
+ *
+ * Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+ * graphic logo is a trademark of OpenMRS Inc.
+ */
+package org.openmrs.module.stockmanagement.api.impl;
+
+import java.util.List;
+
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
+import org.openmrs.Location;
+import org.openmrs.api.impl.BaseOpenmrsService;
+import org.openmrs.module.stockmanagement.api.PartyService;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
+import org.openmrs.module.stockmanagement.api.model.Party;
+import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
+import org.springframework.transaction.annotation.Transactional;
+
+@Transactional
+@RequiredArgsConstructor
+public class PartyServiceImpl extends BaseOpenmrsService implements PartyService {
+	
+	private final PartyDAO dao;
+	
+	@Override
+	@Transactional(readOnly = true)
+	public Party getPartyByUuid(@NonNull String uuid) {
+		return dao.getPartyByUuid(uuid);
+	}
+	
+	@Override
+	@Transactional(readOnly = true)
+	public Party getPartyByLocation(@NonNull Location location) {
+		return dao.getPartyByLocation(location);
+	}
+	
+	@Override
+	@Transactional(readOnly = true)
+	public Party getPartyByStockSource(@NonNull StockSource stockSource) {
+		return dao.getPartyByStockSource(stockSource);
+	}
+	
+	@Override
+	@Transactional(readOnly = true)
+	public List<Party> getAllParties() {
+		return dao.getAllParties();
+	}
+	
+	@Override
+	@Transactional(readOnly = true)
+	public List<Party> getParties(@NonNull PartySearch search) {
+		return dao.getParties(search);
+	}
+	
+	@Override
+	public void createMissingParties() {
+		for (Location location : dao.getLocationsWithoutParty()) {
+			Party party = new Party();
+			party.setLocation(location);
+			dao.saveParty(party);
+		}
+	}
+}

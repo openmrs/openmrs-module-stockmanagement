@@ -11,7 +11,9 @@ package org.openmrs.module.stockmanagement;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.openmrs.api.context.Context;
 import org.openmrs.module.BaseModuleActivator;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.tasks.ScheduledTaskRegistration;
 
 /**
@@ -30,6 +32,12 @@ public class StockManagementActivator extends BaseModuleActivator {
 		}
 		catch (Exception exception) {
 			log.error("Error registering the Stock Management scheduled tasks", exception);
+		}
+		try {
+			Context.getService(PartyService.class).createMissingParties();
+		}
+		catch (Exception exception) {
+			log.error("Error creating the parties of locations that have none", exception);
 		}
 		log.info("Started Stock Management");
 	}

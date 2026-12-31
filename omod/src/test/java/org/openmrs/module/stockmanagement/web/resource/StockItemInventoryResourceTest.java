@@ -33,6 +33,7 @@ import javax.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.StockItemService;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.StockInventoryResult;
@@ -41,12 +42,18 @@ import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
 import org.openmrs.module.stockmanagement.web.StockInventoryPageableResult;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
 import org.openmrs.web.test.jupiter.BaseModuleWebContextSensitiveTest;
 
 public class StockItemInventoryResourceTest extends BaseModuleWebContextSensitiveTest {
+	
+	// Locations of core's standard test dataset
+	private static final String UNKNOWN_LOCATION_UUID = "8d6c993e-c2cc-11de-8d13-0010c6dffd0f";
+	
+	private static final String XANADU_UUID = "9356400c-a5a2-4532-8f2b-2361b3446eb8";
 	
 	private StockItemInventoryResource resource;
 	
@@ -222,7 +229,9 @@ public class StockItemInventoryResourceTest extends BaseModuleWebContextSensitiv
 	public void doSearch_shouldKeepPartyRestrictionWhenNoItemFilterIsGiven() {
 		Party party = new Party();
 		party.setId(7);
-		when(service.getPartyByUuid("party-uuid")).thenReturn(party);
+		PartyService partyService = mock(PartyService.class);
+		when(partyService.getPartyByUuid("party-uuid")).thenReturn(party);
+		resource.setPartyService(partyService);
 		
 		resource.doSearch(contextWith(Collections.singletonMap("partyUuid", "party-uuid")));
 		
@@ -243,6 +252,42 @@ public class StockItemInventoryResourceTest extends BaseModuleWebContextSensitiv
 		assertTrue(filter.isRequireItemGroupFilters());
 		assertEquals(1, filter.getItemGroupFilters().size());
 		assertEquals(Integer.valueOf(11), filter.getItemGroupFilters().get(0).getFirstStockBatchId());
+	}
+	
+	@Test
+	public void doSearch_shouldReturnEmptyResultForAnUnknownEmptyBatchLocation() {
+		resource.setPartyService(partyServiceWithADispensary());
+		Map<String, String> params = new HashMap<>();
+		params.put("dispenseLocationUuid", UNKNOWN_LOCATION_UUID);
+		params.put("emptyBatch", "true");
+		params.put("emptyBatchLocationUuid", "unknown");
+		
+		PageableResult result = resource.doSearch(contextWith(params));
+		
+		assertFalse(result instanceof StockInventoryPageableResult);
+		verify(service, never()).getStockInventory(any(StockItemInventorySearchFilter.class));
+	}
+	
+	@Test
+	public void doSearch_shouldReturnEmptyResultForAnEmptyBatchLocationWithoutAParty() {
+		resource.setPartyService(partyServiceWithADispensary());
+		Map<String, String> params = new HashMap<>();
+		params.put("dispenseLocationUuid", UNKNOWN_LOCATION_UUID);
+		params.put("emptyBatch", "true");
+		params.put("emptyBatchLocationUuid", XANADU_UUID);
+		
+		PageableResult result = resource.doSearch(contextWith(params));
+		
+		assertFalse(result instanceof StockInventoryPageableResult);
+		verify(service, never()).getStockInventory(any(StockItemInventorySearchFilter.class));
+	}
+	
+	private PartyService partyServiceWithADispensary() {
+		Party dispensary = new Party();
+		dispensary.setId(7);
+		PartyService partyService = mock(PartyService.class);
+		when(partyService.getParties(any(PartySearch.class))).thenReturn(Collections.singletonList(dispensary));
+		return partyService;
 	}
 	
 	private List<Integer> batchIds(List<StockItemInventory> rows) {

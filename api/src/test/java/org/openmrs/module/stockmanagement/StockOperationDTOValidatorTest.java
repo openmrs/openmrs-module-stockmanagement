@@ -17,6 +17,7 @@ import org.openmrs.LocationTag;
 import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.model.StockOperationType;
@@ -54,6 +55,9 @@ public class StockOperationDTOValidatorTest extends BaseModuleContextSensitiveTe
 	
 	@Autowired
 	private StockSourceDAO stockSourceDAO;
+	
+	@Autowired
+	private PartyDAO partyDAO;
 	
 	@Autowired
 	private StockItemDAO stockItemDAO;
@@ -126,7 +130,7 @@ public class StockOperationDTOValidatorTest extends BaseModuleContextSensitiveTe
 		sourceParty.setStockSource(stockSource);
 		sourceParty.setCreator(eu().getUser());
 		sourceParty.setDateCreated(new Date());
-		dao().saveParty(sourceParty);
+		partyDAO.saveParty(sourceParty);
 		dto.setSourceUuid(sourceParty.getUuid());
 		dto.setDestinationUuid(eu().getParty(dao()).getUuid());
 		
@@ -159,7 +163,7 @@ public class StockOperationDTOValidatorTest extends BaseModuleContextSensitiveTe
 	@Test
 	public void validate_shouldReportAVoidedSourceWithAResolvedMessage() {
 		StockOperationDTO dto = newReceiptDto();
-		dao().getPartyByUuid(dto.getSourceUuid()).setVoided(true);
+		partyDAO.getPartyByUuid(dto.getSourceUuid()).setVoided(true);
 		
 		Errors errors = validate(dto);
 		
@@ -181,7 +185,7 @@ public class StockOperationDTOValidatorTest extends BaseModuleContextSensitiveTe
 	@Test
 	public void validate_shouldReportAVoidedDestinationWithAResolvedMessage() {
 		StockOperationDTO dto = newReceiptDto();
-		dao().getPartyByUuid(dto.getDestinationUuid()).setVoided(true);
+		partyDAO.getPartyByUuid(dto.getDestinationUuid()).setVoided(true);
 		
 		Errors errors = validate(dto);
 		

@@ -15,8 +15,8 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.impl.BaseOpenmrsService;
-import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.StockSourceService;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
@@ -29,7 +29,7 @@ public class StockSourceServiceImpl extends BaseOpenmrsService implements StockS
 	
 	private final StockSourceDAO dao;
 	
-	private final StockManagementService stockManagementService;
+	private final PartyDAO partyDAO;
 	
 	@Override
 	@Transactional(readOnly = true)
@@ -52,10 +52,10 @@ public class StockSourceServiceImpl extends BaseOpenmrsService implements StockS
 	@Override
 	public StockSource saveStockSource(@NonNull StockSource stockSource) {
 		StockSource saved = dao.saveStockSource(stockSource);
-		if (stockManagementService.getPartyByStockSource(saved) == null) {
+		if (partyDAO.getPartyByStockSource(saved) == null) {
 			Party party = new Party();
 			party.setStockSource(saved);
-			stockManagementService.saveParty(party);
+			partyDAO.saveParty(party);
 		}
 		return saved;
 	}

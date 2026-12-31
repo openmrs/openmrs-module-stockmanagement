@@ -16,7 +16,6 @@ import org.openmrs.Concept;
 import org.openmrs.Drug;
 import org.openmrs.GlobalProperty;
 import org.openmrs.Location;
-import org.openmrs.LocationTag;
 import org.openmrs.Person;
 import org.openmrs.PersonName;
 import org.openmrs.Privilege;
@@ -26,11 +25,12 @@ import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.LocationService;
 import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
-import org.openmrs.module.stockmanagement.StockLocationTags;
+import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
-import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
+import org.openmrs.module.stockmanagement.api.db.PartyDAO;
+import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
@@ -46,6 +46,9 @@ import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
+import org.openmrs.module.stockmanagement.api.model.BatchJobType;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
@@ -60,11 +63,16 @@ import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockExpiryReport;
+import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -121,6 +129,9 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	private StockSourceDAO stockSourceDAO;
 	
 	@Autowired
+	private PartyDAO partyDAO;
+	
+	@Autowired
 	private StockItemDAO stockItemDAO;
 	
 	private StockManagementDao daoInstance;
@@ -157,9 +168,10 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		grandchildLocation.setParentLocation(childLocation);
 		grandchildLocation = locationService.saveLocation(grandchildLocation);
 		
-		parentParty = stockManagementService.getOrCreatePartyByLocation(parentLocation);
-		childParty = stockManagementService.getOrCreatePartyByLocation(childLocation);
-		grandchildParty = stockManagementService.getOrCreatePartyByLocation(grandchildLocation);
+		Context.getService(PartyService.class).createMissingParties();
+		parentParty = Context.getService(PartyService.class).getPartyByLocation(parentLocation);
+		childParty = Context.getService(PartyService.class).getPartyByLocation(childLocation);
+		grandchildParty = Context.getService(PartyService.class).getPartyByLocation(grandchildLocation);
 		
 		assertNotNull(parentParty, "Parent party must exist");
 		assertNotNull(childParty, "Child party must exist");
@@ -748,39 +760,6 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	}
 	
 	@Test
-	public void getCompletePartyList_shouldListTheLocationAndEveryLocationBelowIt() {
-		List<Integer> partyIds = stockManagementService.getCompletePartyList(parentLocation.getId()).stream()
-		        .map(PartyDTO::getId).collect(Collectors.toList());
-		assertEquals(3, partyIds.size());
-		assertTrue(partyIds.containsAll(Arrays.asList(parentParty.getId(), childParty.getId(), grandchildParty.getId())));
-	}
-	
-	@Test
-	public void getOrCreatePartyByLocation_shouldCreateThePartyOfALocationOnlyOnce() {
-		Location location = saveNewLocation(null);
-		assertNull(stockManagementService.getPartyByLocation(location));
-		
-		Party created = stockManagementService.getOrCreatePartyByLocation(location);
-		
-		assertNotNull(created.getId());
-		assertEquals(location, created.getLocation());
-		assertEquals(created.getId(), stockManagementService.getOrCreatePartyByLocation(location).getId());
-	}
-	
-	@Test
-	public void getAllParties_shouldCreateThePartyOfALocationThatHasNone() {
-		Location location = saveNewLocation(null);
-		// reload the location, as a request would, so that it has its (empty) set of tags
-		Context.flushSession();
-		Context.clearSession();
-		
-		List<PartyDTO> parties = stockManagementService.getAllParties();
-		
-		assertEquals(1, parties.stream().filter(p -> location.getUuid().equals(p.getLocationUuid())).count());
-		assertNotNull(stockManagementService.getPartyByLocation(location));
-	}
-	
-	@Test
 	public void userHasStockManagementPrivilege_shouldGrantPermissionAtALocationThatHasNoPartyYet() {
 		Location location = saveNewLocation(childLocation);
 		User inheriting = createTestUser("perm_noparty_" + UUID.randomUUID().toString().substring(0, 8), managerRole);
@@ -792,7 +771,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
 		assertTrue(stockManagementService.userHasStockManagementPrivilege(direct, location, StockOperationType.RECEIPT,
 		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
-		assertNull(stockManagementService.getPartyByLocation(location));
+		assertNull(partyDAO.getPartyByLocation(location));
 	}
 	
 	@Test
@@ -814,25 +793,6 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		location.setName("Location without a party " + UUID.randomUUID());
 		location.setParentLocation(parent);
 		return Context.getLocationService().saveLocation(location);
-	}
-	
-	@Test
-	public void getCompleteStockDispensingLocationPartyList_shouldListTheDispensingLocationsBelowIt() {
-		LocationService locationService = Context.getLocationService();
-		LocationTag dispensary = locationService.getLocationTagByName(StockLocationTags.DISPENSARY_LOCATION_TAG);
-		if (dispensary == null) {
-			dispensary = locationService
-			        .saveLocationTag(new LocationTag(StockLocationTags.DISPENSARY_LOCATION_TAG, "Dispensary"));
-		}
-		for (Integer locationId : Arrays.asList(childLocation.getId(), grandchildLocation.getId())) {
-			Location location = locationService.getLocation(locationId);
-			location.addTag(dispensary);
-			locationService.saveLocation(location);
-		}
-		List<Integer> partyIds = stockManagementService.getCompleteStockDispensingLocationPartyList(parentLocation.getId())
-		        .stream().map(PartyDTO::getId).collect(Collectors.toList());
-		assertEquals(2, partyIds.size());
-		assertTrue(partyIds.containsAll(Arrays.asList(childParty.getId(), grandchildParty.getId())));
 	}
 	
 	// ---------------------------------------------------------------------------------------------
@@ -1886,6 +1846,56 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	// Helpers
 	// ---------------------------------------------------------------------------------------------
 	
+	@Test
+	public void stockExpiryReport_shouldCoverTheChosenLocationAndTheOnesBelowItOnly() throws IOException {
+		Context.authenticate(clerkUser.getUsername(), "TestPassword123!");
+		createAndCompleteReceipt(parentParty, sampleStockItem, samplePackagingUom, BigDecimal.TEN, "BATCH-ABOVE");
+		createAndCompleteReceipt(grandchildParty, sampleStockItem, samplePackagingUom, BigDecimal.TEN, "BATCH-BELOW");
+		authenticate();
+		BatchJob batchJob = new BatchJob();
+		batchJob.setBatchJobType(BatchJobType.Report);
+		batchJob.setStatus(BatchJobStatus.Running);
+		batchJob.setDescription("Stock expiry");
+		batchJob.setExpiration(DateUtils.addDays(new Date(), 1));
+		batchJob.setParameters("param.Location.value=" + childLocation.getUuid() + "\nparam.ChildLocations.value=true");
+		stockManagementService.saveBatchJob(batchJob);
+		
+		new StockExpiryReport().generateReport(batchJob, job -> false);
+		
+		Path file = FileUtil.getBatchJobFolder().toPath().resolve(batchJob.getUuid());
+		String report = String.join("\n", Files.readAllLines(file));
+		Files.delete(file);
+		assertTrue(report.contains("BATCH-BELOW"));
+		assertFalse(report.contains("BATCH-ABOVE"));
+	}
+	
+	@Test
+	public void dispenseStockItems_shouldTakeTheStockOfEachLocation() {
+		Context.authenticate(clerkUser.getUsername(), "TestPassword123!");
+		DispenseRequest atParent = newDispenseRequest(parentParty, 3);
+		DispenseRequest atChild = newDispenseRequest(childParty, 4);
+		authenticate();
+		
+		stockManagementService.dispenseStockItems(Arrays.asList(atParent, atChild));
+		
+		assertEquals(0, BigDecimal.valueOf(7).compareTo(balanceAt(parentParty)));
+		assertEquals(0, BigDecimal.valueOf(6).compareTo(balanceAt(childParty)));
+	}
+	
+	private DispenseRequest newDispenseRequest(Party party, int quantity) {
+		StockOperationDTO receipt = createAndCompleteReceipt(party, sampleStockItem, samplePackagingUom, BigDecimal.TEN,
+		    null);
+		DispenseRequest request = new DispenseRequest();
+		request.setLocationUuid(party.getLocation().getUuid());
+		request.setPatientId(2);
+		request.setStockItemUuid(sampleStockItem.getUuid());
+		request.setStockItemPackagingUOMUuid(samplePackagingUom.getUuid());
+		request.setStockBatchUuid(stockManagementService.getStockOperationByUuid(receipt.getUuid()).getStockOperationItems()
+		        .iterator().next().getStockBatch().getUuid());
+		request.setQuantity(BigDecimal.valueOf(quantity));
+		return request;
+	}
+	
 	private Party createExternalParty() {
 		Concept sourceTypeConcept = Context.getConceptService().getConcept(1067);
 		StockSource stockSource = new StockSource();
@@ -1901,7 +1911,7 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		party.setVoided(false);
 		party.setCreator(Context.getAuthenticatedUser());
 		party.setDateCreated(new Date());
-		dao().saveParty(party);
+		partyDAO.saveParty(party);
 		return party;
 	}
 	
