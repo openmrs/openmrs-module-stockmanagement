@@ -159,9 +159,10 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		grandchildLocation.setParentLocation(childLocation);
 		grandchildLocation = locationService.saveLocation(grandchildLocation);
 		
-		parentParty = Context.getService(PartyService.class).getOrCreateParty(parentLocation);
-		childParty = Context.getService(PartyService.class).getOrCreateParty(childLocation);
-		grandchildParty = Context.getService(PartyService.class).getOrCreateParty(grandchildLocation);
+		Context.getService(PartyService.class).createMissingParties();
+		parentParty = Context.getService(PartyService.class).getPartyByLocation(parentLocation);
+		childParty = Context.getService(PartyService.class).getPartyByLocation(childLocation);
+		grandchildParty = Context.getService(PartyService.class).getPartyByLocation(grandchildLocation);
 		
 		assertNotNull(parentParty, "Parent party must exist");
 		assertNotNull(childParty, "Child party must exist");

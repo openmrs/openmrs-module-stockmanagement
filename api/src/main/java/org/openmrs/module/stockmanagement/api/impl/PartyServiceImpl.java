@@ -47,12 +47,8 @@ public class PartyServiceImpl extends BaseOpenmrsService implements PartyService
 	}
 	
 	@Override
+	@Transactional(readOnly = true)
 	public List<Party> getAllParties() {
-		for (Location location : dao.getLocationsWithoutParty()) {
-			Party party = new Party();
-			party.setLocation(location);
-			dao.saveParty(party);
-		}
 		return dao.getAllParties();
 	}
 	
@@ -63,24 +59,11 @@ public class PartyServiceImpl extends BaseOpenmrsService implements PartyService
 	}
 	
 	@Override
-	public Party getOrCreateParty(@NonNull Location location) {
-		Party party = dao.getPartyByLocation(location);
-		if (party == null) {
-			party = new Party();
+	public void createMissingParties() {
+		for (Location location : dao.getLocationsWithoutParty()) {
+			Party party = new Party();
 			party.setLocation(location);
 			dao.saveParty(party);
 		}
-		return party;
-	}
-	
-	@Override
-	public Party getOrCreateParty(@NonNull StockSource stockSource) {
-		Party party = dao.getPartyByStockSource(stockSource);
-		if (party == null) {
-			party = new Party();
-			party.setStockSource(stockSource);
-			dao.saveParty(party);
-		}
-		return party;
 	}
 }

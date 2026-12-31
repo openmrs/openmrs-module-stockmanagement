@@ -25,6 +25,7 @@ import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventorySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.reporting.MostLeastMoving;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.reporting.ReportGenerator;
 import org.openmrs.module.stockmanagement.api.search.PartySearch;
 import org.openmrs.module.stockmanagement.api.utils.PropertiesUtil;
@@ -123,7 +124,13 @@ public class MostLeastMovingItemsReport extends ReportGenerator {
 					stockManagementService.failBatchJob(batchJob.getUuid(), "Report location parameter not found");
 					return;
 				}
-				Integer partyId = Context.getService(PartyService.class).getOrCreateParty(location).getId();
+				Party party = Context.getService(PartyService.class).getPartyByLocation(location);
+				if (party == null) {
+					stockManagementService.failBatchJob(batchJob.getUuid(),
+					    "Party related to report location parameter not found");
+					return;
+				}
+				Integer partyId = party.getId();
 				if (childLocations != null && childLocations) {
 					partyIds = Context.getService(PartyService.class)
 					        .getParties(PartySearch.builder().locations(Collections.singletonList(location))

@@ -24,6 +24,11 @@
 
     <activator>org.openmrs.module.stockmanagement.StockManagementActivator</activator>
 
+    <advice>
+        <point>org.openmrs.api.LocationService</point>
+        <class>org.openmrs.module.stockmanagement.advice.LocationPartyAdvice</class>
+    </advice>
+
     <require_version>${openmrsPlatformVersion}</require_version>
 
     <require_modules>

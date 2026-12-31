@@ -29,7 +29,6 @@ import org.openmrs.api.context.Context;
 import org.openmrs.api.impl.BaseOpenmrsService;
 import org.openmrs.messagesource.MessageSourceService;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
-import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
@@ -1750,7 +1749,12 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 				        messageSourceService.getMessage("stockmanagement.dispenseoperation.locationrequired"));
 			}
 			processingInfo.setLocation(location);
-			processingInfo.setParty(Context.getService(PartyService.class).getOrCreateParty(location));
+			Party party = partyDAO.getPartyByLocation(location);
+			if (party == null) {
+				throw new StockManagementException(
+				        messageSourceService.getMessage("stockmanagement.dispenseoperation.locationhasnoparty"));
+			}
+			processingInfo.setParty(party);
 			
 			StockItem stockItem = null;
 			if (!StringUtils.isBlank(dispenseRequest.getStockItemUuid())) {

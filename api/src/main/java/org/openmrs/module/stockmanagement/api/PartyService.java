@@ -18,6 +18,7 @@ import org.openmrs.api.OpenmrsService;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
 import org.openmrs.module.stockmanagement.api.search.PartySearch;
+import org.openmrs.util.PrivilegeConstants;
 
 public interface PartyService extends OpenmrsService {
 	
@@ -40,7 +41,6 @@ public interface PartyService extends OpenmrsService {
 	        Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE })
 	List<Party> getParties(@NonNull PartySearch search);
 	
-	Party getOrCreateParty(@NonNull Location location);
-	
-	Party getOrCreateParty(@NonNull StockSource stockSource);
+	@Authorized(PrivilegeConstants.MANAGE_LOCATIONS)
+	void createMissingParties();
 }

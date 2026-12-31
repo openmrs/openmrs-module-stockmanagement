@@ -39,11 +39,7 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 	
 	private Location location;
 	
-	private Location locationWithoutParty;
-	
 	private StockSource stockSource;
-	
-	private StockSource stockSourceWithoutParty;
 	
 	private PartySearch search;
 	
@@ -51,9 +47,7 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 	public void setup() {
 		executeDataSet(TEST_DATA);
 		location = Context.getLocationService().getLocationByUuid("8d6c993e-c2cc-11de-8d13-0010c6dffd0f");
-		locationWithoutParty = Context.getLocationService().getLocationByUuid("9356400c-a5a2-4532-8f2b-2361b3446eb8");
 		stockSource = stockSourceDAO.getStockSourceByUuid("50000000-0000-0000-0000-000000000001");
-		stockSourceWithoutParty = stockSourceDAO.getStockSourceByUuid("50000000-0000-0000-0000-000000000002");
 		search = PartySearch.builder().locations(Collections.singletonList(location)).build();
 		Context.logout();
 	}
@@ -109,11 +103,17 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void shouldNotRequireAPrivilegeToGetOrCreateAParty() {
-		Context.authenticate("userwithoutprivileges", "test");
+	public void shouldRequireTheManageLocationsPrivilegeToCreateMissingParties() {
+		Context.authenticate("partyreader", "test");
 		
-		assertDoesNotThrow(() -> partyService.getOrCreateParty(locationWithoutParty));
-		assertDoesNotThrow(() -> partyService.getOrCreateParty(stockSourceWithoutParty));
+		assertThrows(APIAuthenticationException.class, () -> partyService.createMissingParties());
+	}
+	
+	@Test
+	public void shouldLetAUserWithTheManageLocationsPrivilegeCreateMissingParties() {
+		Context.authenticate("locationmanager", "test");
+		
+		assertDoesNotThrow(() -> partyService.createMissingParties());
 	}
 	
 	@Test
