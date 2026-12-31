@@ -16,7 +16,6 @@ import org.openmrs.Concept;
 import org.openmrs.Drug;
 import org.openmrs.GlobalProperty;
 import org.openmrs.Location;
-import org.openmrs.LocationTag;
 import org.openmrs.Person;
 import org.openmrs.PersonName;
 import org.openmrs.Privilege;
@@ -26,13 +25,11 @@ import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.LocationService;
 import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
-import org.openmrs.module.stockmanagement.StockLocationTags;
 import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.db.PartyDAO;
-import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
@@ -786,25 +783,6 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		location.setName("Location without a party " + UUID.randomUUID());
 		location.setParentLocation(parent);
 		return Context.getLocationService().saveLocation(location);
-	}
-	
-	@Test
-	public void getCompleteStockDispensingLocationPartyList_shouldListTheDispensingLocationsBelowIt() {
-		LocationService locationService = Context.getLocationService();
-		LocationTag dispensary = locationService.getLocationTagByName(StockLocationTags.DISPENSARY_LOCATION_TAG);
-		if (dispensary == null) {
-			dispensary = locationService
-			        .saveLocationTag(new LocationTag(StockLocationTags.DISPENSARY_LOCATION_TAG, "Dispensary"));
-		}
-		for (Integer locationId : Arrays.asList(childLocation.getId(), grandchildLocation.getId())) {
-			Location location = locationService.getLocation(locationId);
-			location.addTag(dispensary);
-			locationService.saveLocation(location);
-		}
-		List<Integer> partyIds = stockManagementService.getCompleteStockDispensingLocationPartyList(parentLocation.getId())
-		        .stream().map(PartyDTO::getId).collect(Collectors.toList());
-		assertEquals(2, partyIds.size());
-		assertTrue(partyIds.containsAll(Arrays.asList(childParty.getId(), grandchildParty.getId())));
 	}
 	
 	// ---------------------------------------------------------------------------------------------

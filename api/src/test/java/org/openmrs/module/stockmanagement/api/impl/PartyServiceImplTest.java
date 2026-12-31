@@ -119,10 +119,4 @@ public class PartyServiceImplTest extends BaseModuleContextSensitiveTest {
 		assertEquals(new HashSet<>(Arrays.asList(partyOfLocation, partyOfStockSource, partyOfLocationBelow,
 		    partyOfLocationTwoLevelsBelow, created, createdForRetiredLocation)), new HashSet<>(parties));
 	}
-	
-	@Test
-	public void getPartiesByLocationAndDescendants_shouldReturnThePartiesOfTheLocationAndEveryLocationBelowIt() {
-		assertEquals(new HashSet<>(Arrays.asList(partyOfLocation, partyOfLocationBelow, partyOfLocationTwoLevelsBelow)),
-		    new HashSet<>(partyService.getPartiesByLocationAndDescendants(location)));
-	}
 }

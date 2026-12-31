@@ -9,7 +9,6 @@
  */
 package org.openmrs.module.stockmanagement.api.impl;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import lombok.NonNull;
@@ -20,6 +19,7 @@ import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
@@ -27,12 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class PartyServiceImpl extends BaseOpenmrsService implements PartyService {
 	
 	private final PartyDAO dao;
-	
-	@Override
-	@Transactional(readOnly = true)
-	public Party getParty(@NonNull Integer id) {
-		return dao.getParty(id);
-	}
 	
 	@Override
 	@Transactional(readOnly = true)
@@ -64,11 +58,8 @@ public class PartyServiceImpl extends BaseOpenmrsService implements PartyService
 	
 	@Override
 	@Transactional(readOnly = true)
-	public List<Party> getPartiesByLocationAndDescendants(@NonNull Location location) {
-		List<Location> locations = new ArrayList<>();
-		locations.add(location);
-		locations.addAll(location.getDescendantLocations(true));
-		return dao.getPartiesByLocations(locations);
+	public List<Party> getParties(@NonNull PartySearch search) {
+		return dao.getParties(search);
 	}
 	
 	@Override

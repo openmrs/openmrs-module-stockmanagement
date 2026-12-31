@@ -9,17 +9,15 @@
  */
 package org.openmrs.module.stockmanagement.api.db;
 
-import java.util.Collection;
 import java.util.List;
 
 import lombok.NonNull;
 import org.openmrs.Location;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
 
 public interface PartyDAO {
-	
-	Party getParty(@NonNull Integer id);
 	
 	Party getPartyByUuid(@NonNull String uuid);
 	
@@ -29,7 +27,7 @@ public interface PartyDAO {
 	
 	List<Party> getAllParties();
 	
-	List<Party> getPartiesByLocations(@NonNull Collection<Location> locations);
+	List<Party> getParties(@NonNull PartySearch search);
 	
 	List<Location> getLocationsWithoutParty();
 	

@@ -28,7 +28,6 @@ import org.openmrs.api.LocationService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.impl.BaseOpenmrsService;
 import org.openmrs.messagesource.MessageSourceService;
-import org.openmrs.module.stockmanagement.StockLocationTags;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.PartyService;
 import org.openmrs.module.stockmanagement.api.Privileges;
@@ -50,8 +49,6 @@ import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
 import org.openmrs.module.stockmanagement.api.dto.DispenseRequestProcessingInfo;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
-import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
@@ -96,7 +93,6 @@ import org.openmrs.module.stockmanagement.api.jobs.AsyncTasksBatchJob;
 import org.openmrs.module.stockmanagement.api.jobs.StockBatchExpiryJob;
 import org.openmrs.module.stockmanagement.api.jobs.StockRuleEvaluationJob;
 import org.openmrs.module.stockmanagement.api.reporting.Report;
-import org.openmrs.module.stockmanagement.api.utils.LocationHierarchyUtil;
 import org.openmrs.module.stockmanagement.api.utils.SmtpUtil;
 import org.openmrs.module.stockmanagement.api.model.BatchJob;
 import org.openmrs.module.stockmanagement.api.model.BatchJobOwner;
@@ -231,78 +227,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 		        .toStockItemPackagingUOMDTOs(stockItemDAO.getStockItemPackagingUOMs(
 		            StockItemPackagingUOMSearch.builder().stockItemIds(stockItemIds).includeVoided(includeVoided).build(),
 		            null, null), includeDispensingUnit);
-	}
-	
-	public List<PartyDTO> getAllStockHoldingPartyList() {
-		LocationService locationService = Context.getLocationService();
-		
-		List<LocationTag> locationTags = new ArrayList<>();
-		LocationTag locationTag = locationService.getLocationTagByName(StockLocationTags.MAIN_PHARMACY_LOCATION_TAG);
-		if (locationTag != null)
-			locationTags.add(locationTag);
-		locationTag = locationService.getLocationTagByName(StockLocationTags.DISPENSARY_LOCATION_TAG);
-		if (locationTag != null)
-			locationTags.add(locationTag);
-		locationTag = locationService.getLocationTagByName(StockLocationTags.MAIN_STORE_LOCATION_TAG);
-		if (locationTag != null)
-			locationTags.add(locationTag);
-		
-		if (locationTags.isEmpty()) {
-			return new ArrayList<>();
-		}
-		
-		final List<Location> stockLocations = locationService.getLocationsHavingAnyTag(locationTags);
-		stockLocations.removeIf(p -> p.getRetired());
-		if (stockLocations.isEmpty())
-			return new ArrayList<>();
-		
-		PartySearchFilter partySearchFilter = new PartySearchFilter();
-		partySearchFilter.setIncludeVoided(false);
-		partySearchFilter.setLocationIds(stockLocations.stream().map(p -> p.getLocationId()).collect(Collectors.toList()));
-		return dao.findParty(partySearchFilter).getData();
-	}
-	
-	public List<PartyDTO> getCompleteStockDispensingLocationPartyList(Integer atLocationId) {
-		List<Integer> locationIds = LocationHierarchyUtil.getSelfAndDescendantIds(atLocationId);
-		LocationService locationService = Context.getLocationService();
-		List<LocationTag> locationTags = new ArrayList<>();
-		LocationTag locationTag = locationService.getLocationTagByName(StockLocationTags.MAIN_PHARMACY_LOCATION_TAG);
-		if (locationTag != null)
-			locationTags.add(locationTag);
-		locationTag = locationService.getLocationTagByName(StockLocationTags.DISPENSARY_LOCATION_TAG);
-		if (locationTag != null)
-			locationTags.add(locationTag);
-		
-		final List<Location> stockLocations = locationService.getLocationsHavingAnyTag(locationTags);
-		locationIds.removeIf(id -> stockLocations.stream().noneMatch(x -> x.getId().equals(id)));
-		if (locationIds.isEmpty())
-			return new ArrayList<>();
-		
-		PartySearchFilter partySearchFilter = new PartySearchFilter();
-		partySearchFilter.setIncludeVoided(false);
-		partySearchFilter.setLocationIds(locationIds);
-		return dao.findParty(partySearchFilter).getData();
-	}
-	
-	public List<Location> getMainPharmacyLocations() {
-		LocationService locationService = Context.getLocationService();
-		LocationTag locationTag = locationService.getLocationTagByName(StockLocationTags.MAIN_PHARMACY_LOCATION_TAG);
-		if (locationTag == null) {
-			return new ArrayList<>();
-		}
-		List<Location> locations = locationService.getLocationsByTag(locationTag);
-		return locations;
-	}
-	
-	public List<PartyDTO> getMainPharmacyPartyList() {
-		List<Location> locations = getMainPharmacyLocations();
-		if (locations == null || locations.isEmpty())
-			return new ArrayList<>();
-		
-		PartySearchFilter partySearchFilter = new PartySearchFilter();
-		partySearchFilter.setIncludeVoided(false);
-		partySearchFilter.setLocationIds(locations.stream().map(p -> p.getId()).collect(Collectors.toList()));
-		return dao.findParty(partySearchFilter).getData();
 	}
 	
 	public Result<UserRoleScopeLocation> findUserRoleScopeLocations(UserRoleScopeLocationSearchFilter filter) {
@@ -579,10 +503,6 @@ public class StockManagementServiceImpl extends BaseOpenmrsService implements St
 	
 	public Result<StockOperationLinkDTO> findStockOperationLinks(String stockOperationUuid) {
 		return dao.findStockOperationLinks(stockOperationUuid);
-	}
-	
-	public Result<PartyDTO> findParty(PartySearchFilter filter) {
-		return dao.findParty(filter);
 	}
 	
 	public boolean userHasStockManagementPrivilege(User user, Location location, StockOperationType stockOperationType,

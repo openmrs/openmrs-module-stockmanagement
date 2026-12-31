@@ -24,6 +24,7 @@ import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -57,6 +58,8 @@ public class HibernatePartyDAOTest extends BaseModuleContextSensitiveTest {
 	
 	private Party partyOfLocationTwoLevelsBelow;
 	
+	private Party voidedParty;
+	
 	@BeforeEach
 	public void setup() {
 		executeDataSet(TEST_DATA);
@@ -70,6 +73,7 @@ public class HibernatePartyDAOTest extends BaseModuleContextSensitiveTest {
 		partyOfStockSource = dao.getPartyByUuid("60000000-0000-0000-0000-000000000002");
 		partyOfLocationBelow = dao.getPartyByUuid("60000000-0000-0000-0000-000000000004");
 		partyOfLocationTwoLevelsBelow = dao.getPartyByUuid("60000000-0000-0000-0000-000000000005");
+		voidedParty = dao.getPartyByUuid("60000000-0000-0000-0000-000000000003");
 	}
 	
 	@Test
@@ -93,10 +97,66 @@ public class HibernatePartyDAOTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void getPartiesByLocations_shouldReturnThePartiesOfTheLocationsWithoutVoidedOnes() {
-		assertEquals(Collections.singletonList(partyOfLocation),
-		    dao.getPartiesByLocations(Arrays.asList(location, locationWithoutParty, locationOfVoidedParty)));
-		assertEquals(Collections.emptyList(), dao.getPartiesByLocations(Collections.emptyList()));
+	public void getParties_shouldReturnThePartiesOfTheLocationsWithoutVoidedOnes() {
+		PartySearch search = PartySearch.builder()
+		        .locations(Arrays.asList(location, locationWithoutParty, locationOfVoidedParty)).build();
+		
+		assertEquals(Collections.singletonList(partyOfLocation), dao.getParties(search));
+	}
+	
+	@Test
+	public void getParties_shouldIncludeThePartiesOfEveryLocationBelowWhenAsked() {
+		PartySearch search = PartySearch.builder().locations(Collections.singletonList(location))
+		        .includeDescendantLocations(true).build();
+		
+		assertEquals(new HashSet<>(Arrays.asList(partyOfLocation, partyOfLocationBelow, partyOfLocationTwoLevelsBelow)),
+		    new HashSet<>(dao.getParties(search)));
+	}
+	
+	@Test
+	public void getParties_shouldReturnThePartiesOfLocationsWithAnyOfTheTags() {
+		PartySearch search = PartySearch.builder().locationTags(Arrays.asList("Main Store", "Main Pharmacy")).build();
+		
+		assertEquals(new HashSet<>(Arrays.asList(partyOfLocation, partyOfLocationBelow)),
+		    new HashSet<>(dao.getParties(search)));
+	}
+	
+	@Test
+	public void getParties_shouldLeaveOutTheVoidedPartyOfATaggedLocation() {
+		PartySearch search = PartySearch.builder().locationTags(Collections.singletonList("Dispensary")).build();
+		
+		assertEquals(Collections.singletonList(partyOfLocationTwoLevelsBelow), dao.getParties(search));
+	}
+	
+	@Test
+	public void getParties_shouldReturnOnlyTaggedLocationsAtOrBelowTheLocation() {
+		PartySearch search = PartySearch.builder().locations(Collections.singletonList(partyOfLocationBelow.getLocation()))
+		        .includeDescendantLocations(true).locationTags(Arrays.asList("Main Store", "Dispensary")).build();
+		
+		assertEquals(Collections.singletonList(partyOfLocationTwoLevelsBelow), dao.getParties(search));
+	}
+	
+	@Test
+	public void getParties_shouldReturnThePartiesWithTheIdsWithoutVoidedOnes() {
+		PartySearch search = PartySearch.builder()
+		        .ids(Arrays.asList(partyOfLocation.getId(), voidedParty.getId(), partyOfLocationBelow.getId())).build();
+		
+		assertEquals(new HashSet<>(Arrays.asList(partyOfLocation, partyOfLocationBelow)),
+		    new HashSet<>(dao.getParties(search)));
+	}
+	
+	@Test
+	public void getParties_shouldReturnNothingForASearchWithNoCriteria() {
+		assertEquals(Collections.emptyList(), dao.getParties(PartySearch.builder().build()));
+	}
+	
+	@Test
+	public void getParties_shouldReturnNothingForAnEmptyCriterion() {
+		assertEquals(Collections.emptyList(),
+		    dao.getParties(PartySearch.builder().locations(Collections.emptyList()).build()));
+		assertEquals(Collections.emptyList(),
+		    dao.getParties(PartySearch.builder().locationTags(Collections.emptyList()).build()));
+		assertEquals(Collections.emptyList(), dao.getParties(PartySearch.builder().ids(Collections.emptyList()).build()));
 	}
 	
 	@Test

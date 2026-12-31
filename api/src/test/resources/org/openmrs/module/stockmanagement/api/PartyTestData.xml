@@ -19,6 +19,15 @@
 	<location location_id="101" name="Xanadu Dispensary" parent_location="100" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="90000000-0000-0000-0000-000000000101"/>
 	<location location_id="102" name="Closed Store" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="90000000-0000-0000-0000-000000000102"/>
 
+	<!-- Location tags: location 1 is a main store, 100 a main pharmacy, 101 and 102 dispensaries, 2 is untagged -->
+	<location_tag location_tag_id="100" name="Main Store" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="91000000-0000-0000-0000-000000000100"/>
+	<location_tag location_tag_id="101" name="Main Pharmacy" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="91000000-0000-0000-0000-000000000101"/>
+	<location_tag location_tag_id="102" name="Dispensary" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="91000000-0000-0000-0000-000000000102"/>
+	<location_tag_map location_id="1" location_tag_id="100"/>
+	<location_tag_map location_id="100" location_tag_id="101"/>
+	<location_tag_map location_id="101" location_tag_id="102"/>
+	<location_tag_map location_id="102" location_tag_id="102"/>
+
 	<!-- Stock sources: 1 has a party, 2 has none -->
 	<stockmgmt_stock_source stock_source_id="1" name="Medical Stores" acronym="NMS" source_type_id="5089" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="50000000-0000-0000-0000-000000000001"/>
 	<stockmgmt_stock_source stock_source_id="2" name="Joint Stores" acronym="JMS" source_type_id="5089" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="50000000-0000-0000-0000-000000000002"/>
@@ -30,15 +39,17 @@
 	<stockmgmt_party party_id="4" location_id="100" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000004"/>
 	<stockmgmt_party party_id="5" location_id="101" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000005"/>
 
-	<!-- Users, all with the password "test". Each holds only the privilege of its role; userwithoutprivileges has no role -->
+	<!--
+	    Users, all with the password "test". Each holds the one stock privilege of its role. userwithoutprivileges has no role.
+	-->
 	<privilege privilege="Task: stockmanagement.party.read" description="View parties" uuid="70000000-0000-0000-0000-000000000001"/>
 	<privilege privilege="App: stockmanagement.stockItems" description="View stock items" uuid="70000000-0000-0000-0000-000000000002"/>
 	<privilege privilege="App: stockmanagement.stockoperations" description="View stock operations" uuid="70000000-0000-0000-0000-000000000003"/>
 	<privilege privilege="Task: stockmanagement.stockoperations.mutate" description="Edit stock operations" uuid="70000000-0000-0000-0000-000000000004"/>
-	<role role="Party Reader" description="Holds only the party read privilege" uuid="71000000-0000-0000-0000-000000000001"/>
-	<role role="Stock Item User" description="Holds only the stock items privilege" uuid="71000000-0000-0000-0000-000000000002"/>
-	<role role="Stock Operations Viewer" description="Holds only the stock operations privilege" uuid="71000000-0000-0000-0000-000000000003"/>
-	<role role="Stock Operations Editor" description="Holds only the stock operations mutate privilege" uuid="71000000-0000-0000-0000-000000000004"/>
+	<role role="Party Reader" description="Holds the party read privilege" uuid="71000000-0000-0000-0000-000000000001"/>
+	<role role="Stock Item User" description="Holds the stock items privilege" uuid="71000000-0000-0000-0000-000000000002"/>
+	<role role="Stock Operations Viewer" description="Holds the stock operations privilege" uuid="71000000-0000-0000-0000-000000000003"/>
+	<role role="Stock Operations Editor" description="Holds the stock operations mutate privilege" uuid="71000000-0000-0000-0000-000000000004"/>
 	<role_privilege role="Party Reader" privilege="Task: stockmanagement.party.read"/>
 	<role_privilege role="Stock Item User" privilege="App: stockmanagement.stockItems"/>
 	<role_privilege role="Stock Operations Viewer" privilege="App: stockmanagement.stockoperations"/>

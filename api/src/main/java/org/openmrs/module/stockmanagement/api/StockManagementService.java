@@ -18,8 +18,6 @@ import org.openmrs.module.stockmanagement.api.dto.BatchJobSearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemDTO;
 import org.openmrs.module.stockmanagement.api.dto.OrderItemSearchFilter;
-import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
-import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.RecordPrivilegeFilter;
 import org.openmrs.module.stockmanagement.api.dto.Result;
@@ -79,15 +77,6 @@ import java.util.function.Function;
  * moduleApplicationContext.xml on how it is wired up.
  */
 public interface StockManagementService extends OpenmrsService {
-	
-	@Transactional(readOnly = true)
-	List<PartyDTO> getCompleteStockDispensingLocationPartyList(Integer atLocationId);
-	
-	@Transactional(readOnly = true)
-	List<Location> getMainPharmacyLocations();
-	
-	@Transactional(readOnly = true)
-	List<PartyDTO> getMainPharmacyPartyList();
 	
 	@Transactional(readOnly = true)
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_USERROLESCOPES)
@@ -200,9 +189,6 @@ public interface StockManagementService extends OpenmrsService {
 	@Transactional(readOnly = true)
 	@Authorized(Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS)
 	Result<StockOperationLinkDTO> getParentStockOperationLinks(String stockOperationUuid);
-	
-	@Transactional(readOnly = true)
-	Result<PartyDTO> findParty(PartySearchFilter filter);
 	
 	@Transactional(readOnly = true)
 	SessionInfo getCurrentUserSessionInfo();
@@ -346,8 +332,6 @@ public interface StockManagementService extends OpenmrsService {
 	void runStockRuleEvaluationJob();
 	
 	void runStockBatchExpiryNoticationJob();
-	
-	List<PartyDTO> getAllStockHoldingPartyList();
 	
 	List<StockBatchDTO> getExpiringStockBatchesDueForNotification(Integer defaultExpiryNotificationNoticePeriod);
 	

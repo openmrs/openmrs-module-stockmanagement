@@ -9,13 +9,17 @@
  */
 package org.openmrs.module.stockmanagement.api.db.hibernate;
 
-import java.util.Collection;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
+import javax.persistence.criteria.Join;
 import javax.persistence.criteria.JoinType;
+import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import javax.persistence.criteria.Subquery;
 
@@ -28,16 +32,12 @@ import org.openmrs.api.db.hibernate.HibernateUtil;
 import org.openmrs.module.stockmanagement.api.db.PartyDAO;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
 
 @RequiredArgsConstructor
 public class HibernatePartyDAO implements PartyDAO {
 	
 	private final SessionFactory sessionFactory;
-	
-	@Override
-	public Party getParty(@NonNull Integer id) {
-		return sessionFactory.getCurrentSession().get(Party.class, id);
-	}
 	
 	@Override
 	public Party getPartyByUuid(@NonNull String uuid) {
@@ -77,15 +77,44 @@ public class HibernatePartyDAO implements PartyDAO {
 	}
 	
 	@Override
-	public List<Party> getPartiesByLocations(@NonNull Collection<Location> locations) {
-		if (locations.isEmpty()) {
+	public List<Party> getParties(@NonNull PartySearch search) {
+		if (search.getLocations() == null && search.getLocationTags() == null && search.getIds() == null) {
 			return Collections.emptyList();
 		}
 		Session session = sessionFactory.getCurrentSession();
 		CriteriaBuilder cb = session.getCriteriaBuilder();
 		CriteriaQuery<Party> query = cb.createQuery(Party.class);
 		Root<Party> root = query.from(Party.class);
-		query.where(root.get("location").in(locations), cb.isFalse(root.get("voided")));
+		List<Predicate> predicates = new ArrayList<>();
+		predicates.add(cb.isFalse(root.get("voided")));
+		if (search.getLocations() != null) {
+			Set<Location> locations = new HashSet<>(search.getLocations());
+			if (search.getIncludeDescendantLocations()) {
+				for (Location location : search.getLocations()) {
+					locations.addAll(location.getDescendantLocations(true));
+				}
+			}
+			if (locations.isEmpty()) {
+				return Collections.emptyList();
+			}
+			predicates.add(root.get("location").in(locations));
+		}
+		if (search.getLocationTags() != null) {
+			if (search.getLocationTags().isEmpty()) {
+				return Collections.emptyList();
+			}
+			Join<Party, Location> location = root.join("location");
+			predicates.add(cb.isFalse(location.get("retired")));
+			predicates.add(location.join("tags").get("name").in(search.getLocationTags()));
+			query.distinct(true);
+		}
+		if (search.getIds() != null) {
+			if (search.getIds().isEmpty()) {
+				return Collections.emptyList();
+			}
+			predicates.add(root.get("id").in(search.getIds()));
+		}
+		query.select(root).where(predicates.toArray(new Predicate[0]));
 		return session.createQuery(query).getResultList();
 	}
 	

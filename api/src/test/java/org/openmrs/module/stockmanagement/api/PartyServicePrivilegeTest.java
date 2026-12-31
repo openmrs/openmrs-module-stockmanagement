@@ -12,6 +12,8 @@ package org.openmrs.module.stockmanagement.api;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.Collections;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Location;
@@ -19,6 +21,7 @@ import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -42,6 +45,8 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 	
 	private StockSource stockSourceWithoutParty;
 	
+	private PartySearch search;
+	
 	@BeforeEach
 	public void setup() {
 		executeDataSet(TEST_DATA);
@@ -49,6 +54,7 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 		locationWithoutParty = Context.getLocationService().getLocationByUuid("9356400c-a5a2-4532-8f2b-2361b3446eb8");
 		stockSource = stockSourceDAO.getStockSourceByUuid("50000000-0000-0000-0000-000000000001");
 		stockSourceWithoutParty = stockSourceDAO.getStockSourceByUuid("50000000-0000-0000-0000-000000000002");
+		search = PartySearch.builder().locations(Collections.singletonList(location)).build();
 		Context.logout();
 	}
 	
@@ -59,7 +65,7 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 		assertDoesNotThrow(() -> partyService.getPartyByUuid(PARTY_UUID));
 		assertDoesNotThrow(() -> partyService.getPartyByLocation(location));
 		assertDoesNotThrow(() -> partyService.getPartyByStockSource(stockSource));
-		assertDoesNotThrow(() -> partyService.getPartiesByLocationAndDescendants(location));
+		assertDoesNotThrow(() -> partyService.getParties(search));
 	}
 	
 	@Test
@@ -69,7 +75,7 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 		assertDoesNotThrow(() -> partyService.getPartyByUuid(PARTY_UUID));
 		assertDoesNotThrow(() -> partyService.getPartyByLocation(location));
 		assertDoesNotThrow(() -> partyService.getPartyByStockSource(stockSource));
-		assertDoesNotThrow(() -> partyService.getPartiesByLocationAndDescendants(location));
+		assertDoesNotThrow(() -> partyService.getParties(search));
 	}
 	
 	@Test
@@ -79,7 +85,7 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 		assertDoesNotThrow(() -> partyService.getPartyByUuid(PARTY_UUID));
 		assertDoesNotThrow(() -> partyService.getPartyByLocation(location));
 		assertDoesNotThrow(() -> partyService.getPartyByStockSource(stockSource));
-		assertDoesNotThrow(() -> partyService.getPartiesByLocationAndDescendants(location));
+		assertDoesNotThrow(() -> partyService.getParties(search));
 	}
 	
 	@Test
@@ -89,7 +95,7 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 		assertDoesNotThrow(() -> partyService.getPartyByUuid(PARTY_UUID));
 		assertDoesNotThrow(() -> partyService.getPartyByLocation(location));
 		assertDoesNotThrow(() -> partyService.getPartyByStockSource(stockSource));
-		assertDoesNotThrow(() -> partyService.getPartiesByLocationAndDescendants(location));
+		assertDoesNotThrow(() -> partyService.getParties(search));
 	}
 	
 	@Test
@@ -99,7 +105,7 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 		assertThrows(APIAuthenticationException.class, () -> partyService.getPartyByUuid(PARTY_UUID));
 		assertThrows(APIAuthenticationException.class, () -> partyService.getPartyByLocation(location));
 		assertThrows(APIAuthenticationException.class, () -> partyService.getPartyByStockSource(stockSource));
-		assertThrows(APIAuthenticationException.class, () -> partyService.getPartiesByLocationAndDescendants(location));
+		assertThrows(APIAuthenticationException.class, () -> partyService.getParties(search));
 	}
 	
 	@Test
@@ -111,18 +117,16 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void shouldRequireThePartyPrivilegeToListEveryPartyOrGetOneById() {
+	public void shouldRequireThePartyPrivilegeToListEveryParty() {
 		Context.authenticate("stockitemuser", "test");
 		
-		assertThrows(APIAuthenticationException.class, () -> partyService.getParty(1));
 		assertThrows(APIAuthenticationException.class, () -> partyService.getAllParties());
 	}
 	
 	@Test
-	public void shouldLetAUserWithThePartyPrivilegeListEveryPartyAndGetOneById() {
+	public void shouldLetAUserWithThePartyPrivilegeListEveryParty() {
 		Context.authenticate("partyreader", "test");
 		
-		assertDoesNotThrow(() -> partyService.getParty(1));
 		assertDoesNotThrow(() -> partyService.getAllParties());
 	}
 }

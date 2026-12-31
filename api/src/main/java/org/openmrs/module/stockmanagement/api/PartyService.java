@@ -17,11 +17,9 @@ import org.openmrs.annotation.Authorized;
 import org.openmrs.api.OpenmrsService;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockSource;
+import org.openmrs.module.stockmanagement.api.search.PartySearch;
 
 public interface PartyService extends OpenmrsService {
-	
-	@Authorized(Privileges.TASK_STOCKMANAGEMENT_PARTY_READ)
-	Party getParty(@NonNull Integer id);
 	
 	@Authorized({ Privileges.TASK_STOCKMANAGEMENT_PARTY_READ, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
 	        Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE })
@@ -40,7 +38,7 @@ public interface PartyService extends OpenmrsService {
 	
 	@Authorized({ Privileges.TASK_STOCKMANAGEMENT_PARTY_READ, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
 	        Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE })
-	List<Party> getPartiesByLocationAndDescendants(@NonNull Location location);
+	List<Party> getParties(@NonNull PartySearch search);
 	
 	Party getOrCreateParty(@NonNull Location location);
 	
