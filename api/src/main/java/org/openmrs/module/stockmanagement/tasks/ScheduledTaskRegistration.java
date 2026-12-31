@@ -38,7 +38,7 @@ public class ScheduledTaskRegistration {
 			    "Checks the stock rules against the item quantity and notifies when quantity is at or below threshold",
 			    "5a0b041a-5796-11ed-a495-00155dc81c72", 86400L);
 			registerIfMissing(schedulerService, StockBatchExpiryJob.class, "Stock Batch Expiry Job",
-			    "Checks for stock items expiring soon and notifies inventory manager and clerk",
+			    "Checks for stock items expiring soon and notifies users who can create and update stock operations",
 			    "911fc382-5797-11ed-a495-00155dc81c72", 86400L);
 		}
 		finally {

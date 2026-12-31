@@ -23,7 +23,6 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.StockLocationTags;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
-import org.openmrs.module.stockmanagement.api.Roles;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.dto.PartyDTO;
 import org.openmrs.module.stockmanagement.api.dto.PartySearchFilter;
@@ -33,7 +32,6 @@ import org.openmrs.module.stockmanagement.api.utils.SmtpUtil;
 import org.openmrs.notification.Alert;
 import org.openmrs.notification.Template;
 import org.openmrs.scheduler.tasks.AbstractTask;
-import org.openmrs.util.OpenmrsConstants;
 
 import javax.mail.Session;
 import java.math.BigDecimal;
@@ -50,6 +48,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.time.DateFormatUtils;
+import org.openmrs.util.PrivilegeConstants;
 
 public class StockBatchExpiryJob extends AbstractTask {
 	
@@ -426,23 +425,24 @@ public class StockBatchExpiryJob extends AbstractTask {
 		}
 	}
 	
+	private List<Role> getAllRoles() {
+		UserService userService = Context.getUserService();
+		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_ROLES);
+		try {
+			return userService.getAllRoles();
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_ROLES);
+		}
+	}
+	
 	private Map<Integer, List<Integer>> getUsersToBeNotified(List<Integer> mainStoreLocationIds,
 	        Map<Integer, PartyDTO> partyLocationDTOMap, Map<Integer, List<StockItemInventory>> stockBatchBalances,
 	        StockManagementService stockManagementService) {
 		
-		List<Role> rolesWithPrivileges = new ArrayList<>();
-		UserService userService = Context.getUserService();
-		Role role = userService.getRole(Roles.INVENTORY_MANAGER);
-		if (role != null)
-			rolesWithPrivileges.add(role);
-		role = userService.getRole(Roles.INVENTORY_CLERK);
-		if (role != null)
-			rolesWithPrivileges.add(role);
-		if (rolesWithPrivileges.isEmpty()) {
-			rolesWithPrivileges = userService.getAllRoles().stream()
-			        .filter(p -> p.hasPrivilege(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE))
-			        .collect(Collectors.toList());
-		}
+		List<Role> rolesWithPrivileges = getAllRoles().stream()
+		        .filter(p -> p.hasPrivilege(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE))
+		        .collect(Collectors.toList());
 		if (rolesWithPrivileges.isEmpty()) {
 			return new HashMap<>();
 		}

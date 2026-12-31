@@ -77,7 +77,8 @@ public class ScheduledTaskRegistrationTest extends BaseModuleContextSensitiveTes
 		    "Checks the stock rules against the item quantity and notifies when quantity is at or below threshold", 86400L,
 		    TASK_UUIDS.get(1));
 		assertTask(tasks.get(2), StockBatchExpiryJob.class.getName(), "Stock Batch Expiry Job",
-		    "Checks for stock items expiring soon and notifies inventory manager and clerk", 86400L, TASK_UUIDS.get(2));
+		    "Checks for stock items expiring soon and notifies users who can create and update stock operations", 86400L,
+		    TASK_UUIDS.get(2));
 		
 		InOrder inOrder = inOrder(schedulerService);
 		for (TaskDefinition task : tasks) {

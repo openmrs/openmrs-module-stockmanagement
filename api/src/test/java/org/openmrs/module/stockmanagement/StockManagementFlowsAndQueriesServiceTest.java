@@ -10,6 +10,7 @@
 package org.openmrs.module.stockmanagement;
 
 import org.apache.commons.lang.time.DateUtils;
+import org.hibernate.criterion.Restrictions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Concept;
@@ -23,10 +24,12 @@ import org.openmrs.Privilege;
 import org.openmrs.Role;
 import org.openmrs.User;
 import org.openmrs.api.APIAuthenticationException;
+import org.openmrs.api.AdministrationService;
 import org.openmrs.api.LocationService;
 import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.stockmanagement.StockLocationTags;
+import org.openmrs.module.stockmanagement.api.ModuleConstants;
 import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
@@ -60,6 +63,7 @@ import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
+import org.openmrs.module.stockmanagement.api.jobs.StockBatchExpiryJob;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,6 +78,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -109,6 +114,8 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	private Role managerRole;
 	
 	private User clerkUser;
+	
+	private static final String EXPIRING_BATCH_NO = "BATCH-EXPIRING";
 	
 	private StockItem sampleStockItem;
 	
@@ -833,6 +840,134 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 		        .stream().map(PartyDTO::getId).collect(Collectors.toList());
 		assertEquals(2, partyIds.size());
 		assertTrue(partyIds.containsAll(Arrays.asList(childParty.getId(), grandchildParty.getId())));
+	}
+	
+	@Test
+	public void stockBatchExpiryJob_shouldAlertUsersByPrivilegeAndNotByRoleName() {
+		Role supervisor = createRoleWithPrivileges("Stock Supervisor",
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
+		Role inventoryClerk = createRoleWithPrivileges("Inventory Clerk",
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
+		Role inventoryManager = createRoleWithPrivileges("Inventory Manager");
+		Role supervisorChild = createRoleWithPrivileges("Stock Supervisor Child");
+		supervisorChild.setInheritedRoles(new HashSet<>(Arrays.asList(supervisor, inventoryClerk)));
+		Context.getUserService().saveRole(supervisorChild);
+		
+		tagStockLocation(parentLocation, StockLocationTags.MAIN_STORE_LOCATION_TAG);
+		User mainStoreSupervisor = createTestUser("expiry_supervisor", supervisor);
+		grantScope(mainStoreSupervisor, supervisor, parentLocation, false, StockOperationType.RECEIPT);
+		User wardClerk = createTestUser("expiry_clerk", inventoryClerk);
+		grantScope(wardClerk, inventoryClerk, childLocation, false, StockOperationType.RECEIPT);
+		User supervisorWithBothLocations = createTestUser("expiry_inherited", supervisorChild);
+		grantScope(supervisorWithBothLocations, supervisorChild, parentLocation, true, StockOperationType.RECEIPT);
+		User wardManager = createTestUser("expiry_manager", inventoryManager);
+		wardManager.addRole(supervisor);
+		Context.getUserService().saveUser(wardManager);
+		grantScope(wardManager, inventoryManager, childLocation, false, StockOperationType.RECEIPT);
+		
+		sessionFactory.getCurrentSession().refresh(wardManager);
+		String mutate = Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE;
+		assertTrue(wardManager.hasRole(supervisor.getRole()));
+		assertTrue(wardManager.hasPrivilege(mutate));
+		assertFalse(inventoryManager.hasPrivilege(mutate));
+		UserRoleScope managerScope = (UserRoleScope) sessionFactory.getCurrentSession().createCriteria(UserRoleScope.class)
+		        .add(Restrictions.eq("user", wardManager)).add(Restrictions.eq("voided", false)).uniqueResult();
+		assertNotNull(managerScope);
+		assertEquals(inventoryManager, managerScope.getRole());
+		
+		receiveExpiringStock();
+		runExpiryJob();
+		
+		assertAll(() -> assertBatchAlertCount(1L, mainStoreSupervisor), () -> assertBatchAlertCount(1L, wardClerk),
+		    () -> assertBatchAlertCount(1L, supervisorWithBothLocations), () -> assertBatchAlertCount(0L, wardManager));
+	}
+	
+	@Test
+	public void stockBatchExpiryJob_shouldAlertPrivilegedUsersWhenLegacyRolesAreAbsent() {
+		assertNull(Context.getUserService().getRole("Inventory Manager"));
+		assertNull(Context.getUserService().getRole("Inventory Clerk"));
+		Role supervisor = createRoleWithPrivileges("Stock Supervisor",
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
+		User wardSupervisor = createTestUser("expiry_supervisor", supervisor);
+		grantScope(wardSupervisor, supervisor, childLocation, false, StockOperationType.RECEIPT);
+		
+		receiveExpiringStock();
+		runExpiryJob();
+		
+		assertBatchAlertCount(1L, wardSupervisor);
+	}
+	
+	@Test
+	public void stockBatchExpiryJob_shouldNotAlertUsersWhenNoScopedRolesQualify() {
+		Role inventoryManager = createRoleWithPrivileges("Inventory Manager");
+		User wardManager = createTestUser("expiry_manager", inventoryManager);
+		grantScope(wardManager, inventoryManager, childLocation, false, StockOperationType.RECEIPT);
+		
+		receiveExpiringStock();
+		UserService userService = Context.getUserService();
+		Role receiptRole = userService.getRole(managerRole.getRole());
+		receiptRole.removePrivilege(userService.getPrivilege(Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE));
+		userService.saveRole(receiptRole);
+		runExpiryJob();
+		
+		assertAll(() -> assertBatchAlertCount(0L, wardManager), () -> assertBatchAlertCount(0L, clerkUser));
+	}
+	
+	@Test
+	public void stockBatchExpiryJob_shouldSaveAlertWhenSchedulerOperatorLacksManageRoles() {
+		Role inventoryClerk = createRoleWithPrivileges("Inventory Clerk",
+		    Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE);
+		createRoleWithPrivileges("Inventory Manager");
+		User wardClerk = createTestUser("expiry_clerk", inventoryClerk);
+		grantScope(wardClerk, inventoryClerk, childLocation, false, StockOperationType.RECEIPT);
+		Role operatorRole = createRoleWithPrivileges("Expiry Job Operator", PrivilegeConstants.MANAGE_SCHEDULER,
+		    PrivilegeConstants.GET_ROLES, PrivilegeConstants.GET_GLOBAL_PROPERTIES, PrivilegeConstants.GET_LOCATIONS,
+		    PrivilegeConstants.GET_USERS, PrivilegeConstants.MANAGE_ALERTS);
+		User operator = createTestUser("expiry_operator", operatorRole);
+		
+		receiveExpiringStock();
+		assertBatchAlertCount(0L, wardClerk);
+		
+		Context.authenticate(operator.getUsername(), "TestPassword123!");
+		assertEquals(operator, Context.getAuthenticatedUser());
+		assertFalse(Context.hasPrivilege(PrivilegeConstants.MANAGE_ROLES));
+		runExpiryJob();
+		assertEquals(operator, Context.getAuthenticatedUser());
+		assertFalse(Context.hasPrivilege(PrivilegeConstants.MANAGE_ROLES));
+		
+		assertBatchAlertCount(1L, wardClerk);
+	}
+	
+	private void tagStockLocation(Location location, String tagName) {
+		LocationService locationService = Context.getLocationService();
+		LocationTag tag = locationService.getLocationTagByName(tagName);
+		if (tag == null) {
+			tag = locationService.saveLocationTag(new LocationTag(tagName, tagName));
+		}
+		Location stockLocation = locationService.getLocation(location.getId());
+		stockLocation.addTag(tag);
+		locationService.saveLocation(stockLocation);
+	}
+	
+	private void receiveExpiringStock() {
+		tagStockLocation(childLocation, StockLocationTags.DISPENSARY_LOCATION_TAG);
+		AdministrationService administrationService = Context.getAdministrationService();
+		administrationService.setGlobalProperty(ModuleConstants.ENABLE_STOCK_BATCH_JOB, "true");
+		administrationService.setGlobalProperty(ModuleConstants.STOCK_BATCH_DEFAULT_EXPIRY_NOTIFICATION_NOTICE_PERIOD,
+		    "200");
+		Context.authenticate(clerkUser.getUsername(), "TestPassword123!");
+		createAndCompleteReceipt(childParty, sampleStockItem, samplePackagingUom, BigDecimal.TEN, EXPIRING_BATCH_NO);
+		authenticate();
+	}
+	
+	private void runExpiryJob() {
+		new StockBatchExpiryJob().execute();
+	}
+	
+	private void assertBatchAlertCount(long expected, User user) {
+		long alertCount = Context.getAlertService().getAlerts(user, true, true).stream()
+		        .filter(alert -> alert.getText().contains(EXPIRING_BATCH_NO)).count();
+		assertEquals(expected, alertCount, user.getUsername());
 	}
 	
 	// ---------------------------------------------------------------------------------------------
