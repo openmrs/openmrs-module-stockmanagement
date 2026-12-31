@@ -23,15 +23,23 @@ public interface PartyService extends OpenmrsService {
 	@Authorized(Privileges.TASK_STOCKMANAGEMENT_PARTY_READ)
 	Party getParty(@NonNull Integer id);
 	
+	@Authorized({ Privileges.TASK_STOCKMANAGEMENT_PARTY_READ, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
+	        Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE })
 	Party getPartyByUuid(@NonNull String uuid);
 	
+	@Authorized({ Privileges.TASK_STOCKMANAGEMENT_PARTY_READ, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
+	        Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE })
 	Party getPartyByLocation(@NonNull Location location);
 	
+	@Authorized({ Privileges.TASK_STOCKMANAGEMENT_PARTY_READ, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
+	        Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE })
 	Party getPartyByStockSource(@NonNull StockSource stockSource);
 	
 	@Authorized(Privileges.TASK_STOCKMANAGEMENT_PARTY_READ)
 	List<Party> getAllParties();
 	
+	@Authorized({ Privileges.TASK_STOCKMANAGEMENT_PARTY_READ, Privileges.APP_STOCKMANAGEMENT_STOCKITEMS,
+	        Privileges.APP_STOCKMANAGEMENT_STOCKOPERATIONS, Privileges.TASK_STOCKMANAGEMENT_STOCKOPERATIONS_MUTATE })
 	List<Party> getPartiesByLocationAndDescendants(@NonNull Location location);
 	
 	Party getOrCreateParty(@NonNull Location location);

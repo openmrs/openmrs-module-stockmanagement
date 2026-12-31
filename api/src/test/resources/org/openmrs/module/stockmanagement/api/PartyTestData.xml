@@ -30,17 +30,31 @@
 	<stockmgmt_party party_id="4" location_id="100" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000004"/>
 	<stockmgmt_party party_id="5" location_id="101" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000005"/>
 
-	<!-- Users, both with the password "test": partyreader holds only the party read privilege, stockitemuser holds only the stock items privilege -->
+	<!-- Users, all with the password "test". Each holds only the privilege of its role; userwithoutprivileges has no role -->
 	<privilege privilege="Task: stockmanagement.party.read" description="View parties" uuid="70000000-0000-0000-0000-000000000001"/>
 	<privilege privilege="App: stockmanagement.stockItems" description="View stock items" uuid="70000000-0000-0000-0000-000000000002"/>
+	<privilege privilege="App: stockmanagement.stockoperations" description="View stock operations" uuid="70000000-0000-0000-0000-000000000003"/>
+	<privilege privilege="Task: stockmanagement.stockoperations.mutate" description="Edit stock operations" uuid="70000000-0000-0000-0000-000000000004"/>
 	<role role="Party Reader" description="Holds only the party read privilege" uuid="71000000-0000-0000-0000-000000000001"/>
 	<role role="Stock Item User" description="Holds only the stock items privilege" uuid="71000000-0000-0000-0000-000000000002"/>
+	<role role="Stock Operations Viewer" description="Holds only the stock operations privilege" uuid="71000000-0000-0000-0000-000000000003"/>
+	<role role="Stock Operations Editor" description="Holds only the stock operations mutate privilege" uuid="71000000-0000-0000-0000-000000000004"/>
 	<role_privilege role="Party Reader" privilege="Task: stockmanagement.party.read"/>
 	<role_privilege role="Stock Item User" privilege="App: stockmanagement.stockItems"/>
+	<role_privilege role="Stock Operations Viewer" privilege="App: stockmanagement.stockoperations"/>
+	<role_privilege role="Stock Operations Editor" privilege="Task: stockmanagement.stockoperations.mutate"/>
 	<person person_id="9001" gender="F" dead="false" creator="1" birthdate_estimated="0" date_created="2024-01-01 00:00:00.0" voided="false" uuid="72000000-0000-0000-0000-000000000001"/>
 	<person person_id="9002" gender="F" dead="false" creator="1" birthdate_estimated="0" date_created="2024-01-01 00:00:00.0" voided="false" uuid="72000000-0000-0000-0000-000000000002"/>
+	<person person_id="9003" gender="F" dead="false" creator="1" birthdate_estimated="0" date_created="2024-01-01 00:00:00.0" voided="false" uuid="72000000-0000-0000-0000-000000000003"/>
+	<person person_id="9004" gender="F" dead="false" creator="1" birthdate_estimated="0" date_created="2024-01-01 00:00:00.0" voided="false" uuid="72000000-0000-0000-0000-000000000004"/>
+	<person person_id="9005" gender="F" dead="false" creator="1" birthdate_estimated="0" date_created="2024-01-01 00:00:00.0" voided="false" uuid="72000000-0000-0000-0000-000000000005"/>
 	<users user_id="9001" person_id="9001" system_id="9001-1" username="partyreader" password="f1feccee0f5b7fa1ff89628d020618677606906ee67c398d285b7b4fcf913989d71ccdeb4e542c70d1474bfb45a2440f2dba543a70dcade5123098b3b94142c5" salt="c788c6ad82a157b712392ca695dfcf2eed193d7f" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="73000000-0000-0000-0000-000000000001"/>
 	<users user_id="9002" person_id="9002" system_id="9002-1" username="stockitemuser" password="f1feccee0f5b7fa1ff89628d020618677606906ee67c398d285b7b4fcf913989d71ccdeb4e542c70d1474bfb45a2440f2dba543a70dcade5123098b3b94142c5" salt="c788c6ad82a157b712392ca695dfcf2eed193d7f" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="73000000-0000-0000-0000-000000000002"/>
+	<users user_id="9003" person_id="9003" system_id="9003-1" username="operationsviewer" password="f1feccee0f5b7fa1ff89628d020618677606906ee67c398d285b7b4fcf913989d71ccdeb4e542c70d1474bfb45a2440f2dba543a70dcade5123098b3b94142c5" salt="c788c6ad82a157b712392ca695dfcf2eed193d7f" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="73000000-0000-0000-0000-000000000003"/>
+	<users user_id="9004" person_id="9004" system_id="9004-1" username="operationseditor" password="f1feccee0f5b7fa1ff89628d020618677606906ee67c398d285b7b4fcf913989d71ccdeb4e542c70d1474bfb45a2440f2dba543a70dcade5123098b3b94142c5" salt="c788c6ad82a157b712392ca695dfcf2eed193d7f" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="73000000-0000-0000-0000-000000000004"/>
+	<users user_id="9005" person_id="9005" system_id="9005-1" username="userwithoutprivileges" password="f1feccee0f5b7fa1ff89628d020618677606906ee67c398d285b7b4fcf913989d71ccdeb4e542c70d1474bfb45a2440f2dba543a70dcade5123098b3b94142c5" salt="c788c6ad82a157b712392ca695dfcf2eed193d7f" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="73000000-0000-0000-0000-000000000005"/>
 	<user_role user_id="9001" role="Party Reader"/>
 	<user_role user_id="9002" role="Stock Item User"/>
+	<user_role user_id="9003" role="Stock Operations Viewer"/>
+	<user_role user_id="9004" role="Stock Operations Editor"/>
 </dataset>

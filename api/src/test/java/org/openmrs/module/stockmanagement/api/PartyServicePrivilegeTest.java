@@ -53,13 +53,59 @@ public class PartyServicePrivilegeTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void shouldNotRequireThePartyPrivilegeToLookUpOrCreateAParty() {
+	public void shouldLetAUserWithThePartyPrivilegeLookUpAParty() {
+		Context.authenticate("partyreader", "test");
+		
+		assertDoesNotThrow(() -> partyService.getPartyByUuid(PARTY_UUID));
+		assertDoesNotThrow(() -> partyService.getPartyByLocation(location));
+		assertDoesNotThrow(() -> partyService.getPartyByStockSource(stockSource));
+		assertDoesNotThrow(() -> partyService.getPartiesByLocationAndDescendants(location));
+	}
+	
+	@Test
+	public void shouldLetAUserWithTheStockItemsPrivilegeLookUpAParty() {
 		Context.authenticate("stockitemuser", "test");
 		
 		assertDoesNotThrow(() -> partyService.getPartyByUuid(PARTY_UUID));
 		assertDoesNotThrow(() -> partyService.getPartyByLocation(location));
 		assertDoesNotThrow(() -> partyService.getPartyByStockSource(stockSource));
 		assertDoesNotThrow(() -> partyService.getPartiesByLocationAndDescendants(location));
+	}
+	
+	@Test
+	public void shouldLetAUserWithTheStockOperationsPrivilegeLookUpAParty() {
+		Context.authenticate("operationsviewer", "test");
+		
+		assertDoesNotThrow(() -> partyService.getPartyByUuid(PARTY_UUID));
+		assertDoesNotThrow(() -> partyService.getPartyByLocation(location));
+		assertDoesNotThrow(() -> partyService.getPartyByStockSource(stockSource));
+		assertDoesNotThrow(() -> partyService.getPartiesByLocationAndDescendants(location));
+	}
+	
+	@Test
+	public void shouldLetAUserWithTheStockOperationsMutatePrivilegeLookUpAParty() {
+		Context.authenticate("operationseditor", "test");
+		
+		assertDoesNotThrow(() -> partyService.getPartyByUuid(PARTY_UUID));
+		assertDoesNotThrow(() -> partyService.getPartyByLocation(location));
+		assertDoesNotThrow(() -> partyService.getPartyByStockSource(stockSource));
+		assertDoesNotThrow(() -> partyService.getPartiesByLocationAndDescendants(location));
+	}
+	
+	@Test
+	public void shouldRefuseAPartyLookUpToAUserWithNoneOfTheFourPrivileges() {
+		Context.authenticate("userwithoutprivileges", "test");
+		
+		assertThrows(APIAuthenticationException.class, () -> partyService.getPartyByUuid(PARTY_UUID));
+		assertThrows(APIAuthenticationException.class, () -> partyService.getPartyByLocation(location));
+		assertThrows(APIAuthenticationException.class, () -> partyService.getPartyByStockSource(stockSource));
+		assertThrows(APIAuthenticationException.class, () -> partyService.getPartiesByLocationAndDescendants(location));
+	}
+	
+	@Test
+	public void shouldNotRequireAPrivilegeToGetOrCreateAParty() {
+		Context.authenticate("userwithoutprivileges", "test");
+		
 		assertDoesNotThrow(() -> partyService.getOrCreateParty(locationWithoutParty));
 		assertDoesNotThrow(() -> partyService.getOrCreateParty(stockSourceWithoutParty));
 	}
