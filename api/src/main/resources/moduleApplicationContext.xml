@@ -63,7 +63,7 @@
             class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
         <property name="transactionManager" ref="transactionManager" />
         <property name="target">
-            <bean class="org.openmrs.module.stockmanagement.api.impl.PartyServiceImpl">
+            <bean class="org.openmrs.module.stockmanagement.api.impl.PartyServiceImpl" autowire-candidate="false">
                 <constructor-arg ref="stockmanagement.PartyDAO" />
             </bean>
         </property>
