@@ -60,6 +60,8 @@ public class HibernatePartyDAOTest extends BaseModuleContextSensitiveTest {
 	
 	private Party voidedParty;
 	
+	private Party partyOfRetiredLocationBelow;
+	
 	@BeforeEach
 	public void setup() {
 		executeDataSet(TEST_DATA);
@@ -74,6 +76,7 @@ public class HibernatePartyDAOTest extends BaseModuleContextSensitiveTest {
 		partyOfLocationBelow = dao.getPartyByUuid("60000000-0000-0000-0000-000000000004");
 		partyOfLocationTwoLevelsBelow = dao.getPartyByUuid("60000000-0000-0000-0000-000000000005");
 		voidedParty = dao.getPartyByUuid("60000000-0000-0000-0000-000000000003");
+		partyOfRetiredLocationBelow = dao.getPartyByUuid("60000000-0000-0000-0000-000000000006");
 	}
 	
 	@Test
@@ -90,10 +93,8 @@ public class HibernatePartyDAOTest extends BaseModuleContextSensitiveTest {
 	
 	@Test
 	public void getAllParties_shouldLeaveOutVoidedParties() {
-		assertEquals(
-		    new HashSet<>(
-		            Arrays.asList(partyOfLocation, partyOfStockSource, partyOfLocationBelow, partyOfLocationTwoLevelsBelow)),
-		    new HashSet<>(dao.getAllParties()));
+		assertEquals(new HashSet<>(Arrays.asList(partyOfLocation, partyOfStockSource, partyOfLocationBelow,
+		    partyOfLocationTwoLevelsBelow, partyOfRetiredLocationBelow)), new HashSet<>(dao.getAllParties()));
 	}
 	
 	@Test
@@ -105,12 +106,12 @@ public class HibernatePartyDAOTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void getParties_shouldIncludeThePartiesOfEveryLocationBelowWhenAsked() {
+	public void getParties_shouldIncludeThePartiesOfEveryLocationBelowIncludingRetiredOnesWhenAsked() {
 		PartySearch search = PartySearch.builder().locations(Collections.singletonList(location))
 		        .includeDescendantLocations(true).build();
 		
-		assertEquals(new HashSet<>(Arrays.asList(partyOfLocation, partyOfLocationBelow, partyOfLocationTwoLevelsBelow)),
-		    new HashSet<>(dao.getParties(search)));
+		assertEquals(new HashSet<>(Arrays.asList(partyOfLocation, partyOfLocationBelow, partyOfLocationTwoLevelsBelow,
+		    partyOfRetiredLocationBelow)), new HashSet<>(dao.getParties(search)));
 	}
 	
 	@Test
@@ -122,7 +123,7 @@ public class HibernatePartyDAOTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
-	public void getParties_shouldLeaveOutTheVoidedPartyOfATaggedLocation() {
+	public void getParties_shouldLeaveOutVoidedPartiesAndRetiredLocationsWhenSearchingByTag() {
 		PartySearch search = PartySearch.builder().locationTags(Collections.singletonList("Dispensary")).build();
 		
 		assertEquals(Collections.singletonList(partyOfLocationTwoLevelsBelow), dao.getParties(search));

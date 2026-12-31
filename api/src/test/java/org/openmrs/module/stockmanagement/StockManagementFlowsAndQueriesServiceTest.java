@@ -30,6 +30,7 @@ import org.openmrs.module.stockmanagement.api.Privileges;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.StockManagementService;
 import org.openmrs.module.stockmanagement.api.db.PartyDAO;
+import org.openmrs.module.stockmanagement.api.dto.DispenseRequest;
 import org.openmrs.module.stockmanagement.api.dto.PrivilegeScope;
 import org.openmrs.module.stockmanagement.api.dto.SessionInfo;
 import org.openmrs.module.stockmanagement.api.dto.StockItemInventory;
@@ -45,6 +46,9 @@ import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeLocationDTO;
 import org.openmrs.module.stockmanagement.api.dto.UserRoleScopeOperationTypeDTO;
 import org.openmrs.module.stockmanagement.api.dto.reporting.StockOperationLineItemFilter;
+import org.openmrs.module.stockmanagement.api.model.BatchJob;
+import org.openmrs.module.stockmanagement.api.model.BatchJobStatus;
+import org.openmrs.module.stockmanagement.api.model.BatchJobType;
 import org.openmrs.module.stockmanagement.api.model.Party;
 import org.openmrs.module.stockmanagement.api.model.StockBatch;
 import org.openmrs.module.stockmanagement.api.model.StockItem;
@@ -59,11 +63,16 @@ import org.openmrs.api.db.hibernate.DbSessionFactory;
 import org.openmrs.module.stockmanagement.api.dao.StockManagementDao;
 import org.openmrs.module.stockmanagement.api.db.StockItemDAO;
 import org.openmrs.module.stockmanagement.api.db.StockSourceDAO;
+import org.openmrs.module.stockmanagement.api.reporting.impl.StockExpiryReport;
+import org.openmrs.module.stockmanagement.api.utils.FileUtil;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.openmrs.util.PrivilegeConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -1836,6 +1845,56 @@ public class StockManagementFlowsAndQueriesServiceTest extends BaseModuleContext
 	// ---------------------------------------------------------------------------------------------
 	// Helpers
 	// ---------------------------------------------------------------------------------------------
+	
+	@Test
+	public void stockExpiryReport_shouldCoverTheChosenLocationAndTheOnesBelowItOnly() throws IOException {
+		Context.authenticate(clerkUser.getUsername(), "TestPassword123!");
+		createAndCompleteReceipt(parentParty, sampleStockItem, samplePackagingUom, BigDecimal.TEN, "BATCH-ABOVE");
+		createAndCompleteReceipt(grandchildParty, sampleStockItem, samplePackagingUom, BigDecimal.TEN, "BATCH-BELOW");
+		authenticate();
+		BatchJob batchJob = new BatchJob();
+		batchJob.setBatchJobType(BatchJobType.Report);
+		batchJob.setStatus(BatchJobStatus.Running);
+		batchJob.setDescription("Stock expiry");
+		batchJob.setExpiration(DateUtils.addDays(new Date(), 1));
+		batchJob.setParameters("param.Location.value=" + childLocation.getUuid() + "\nparam.ChildLocations.value=true");
+		stockManagementService.saveBatchJob(batchJob);
+		
+		new StockExpiryReport().generateReport(batchJob, job -> false);
+		
+		Path file = FileUtil.getBatchJobFolder().toPath().resolve(batchJob.getUuid());
+		String report = String.join("\n", Files.readAllLines(file));
+		Files.delete(file);
+		assertTrue(report.contains("BATCH-BELOW"));
+		assertFalse(report.contains("BATCH-ABOVE"));
+	}
+	
+	@Test
+	public void dispenseStockItems_shouldTakeTheStockOfEachLocation() {
+		Context.authenticate(clerkUser.getUsername(), "TestPassword123!");
+		DispenseRequest atParent = newDispenseRequest(parentParty, 3);
+		DispenseRequest atChild = newDispenseRequest(childParty, 4);
+		authenticate();
+		
+		stockManagementService.dispenseStockItems(Arrays.asList(atParent, atChild));
+		
+		assertEquals(0, BigDecimal.valueOf(7).compareTo(balanceAt(parentParty)));
+		assertEquals(0, BigDecimal.valueOf(6).compareTo(balanceAt(childParty)));
+	}
+	
+	private DispenseRequest newDispenseRequest(Party party, int quantity) {
+		StockOperationDTO receipt = createAndCompleteReceipt(party, sampleStockItem, samplePackagingUom, BigDecimal.TEN,
+		    null);
+		DispenseRequest request = new DispenseRequest();
+		request.setLocationUuid(party.getLocation().getUuid());
+		request.setPatientId(2);
+		request.setStockItemUuid(sampleStockItem.getUuid());
+		request.setStockItemPackagingUOMUuid(samplePackagingUom.getUuid());
+		request.setStockBatchUuid(stockManagementService.getStockOperationByUuid(receipt.getUuid()).getStockOperationItems()
+		        .iterator().next().getStockBatch().getUuid());
+		request.setQuantity(BigDecimal.valueOf(quantity));
+		return request;
+	}
 	
 	private Party createExternalParty() {
 		Concept sourceTypeConcept = Context.getConceptService().getConcept(1067);

@@ -14,12 +14,13 @@
     standard test dataset.
 -->
 <dataset>
-	<!-- Location 100 is below location 1, location 101 is below location 100, location 102 has no parent -->
+	<!-- Location 100 is below location 1, locations 101 and 103 (retired) are below location 100, location 102 has no parent -->
 	<location location_id="100" name="Xanadu Store" parent_location="1" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="90000000-0000-0000-0000-000000000100"/>
 	<location location_id="101" name="Xanadu Dispensary" parent_location="100" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="90000000-0000-0000-0000-000000000101"/>
 	<location location_id="102" name="Closed Store" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="90000000-0000-0000-0000-000000000102"/>
+	<location location_id="103" name="Retired Dispensary" parent_location="100" creator="1" date_created="2024-01-01 00:00:00.0" retired="true" retired_by="1" date_retired="2024-06-01 00:00:00.0" retire_reason="Closed" uuid="90000000-0000-0000-0000-000000000103"/>
 
-	<!-- Location tags: location 1 is a main store, 100 a main pharmacy, 101 and 102 dispensaries, 2 is untagged -->
+	<!-- Location tags: location 1 is a main store, 100 a main pharmacy, 101, 102 and 103 dispensaries, 2 is untagged -->
 	<location_tag location_tag_id="100" name="Main Store" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="91000000-0000-0000-0000-000000000100"/>
 	<location_tag location_tag_id="101" name="Main Pharmacy" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="91000000-0000-0000-0000-000000000101"/>
 	<location_tag location_tag_id="102" name="Dispensary" creator="1" date_created="2024-01-01 00:00:00.0" retired="false" uuid="91000000-0000-0000-0000-000000000102"/>
@@ -27,17 +28,19 @@
 	<location_tag_map location_id="100" location_tag_id="101"/>
 	<location_tag_map location_id="101" location_tag_id="102"/>
 	<location_tag_map location_id="102" location_tag_id="102"/>
+	<location_tag_map location_id="103" location_tag_id="102"/>
 
 	<!-- Stock sources: 1 has a party, 2 has none -->
 	<stockmgmt_stock_source stock_source_id="1" name="Medical Stores" acronym="NMS" source_type_id="5089" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="50000000-0000-0000-0000-000000000001"/>
 	<stockmgmt_stock_source stock_source_id="2" name="Joint Stores" acronym="JMS" source_type_id="5089" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="50000000-0000-0000-0000-000000000002"/>
 
-	<!-- Parties: 1 is of location 1, 2 is of stock source 1, 3 is of location 102 and voided, 4 is of location 100, 5 is of location 101. Locations 2 and 3 have none. -->
+	<!-- Parties: 1 is of location 1, 2 is of stock source 1, 3 is of location 102 and voided, 4 is of location 100, 5 is of location 101, 6 is of location 103. Locations 2 and 3 have none. -->
 	<stockmgmt_party party_id="1" location_id="1" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000001"/>
 	<stockmgmt_party party_id="2" location_id="[NULL]" stock_source_id="1" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000002"/>
 	<stockmgmt_party party_id="3" location_id="102" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="true" uuid="60000000-0000-0000-0000-000000000003"/>
 	<stockmgmt_party party_id="4" location_id="100" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000004"/>
 	<stockmgmt_party party_id="5" location_id="101" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000005"/>
+	<stockmgmt_party party_id="6" location_id="103" stock_source_id="[NULL]" creator="1" date_created="2024-01-01 00:00:00.0" voided="false" uuid="60000000-0000-0000-0000-000000000006"/>
 
 	<!--
 	    Users, all with the password "test". Each holds the one stock privilege of its role. locationmanager holds core's Manage Locations.

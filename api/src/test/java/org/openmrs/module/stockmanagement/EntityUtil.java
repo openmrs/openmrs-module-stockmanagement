@@ -514,23 +514,6 @@ public class EntityUtil {
 		return stockSource;
 	}
 	
-	public Party newParty(StockManagementDao dao) {
-		Party party = new Party();
-		party.setCreator(getUser());
-		party.setDateCreated(getRandomDate());
-		party.setChangedBy(getUser());
-		party.setDateChanged(getRandomDate());
-		party.setVoided(getRandomBool());
-		party.setDateVoided(getRandomDate());
-		party.setVoidedBy(getUser());
-		party.setVoidReason(getRandomString(255));
-		party.setLocation(getLocation());
-		StockSource stockSource = newStockSource(dao);
-		Context.getRegisteredComponent("stockmanagement.StockSourceDAO", StockSourceDAO.class).saveStockSource(stockSource);
-		party.setStockSource(stockSource);
-		return party;
-	}
-	
 	public StockOperationLink newStockOperationLink(StockManagementDao dao) {
 		StockOperationLink stockOperationLink = new StockOperationLink();
 		stockOperationLink.setCreator(getUser());
